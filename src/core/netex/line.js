@@ -61,7 +61,7 @@ export function genLineXml(routeCode, rs, data, { timestamp } = {}) {
     const lineXml = `      <Line id="${lineId}" version="1"${pubAttr}>${brandRef}
         <Name>${xe(rs.routeName||routeCode)}</Name>
         <TransportMode>${lineMode}</TransportMode>${subEl}${pubEl}${privEl}${operRef}
-        <RepresentedByGroupRef ref="${cs}:Network:${authOut ? xe(authorityNetworkLocalId(authOut.networkKey)) : cs}"/>
+        <RepresentedByGroupRef ref="${cs}:Network:${rs.network && data.networks.has(rs.network.id) ? xe(rs.network.id) : authOut ? xe(authorityNetworkLocalId(authOut.networkKey)) : cs}"/>
       </Line>`;
 
     // Per-direction: routes, routePoints, journeyPatterns

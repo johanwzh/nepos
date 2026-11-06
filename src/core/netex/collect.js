@@ -10,6 +10,7 @@ import { uuid5 } from '../uuid5.js';
 import { profileFor } from '../../routing/profiles.js';
 import { isExportable } from '../link-state.js';
 import { linkForTrip, groupOfKey } from '../vehicle-links.js';
+import { networkIsValid } from '../networks.js';
 
 /**
  * Collect everything the NeTEx files need from the parsed routes. Stops are identified by their
@@ -19,10 +20,10 @@ import { linkForTrip, groupOfKey } from '../vehicle-links.js';
  *           orgs?: import('../orgs.js').Company[], orgMode?: 'codespace' | 'nog',
  *           brandings?: import('../../project/brandings-store.js').Branding[],
  *           calendars?: import('../calendars.js').Calendar[],
- *           links?: Map<string, import('../../project/links-store.js').LineLinks>, quayInfo?: Map<string, any>, vehicles?: any[] }} input
- *   vehicles: a trip's vehicle group picks its links (backlog 93)
+ *           links?: Map<string, import('../../project/links-store.js').LineLinks>, quayInfo?: Map<string, any>, vehicles?: any[], groups?: import('../networks.js').Group[] }} input
+ *   vehicles: a trip's vehicle group picks its links (backlog 93); groups: the project's GroupOfLines to write (backlog 132)
  */
-export function collectNeTExData({ codespace, routes: inputRoutes, orgs: orgList = [], orgMode = 'codespace', brandings: brandingList = [], calendars: calendarList = [], links = undefined, quayInfo = new Map(), vehicles = [] }) {
+export function collectNeTExData({ codespace, routes: inputRoutes, orgs: orgList = [], orgMode = 'codespace', brandings: brandingList = [], calendars: calendarList = [], links = undefined, quayInfo = new Map(), vehicles = [], groups: groupList = [] }) {
     const cs = codespace || '1869';
 
     // Routes without a trip (two or more calls) have nothing to export: no line file at all
@@ -60,6 +61,19 @@ export function collectNeTExData({ codespace, routes: inputRoutes, orgs: orgList
             }
         }
     }
+
+    // The custom Networks the exported lines carry (backlog 132): a line whose Authority is not the Network's falls back to
+    // its Authority's own Network (the export check blocks that case first). Written by name.
+    /** @type {Map<string, { network: import('../networks.js').Network, authorityOut: string }>} */
+    const networks = new Map();
+    for (const { rs } of routes) {
+        const first = (rs.sek || []).find((/** @type {any} */ s) => s.isAuthority);
+        if (!rs.network || !first || !networkIsValid(rs.network, String(first.orgId))) continue;
+        if (!networks.has(rs.network.id)) networks.set(rs.network.id, { network: rs.network, authorityOut: orgFor(first, 'Authority').id });
+    }
+    // Groups with at least one exported line, their members in the order of the export
+    const exportedCodes = new Set(routes.map((r) => r.code));
+    const groups = groupList.map((g) => ({ ...g, lines: g.lines.filter((c) => exportedCodes.has(c)) })).filter((g) => g.lines.length && g.name.trim());
 
     // Used stops, destination displays, and each exported trip's operating days: the period's
     // calendars ∩ the column's day code (timetable structure spec §5).
@@ -135,7 +149,7 @@ export function collectNeTExData({ codespace, routes: inputRoutes, orgs: orgList
     }
     // Every ServiceJourney the line files will write, so Knutepunkt links can refer to another line's trips
     const journeys = journeyIndex(cs, routes, colDays);
-    return { cs, routes, orgs, orgFor, orgMode, brandings, usedStops, destDisps, destDispId, operDays, colDays, overallFrom, overallTo, usedLinks, linkRefsFor, linkVariantsFor, journeys,
+    return { cs, routes, networks, groups, orgs, orgFor, orgMode, brandings, usedStops, destDisps, destDispId, operDays, colDays, overallFrom, overallTo, usedLinks, linkRefsFor, linkVariantsFor, journeys,
         /** The national register id of a trip's vehicle (backlog 121), or ''. @param {string} name */
         vehicleRefFor: (name) => String(vehicles.find((v) => v?.name === name)?.vehicleTypeRef ?? '').trim() };
 }

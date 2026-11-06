@@ -8,6 +8,7 @@ import { readDirection } from '../directions.js';
 import { normalizeBooking, fromBits, BOOKING_METHODS, BUY_WHEN } from '../booking.js';
 import { validBlock } from '../blocks.js';
 import { readNumbering } from '../trip-numbers.js';
+import { networkFromFields } from '../networks.js';
 
 /**
  * Parse an ERN route file into a route state.
@@ -16,7 +17,7 @@ import { readNumbering } from '../trip-numbers.js';
  */
 export function parseERN(text, { lang: _lang = 'en' } = {}) {
     const rs = {
-        routeName:'', publicCode:'', privateCode:'', mode:'', submode:'', brandingId:'', exported:true, isPublic:true, transportMode:6, kom:'', komOther:[], sek:[],
+        routeName:'', publicCode:'', privateCode:'', mode:'', submode:'', brandingId:'', exported:true, isPublic:true, transportMode:6, kom:'', komOther:[], sek:[], network:null,
         // Table sets (#TRA) with their periods (#PER + #KAL), one grid per period (timetable
         // structure spec §1–§4). Grids are keyed `${periodId}:${tableSetId}`.
         tableSets:[], periods:[], activeSet:null, activePer:null,
@@ -119,6 +120,9 @@ export function parseERN(text, { lang: _lang = 'en' } = {}) {
                 });
                 break;
             }
+            case '#NTV': // the line's own Network (backlog 132); the first one counts
+                rs.network ??= networkFromFields(f.slice(1));
+                break;
             case '#TRA':
                 // A table set: a master pattern the user navigates between (spec §2).
                 finalizeTAB();

@@ -21,6 +21,7 @@ import { linkFor } from './vehicle-links.js';
 import { profileFor } from '../routing/profiles.js';
 import { hubState } from './interchanges/hub.js';
 import { proposals } from './interchanges/proposals.js';
+import { networkIsValid, duplicateCodes } from './networks.js';
 
 /** Every code the check can give; each has a text 'chk:<code>' in both languages. */
 export const CHECK_CODES = [
@@ -30,6 +31,7 @@ export const CHECK_CODES = [
   'stop-unchecked', 'col-decreasing', 'cell-dates-also', 'cell-dates-short', 'route-no-trips',
   'route-changed-on-disk', 'org-alias-missing', 'no-submode', 'speed-over', 'speed-limit-high', 'dest-missing', 'dest-last-dropped', 'dest-via-text', 'dest-unserved', 'dest-not-on-route', 'vehicle-mode',
   'link-missing', 'hub-lost', 'hub-stale', 'hub-missing-feeder', 'vehicle-limit', 'vehicle-limit-close', 'vehicle-route-check', 'tripno-overflow', 'tripno-parity', 'tripno-duplicate',
+  'network-authority-mismatch', 'network-code-duplicate',
 ];
 
 /**
@@ -61,12 +63,12 @@ const minutes = (cell) => (cell.dayOffset || 0) * 1440 + Number(cell.time.slice(
  *           calendars: import('./calendars.js').Calendar[], calendarsProblem?: '' | 'unreadable',
  *           quayInfo: Map<string, any>, changedOnDisk?: string[], speedLimits?: Record<string, number> | null,
  *           vehicles?: { name: string, transportMode?: string }[], links?: Map<string, import('../project/links-store.js').LineLinks>,
- *           hubLines?: () => { code: string, rs: any }[] }} input
+ *           hubLines?: () => { code: string, rs: any }[], groups?: { code: string }[] }} input
  *   vehicles: the project's (a trip's vehicle must run the line's mode); links: each line's routed links (2.6);
  *   hubLines: the exported lines a Knutepunkt's feeders come from (default: `routes`)
  * @returns {CheckIssue[]} errors first, then warnings
  */
-export function checkForExport({ routes, orgs, register, orgMode, codespace, orgsProblem, brandings, brandingsProblem = '', calendars = [], calendarsProblem = '', quayInfo, changedOnDisk = [], speedLimits = null, vehicles = [], links = undefined, hubLines = undefined }) {
+export function checkForExport({ routes, orgs, register, orgMode, codespace, orgsProblem, brandings, brandingsProblem = '', calendars = [], calendarsProblem = '', quayInfo, changedOnDisk = [], speedLimits = null, vehicles = [], links = undefined, hubLines = undefined, groups = [] }) {
   /** @type {CheckIssue[]} */
   const issues = [];
   /** @param {'error' | 'warning'} level @param {string} code @param {Partial<CheckIssue>} [extra] */
@@ -84,6 +86,8 @@ export function checkForExport({ routes, orgs, register, orgMode, codespace, org
   /** @type {Set<string>} the modes of the exported lines */
   const modesUsed = new Set();
   let trips = 0, damaged = 0;
+  /** @type {Map<string, import('./networks.js').Network>} the custom networks the exported lines carry */
+  const networksUsed = new Map();
   for (const code of changedOnDisk) add('warning', 'route-changed-on-disk', { route: code });
   for (const { code, rs, status, problem } of routes) {
     if (status === 'damaged' || !rs) { add('error', 'route-damaged', { route: code, detail: problem || undefined }); damaged++; continue; }
@@ -107,7 +111,12 @@ export function checkForExport({ routes, orgs, register, orgMode, codespace, org
     if (links) checkVehicleLimits(code, ex, vehicles, links.get(code), { quayInfo, add });
     checkHubs(code, rs, () => hubLines?.() ?? routes.filter((x) => x.rs && x.status !== 'damaged'), { calendars, quayInfo, add });
     trips += routeTrips;
+    // The line's own Network must belong to the line's Authority (backlog 132)
+    const auth = (rs.sek ?? []).find((/** @type {any} */ s) => s.isAuthority)?.orgId ?? '';
+    if (rs.network && !networkIsValid(rs.network, String(auth))) add('error', 'network-authority-mismatch', { route: code, detail: rs.network.code || rs.network.name });
+    if (rs.network) networksUsed.set(rs.network.id, rs.network);
   }
+  for (const k of duplicateCodes([...networksUsed.values(), ...groups])) add('warning', 'network-code-duplicate', { detail: k });
   if (orgMode === 'codespace') {
     const used = orgs.map((c) => ({ ...c,
       authority: c.authority && usedOrgIds.has(c.authority.id) ? c.authority : null,

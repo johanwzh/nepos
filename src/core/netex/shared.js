@@ -64,25 +64,42 @@ export function genSharedXml(data, { deliveryName = '', timestamp } = {}) {
         return `        <Branding id="${xe(b.id)}" version="1">${el('Name', b.name)}${el('ShortName', b.shortName)}${el('Description', b.description)}${el('Image', b.imageUrl)}${el('Url', b.url)}
         </Branding>`;
     }).join('\n');
-    const typesXml = brandXml ? `\n      <typesOfValue>\n${brandXml}\n      </typesOfValue>` : '';
+    // Purposes of grouping (backlog 132): one per distinct value the groups use
+    const pogs = [...new Set((data.groups ?? []).map((/** @type {any} */ g) => g.pog).filter(Boolean))];
+    const pogXml = pogs.map((p) => `        <PurposeOfGrouping id="${cs}:PurposeOfGrouping:${xe(p)}" version="1">\n          <Name>${xe(p)}</Name>\n        </PurposeOfGrouping>`).join('\n');
+    const typesBody = [brandXml, pogXml].filter(Boolean).join('\n');
+    const typesXml = typesBody ? `\n      <typesOfValue>\n${typesBody}\n      </typesOfValue>` : '';
     const orgsXml = orgMode === 'nog' ? '' : `\n      <organisations>\n${[...authOrgs, ...all.filter((o) => o.role === 'Operator')].map(orgXml).join('\n')}\n      </organisations>`;
     const resFrame = typesXml || orgsXml ? `    <ResourceFrame id="${cs}:ResourceFrame:shared" version="1">${typesXml}${orgsXml}\n    </ResourceFrame>` : '';
 
     // Entur's import needs an AuthorityRef on the Network itself (user 2026-10-18): the first authority sits
     // there, the others on additional networks. Each line points to its own authority's network.
-    const addNetItems = authOrgs.slice(1).map(o=>`      <Network id="${cs}:Network:${xe(authorityNetworkLocalId(o.networkKey))}" version="1">
+    // A group of lines must sit inside a Network (Entur: groupsOfLines elsewhere is an error); the first one holds them all.
+    const gol = (data.groups ?? []).map((/** @type {any} */ g) => `        <GroupOfLines id="${cs}:GroupOfLines:${xe(g.id)}" version="1">
+          <Name>${xe(g.name)}</Name>${g.code ? `\n          <ShortName>${xe(g.code)}</ShortName>` : ''}${g.pog ? `\n          <PurposeOfGroupingRef ref="${cs}:PurposeOfGrouping:${xe(g.pog)}" version="1"/>` : ''}
+          <members>
+${g.lines.map((/** @type {string} */ c) => `            <LineRef ref="${cs}:Line:${xe(c)}"/>`).join('\n')}
+          </members>
+        </GroupOfLines>`).join('\n');
+    const golXml = gol ? `\n      <groupsOfLines>\n${gol}\n      </groupsOfLines>` : '';
+    // The user's own Networks (backlog 132), each with the Authority of its lines
+    const customNets = [...(data.networks ?? new Map()).values()].sort((a, b) => a.network.name.localeCompare(b.network.name, 'nb') || a.network.id.localeCompare(b.network.id)).map(({ network: n, authorityOut }) => `      <Network id="${cs}:Network:${xe(n.id)}" version="1">
+        <Name>${xe(n.name || n.code)}</Name>${n.code ? `\n        <ShortName>${xe(n.code)}</ShortName>` : ''}
+        <AuthorityRef ref="${xe(authorityOut)}" version="1"/>
+      </Network>`);
+    const addNetItems = [...authOrgs.slice(1).map(o=>`      <Network id="${cs}:Network:${xe(authorityNetworkLocalId(o.networkKey))}" version="1">
         <Name>${xe(o.name)}</Name>
         <AuthorityRef ref="${xe(o.id)}" version="1"/>
-      </Network>`).join('\n');
+      </Network>`), ...customNets].join('\n');
 
     const first = authOrgs[0];
     const netXml = first
         ? `    <Network id="${cs}:Network:${xe(authorityNetworkLocalId(first.networkKey))}" version="1">
       <Name>${xe(first.name)}</Name>
-      <AuthorityRef ref="${xe(first.id)}" version="1"/>
+      <AuthorityRef ref="${xe(first.id)}" version="1"/>${golXml}
     </Network>${addNetItems ? `\n    <additionalNetworks>\n${addNetItems}\n    </additionalNetworks>` : ''}`
         : `    <Network id="${cs}:Network:${cs}" version="1">
-      <Name>${xe(deliveryName||cs)}</Name>
+      <Name>${xe(deliveryName||cs)}</Name>${golXml}
     </Network>`;
 
     const sspXml = [...usedStops.values()].map(s=>`      <ScheduledStopPoint id="${cs}:ScheduledStopPoint:${stopLocalId(s.id)}" version="1">
