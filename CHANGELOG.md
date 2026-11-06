@@ -4,17 +4,16 @@ Newest first. Version rule: fixes and tweaks x.x.+1, new features x.+1.0, major 
 
 ## 2.6.4 — unreleased
 
-**Networks and groups of lines (backlog 132)**
+**Networks (backlog 132)**
 
 - **Your own Networks:** on the Lines list, Tools → *New network…* makes a Network (name, short code, Authority, colour) and puts it on the selected lines. It shows as a chip in the Authority column; *Network…* in the same tools puts an existing one on the selected lines (or takes them back to the Authority's own Network). A line is in one Network, and a Network belongs to one Authority. Click a chip, in the list or under the mode icon in the line editor, to edit or delete the Network.
-- **Groups of lines:** *New group…* makes a group with a name, short code and a purpose of grouping (written as an enum, «Night lines» becomes nightLines). A line can be in several groups; the chips are in the Name column. *Add to group…* and *Remove from group…* change the selected lines.
 - **Authority changes:** when a line gets another Authority than its Network, Nepos says so and the export is blocked until the Network or Authority is fixed. *Replace Authority* on the list asks «Move the Network too?».
-- **Export:** each custom Network is written with its Authority; the line points to it. Two Networks or groups with the same short code give a warning. Groups of lines are kept in the project but not yet written to NeTEx: Entur's validator (Antu) rejects the line references a group makes from the shared file, so they wait until Entur accepts it.
+- **Export:** each custom Network is written with its Authority; the line points to it. Two Networks with the same short code give a warning.
 - A Network no line uses is forgotten when the page is reloaded.
 
 **Your project files**
 
-- A line with a custom Network gets a new `#NTV` line in its file, and groups are saved in `data/groups-of-lines.json`. Older Nepos versions will report a line file with `#NTV` as unreadable, so update every copy of Nepos that opens the project. Nothing else changes; you need not do anything.
+- A line with a custom Network gets a new `#NTV` line in its file. Older Nepos versions will report a line file with `#NTV` as unreadable, so update every copy of Nepos that opens the project. Nothing else changes; you need not do anything.
 
 **One note box (backlog 119)**
 
