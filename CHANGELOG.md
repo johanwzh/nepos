@@ -4,6 +4,11 @@ Newest first. Version rule: fixes and tweaks x.x.+1, new features x.+1.0, major 
 
 ## 2.6.4 — unreleased
 
+**One note box (backlog 119)**
+
+- **The line above the note list is gone:** the box under the grid is now one list. Each row is a letter with its note and dates; the row of the selected time is marked. a, p and x are rows in the same list (when the table uses them), and the other things the selected time says (the trip's note, day offset, maximum wait, booking) sit below, wrapping to a second row when there are many.
+- **Click to edit:** click a letter's note to edit it, or its dates to change them. The change goes on every selected time, also those that did not have the note; with no time selected it goes on the times that carry the letter. The day offset, wait and booking rows open their own editors.
+
 **Trip numbers (backlog 83)**
 
 - **Trip-number template per table set:** in the table set's Edit dialog you can set a prefix, how many digits you type, how many digits Nepos adds for the trips of a timeband block, even-only or odd-only numbers, and whether trip numbers must be unique in the table set or in the line. Type `7` with the template `B` + 3 digits and the trip is `B007`.

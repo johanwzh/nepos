@@ -422,12 +422,15 @@ button, select, input, textarea {
     min-height: 22px; line-height: 1.5;
 }
 #fn-preview.visible { display: block; }
-/* The selected time in full; a click opens its note */
-#fn-preview .fn-sel { cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#fn-preview .fn-sel:hover { color: var(--accent); background: var(--accent-bg); }
-/* The note letters of the table, in letter order (backlog 116); a long list scrolls here */
+/* One box (backlog 116, 119): the note letters of the table, in letter order, then a, p and x; a long list scrolls here */
 #fn-preview .fn-legend { display: flex; flex-wrap: wrap; gap: 0 18px; max-height: 54px; overflow-y: auto; }
-#fn-preview .fn-sel + .fn-legend { margin-top: 2px; padding-top: 2px; border-top: 1px dotted var(--border-lt); }
+/* What else the selected time says: rows without a letter, wrapping to a second row */
+#fn-preview .fn-info-list { display: flex; flex-wrap: wrap; gap: 0 18px; }
+#fn-preview .fn-legend + .fn-info-list { margin-top: 2px; padding-top: 2px; border-top: 1px dotted var(--border-lt); }
+#fn-preview .fn-info { max-width: 100%; }
+#fn-preview .is-click { cursor: pointer; }
+#fn-preview .fn-leg-t.is-click:hover, #fn-preview .fn-leg-d.is-click:hover, #fn-preview .fn-info.is-click:hover { color: var(--accent); background: var(--accent-bg); }
+#fn-preview .fn-leg-l.is-click:hover { background: var(--accent-bg); }
 #fn-preview .fn-leg { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #fn-preview .fn-leg-l { color: #d06000; font-style: italic; font-weight: 600; }
 #fn-preview .fn-leg.is-sel { color: var(--text); background: var(--accent-bg); border-radius: 3px; padding: 0 4px; margin: 0 -4px; }

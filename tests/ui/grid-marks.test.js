@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 // Marks on a time (booking spec 2026-10-22): a/p, x (request stop or booking), one note letter. x is never typed.
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { loadAppMarkup } from './dom-setup.js';
 import { app } from '../../src/ui/state.js';
 import { initShell } from '../../src/ui/shell.js';
-import { grid, initGrid, loadGrid, selectCell, gridData, render } from '../../src/ui/grid.js';
+import { grid, initGrid, loadGrid, selectCell, selectStopCell, gridData, render } from '../../src/ui/grid.js';
 import { initFootnoteEditor } from '../../src/ui/footnote-editor.js';
 import { newRouteState } from '../../src/ui/route-state.js';
 
@@ -274,13 +274,100 @@ describe('the note box lists the letters', () => {
     expect(legend()).toEqual([]);
   });
 
-  it('still shows the selected time in full, and its line opens the note editor', () => {
+  // One box (backlog 119, user 2026-11-04): the old line for the selected time is gone; its click-to-edit lives in the rows
+  const rows = () => [...document.querySelectorAll('#fn-preview .fn-leg')];
+  const rowOf = (/** @type {string} */ letter) => /** @type {HTMLElement} */ (rows().find((e) => e.querySelector('.fn-leg-l')?.textContent === letter));
+  const marksTable = () => loadGrid({ stops: [stop('S'), stop('A'), stop('B'), stop('E')], cols: [
+    { dayCode: 'D', cells: [cell('0600'), cell('0605', { suffix: 'a', req: true, note: 'Bytt her' }), cell('0610', { suffix: 'p' }), cell('0620')], note: '', dates: [] },
+  ] });
+
+  it('has no separate line for the selected time: its note is in the list only', () => {
     load();
     selectCell(1, 0);
-    const sel = /** @type {HTMLElement} */ (box().querySelector('.fn-sel'));
-    expect(sel.textContent).toContain('Bytt her');
-    sel.click();
-    expect(document.querySelector('.note-box .note-text')).not.toBeNull();
+    expect(box().querySelector('.fn-sel')).toBeNull();
+    expect((box().textContent ?? '').match(/Bytt her/g)).toHaveLength(1);
+    expect(marked()).toEqual(['b']);
+  });
+
+  it('explains a, p and x as rows of the same list, when the table uses them, and marks the selected time\'s', () => {
+    marksTable();
+    selectCell(0, 0);
+    expect(legend()).toEqual(['b Bytt her', 'a Kun avstigning', 'p Kun påstigning', 'x Stopper ved behov']);
+    expect(marked()).toEqual([]);
+    selectCell(1, 0);
+    expect(marked()).toEqual(['b', 'a', 'x']);
+    selectCell(2, 0);
+    expect(marked()).toEqual(['p']);
+    load();
+    selectCell(0, 0);
+    expect(legend()).toEqual(['b Bytt her', 'c Datoer: 1 fjernet', 'd Kun skoledager · Datoer: 1 fjernet']); // none used: no a, p, x rows
+  });
+
+  it('a click on an a, p or x row edits nothing', () => {
+    marksTable();
+    selectCell(1, 0);
+    rowOf('a').click();
+    rowOf('x').click();
+    expect(document.querySelector('.note-box')).toBeNull();
+    expect(document.querySelector('.bk-form')).toBeNull();
+  });
+
+  it('a click on a letter row opens its note, and saving puts it on every selected time', () => {
+    load();
+    selectCell(2, 0);
+    press('ArrowDown', { shiftKey: true }); // the times 0610 (c) and 0620 (b) of the first trip
+    rowOf('b').querySelector('.fn-leg-l')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const text = /** @type {HTMLInputElement} */ (document.querySelector('.note-box .note-text'));
+    expect(text.value).toBe('Bytt her');
+    text.value = 'Nytt';
+    text.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(grid.cols[0].cells.map((c) => c.note ?? '')).toEqual(['', 'Bytt her', 'Nytt', 'Nytt']); // 0610 had no note: it gets it now
+  });
+
+  it('saving a row\'s note unchanged adds it to selected times that lack it', () => {
+    load();
+    selectCell(2, 0);
+    rowOf('b').querySelector('.fn-leg-l')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    document.querySelector('.note-box .note-text')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(grid.cols[0].cells[2].note).toBe('Bytt her');
+  });
+
+  it('without a selected time a letter row edits the times that carry the letter', () => {
+    load();
+    selectStopCell(0); // a stop is selected, no times
+    rowOf('b').querySelector('.fn-leg-l')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const text = /** @type {HTMLInputElement} */ (document.querySelector('.note-box .note-text'));
+    text.value = 'Felles';
+    text.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(grid.cols[0].cells.map((c) => c.note ?? '')).toEqual(['', 'Felles', '', 'Felles']);
+  });
+
+  it('the dates of a row open the date picker', () => {
+    load();
+    selectCell(2, 0);
+    /** @type {HTMLElement} */ (rowOf('c').querySelector('.fn-leg-d')).click();
+    expect(document.querySelector('.dp')).not.toBeNull();
+  });
+
+  it('the selected time\'s other info is in the same box, and a click on it opens its editor', () => {
+    loadGrid({ stops: [stop('A'), stop('B')], cols: [
+      { dayCode: 'D', note: 'Hele turen', dates: [], cells: [cell('2350'), cell('0150', { dayOffset: 2 })] },
+    ] });
+    selectCell(1, 0);
+    const info = () => [...document.querySelectorAll('#fn-preview .fn-info')];
+    expect(info().map((e) => e.textContent)).toEqual(expect.arrayContaining([expect.stringContaining('2 dager etter dagkoden'), expect.stringContaining('Hele turen')]));
+    const prompt = vi.spyOn(window, 'prompt').mockReturnValue('1');
+    /** @type {HTMLElement} */ (info().find((e) => e.textContent?.includes('dager etter')))?.click();
+    expect(prompt).toHaveBeenCalled();
+    expect(grid.cols[0].cells[1].dayOffset).toBe(1);
+    prompt.mockRestore();
+    /** @type {HTMLElement} */ (info().find((e) => e.textContent?.includes('Hele turen')))?.click();
+    expect(/** @type {HTMLInputElement} */ (document.querySelector('.note-box .note-text')).value).toBe('Hele turen');
+  });
+
+  it('a long info list wraps to a second row', () => {
+    const css = readFileSync('src/ui/styles.css', 'utf8');
+    expect(css).toMatch(/#fn-preview \.fn-info-list \{[^}]*flex-wrap: wrap;/);
   });
 
   it('a long list scrolls inside the box instead of growing it', () => {
