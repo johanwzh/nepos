@@ -14,6 +14,7 @@ import { lineState } from './line-info.js';
 import { saveRoute, storeGrid, switchPeriod, switchTableSet, periodLabel } from './route-editor.js';
 import { periodsOf } from './route-state.js';
 import { newHub, hubRows, hubState } from '../core/interchanges/hub.js';
+import { effectiveTripNo } from '../core/trip-numbers.js';
 import { lineTrips } from '../core/interchanges/trips.js';
 import { candidates } from '../core/interchanges/match.js';
 import { proposals, approve } from '../core/interchanges/proposals.js';
@@ -125,7 +126,8 @@ function middle() {
   const feederName = (/** @type {{ line: string }} */ c) => { const r = lineState(c.line); return `${r?.publicCode || c.line} ${r?.routeName ?? ''}`.trim(); };
   const rows = list.map((p) => {
     const col = grid.cols[p.ci];
-    const tripName = col?.tripNo || `${t('hvTrip')} ${p.ci + 1}`;
+    const numbering = app.routeState?.tableSets?.find((/** @type {any} */ s) => s.id === app.routeState?.activeSet)?.numbering;
+    const tripName = effectiveTripNo(col?.tripNo ?? '', numbering) || `${t('hvTrip')} ${p.ci + 1}`;
     const cands = p.state === 'pick' ? p.candidates : p.pick ? [p.pick] : [];
     const chosen = choices[p.trip];
     const cells = (/** @type {any} */ c, /** @type {number} */ i) => {

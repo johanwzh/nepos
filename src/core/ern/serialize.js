@@ -4,6 +4,7 @@ import { ernCodeFor } from '../modes.js';
 import { servedRows, destKey } from '../destinations.js';
 import { normalizeBooking, toBits, BOOKING_METHODS, BUY_WHEN } from '../booking.js';
 import { validBlock } from '../blocks.js';
+import { numberingFields } from '../trip-numbers.js';
 
 /** A column's stable ID (#UID). */
 export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -85,7 +86,10 @@ export function serializeERN(rs, routeCode, { delivery = {}, orgs = [] } = {}) {
     // Table sets (#TRA + #UID), each with its periods (#PER + #KAL) and one table per period
     // (timetable structure spec §6).
     for (const set of rs.tableSets) {
-        lines.push(`#TRA;${esc(set.name)}${set.direction ? `;${set.direction}` : ''}`); // field 1: the direction, when given
+        // field 1: the direction, when given; 2–7: the trip-number template (trailing empty fields left off)
+        const traExtra = [set.direction || '', ...numberingFields(set.numbering)];
+        while (traExtra.length && !traExtra[traExtra.length - 1]) traExtra.pop();
+        lines.push(`#TRA;${esc(set.name)}${traExtra.map((x) => `;${x}`).join('')}`);
         if (!set.uid || !UUID_PATTERN.test(set.uid) || usedUids.has(set.uid)) set.uid = crypto.randomUUID();
         usedUids.add(set.uid);
         lines.push(`#UID;${set.uid}`);

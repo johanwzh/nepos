@@ -23,6 +23,7 @@ import { activeTool, setJogHandler, onToolChange, setUnpackHandler, notifySelect
 
 /** The tools that lock the cells: all but the Tidsforskyver, which leaves them editable (hypothesis, user 2026-10-28). */
 const toolLocksCells = () => !!activeTool() && activeTool() !== 'jog';
+import { effectiveTripNo, blockTripNo } from '../core/trip-numbers.js';
 import { withBlocks, withoutBlocks, freeUid, DRAG_INTERVALS, blockTrips, canBeBlock, dragResult, snapSpan, firstDeparture, MIN_SPAN, MAX_SPAN, minSpan } from '../core/blocks.js';
 import { DRAG_STEP_PX, openBlockDialog, openHowOften } from './interval-tool.js';
 import { jogDial } from './jog/jogDial.js';
@@ -1305,13 +1306,20 @@ function renderTripRow(tbl) {
   const th = tr.insertCell();
   th.className = 'cw-name g-sticky1 g-tn-label';
   th.textContent = t(app.routeState?.mode === 'rail' ? 'tnTrain' : 'tnTrip');
+  const rs = app.routeState;
+  const numbering = rs?.tableSets?.find((/** @type {any} */ s) => s.id === rs.activeSet)?.numbering ?? null; // backlog 83
   grid.cols.forEach((col, ci) => {
     const td = tr.insertCell();
     td.className = 'cw-time g-tn-cell';
     td.dataset.ci = String(ci);
     const isSel = inTN && ci === dcCol && !tnEdit, isEdit = inTN && ci === dcCol && tnEdit;
     if (isEdit) { td.classList.add('tn-edit'); td.innerHTML = esc(tnBuf) + '▌'; }
-    else { td.textContent = col.tripNo ?? ''; if (isSel) td.classList.add('tn-sel'); }
+    else {
+      // the effective number (template applied); a block's band and end columns show their generated numbers
+      td.textContent = col.virt ? (col.k ? blockTripNo(grid.cols.find((/** @type {any} */ c) => c.uid === col.of)?.tripNo ?? '', numbering, col.k) : '')
+        : effectiveTripNo(col.tripNo ?? '', numbering);
+      if (isSel) td.classList.add('tn-sel');
+    }
     td.addEventListener('mousedown', (e) => {
       if (e.button !== 0 || grid.readOnly) return;
       e.preventDefault();

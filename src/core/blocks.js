@@ -4,6 +4,7 @@
 // the grid shows band columns (minutes past the hour) and an end column (the last trip), and the export writes every
 // trip. Everything is inherited from the parent; generated trips have no trip number (deprioritised, user).
 import { uuid5 } from './uuid5.js';
+import { effectiveTripNo, blockTripNo, isNumbering } from './trip-numbers.js';
 
 export const INTERVALS = [60, 30, 20, 15, 12, 10, 6, 5, 4, 3, 2, 1];
 /** The intervals a drag reaches: 1–6 band columns. */
@@ -105,13 +106,13 @@ export function bandColumns(col) {
   const first = firstDeparture(col) ?? 0;
   if (every < 10) return [{ ...shifted(col, every), uid: uuid5(`${col.uid}|band`), virt: 'band', of: col.uid, every }];
   const out = [];
-  for (let off = every; off <= 60; off += every) out.push({ ...shifted(col, off), uid: uuid5(`${col.uid}|band|${off}`), virt: 'band', of: col.uid, minute: (first + off) % 60 });
+  for (let off = every; off <= 60; off += every) out.push({ ...shifted(col, off), uid: uuid5(`${col.uid}|band|${off}`), virt: 'band', of: col.uid, minute: (first + off) % 60, k: off / every });
   return out;
 }
 
 /** The end column: the last trip, shown in full. @param {any} col */
 export function endColumn(col) {
-  return { ...shifted(col, col.block.span), uid: tripUid(col, col.block.span), virt: 'end', of: col.uid };
+  return { ...shifted(col, col.block.span), uid: tripUid(col, col.block.span), virt: 'end', of: col.uid, k: col.block.span / col.block.every };
 }
 
 /**
@@ -180,13 +181,21 @@ export function dragResult(steps) {
 /**
  * Every trip of a table in order: the real columns, then each block's generated trips (with `parentCi`, the parent's
  * index). Appended after the real columns, so stored interchange indices stay valid. @param {{ cols: any[] }} grid
+ * @param {import('./trip-numbers.js').Numbering | null} [numbering] the table set's trip-number template
  */
-export function tripCols(grid) {
-  const real = grid.cols.filter((c) => !c.virt);
+export function tripCols(grid, numbering = null) {
+  const num = isNumbering(numbering) && /** @type {any} */ (numbering).real > 0 ? numbering : null;
+  // with a numbering (backlog 83) a real trip carries its effective number and a block's trips are numbered from it
+  const real = grid.cols.filter((c) => !c.virt).map((c) => (num && c.tripNo ? { ...c, tripNo: effectiveTripNo(c.tripNo, num) } : c));
   const used = new Set(real.map((c) => c.uid));
   /** @type {any[]} */
   const gen = [];
-  real.forEach((col, ci) => { for (const trip of blockTrips(col)) gen.push({ ...trip, uid: freeUid(trip.uid, used), parentCi: ci }); });
+  grid.cols.filter((c) => !c.virt).forEach((col, ci) => {
+    blockTrips(col).forEach((trip, k) => {
+      const tripNo = num ? blockTripNo(col.tripNo ?? '', num, k + 1) : '';
+      gen.push({ ...trip, uid: freeUid(trip.uid, used), parentCi: ci, ...(tripNo ? { tripNo } : {}) });
+    });
+  });
   return gen.length ? [...real, ...gen] : real;
 }
 
@@ -218,8 +227,10 @@ export function expandRoute(rs) {
   /** @type {Record<string, any>} */
   const grids = {};
   for (const [k, g] of Object.entries(rs.grids)) {
-    const cols = tripCols(/** @type {any} */ (g));
-    if (cols.length !== /** @type {any} */ (g).cols.length) any = true;
+    const setId = Number(k.split(':')[1]);
+    const numbering = (rs.tableSets ?? []).find((/** @type {any} */ s) => s.id === setId)?.numbering ?? null;
+    const cols = tripCols(/** @type {any} */ (g), numbering);
+    if (cols.length !== /** @type {any} */ (g).cols.length || cols.some((c, i) => c !== /** @type {any} */ (g).cols[i])) any = true;
     grids[k] = { .../** @type {any} */ (g), cols };
   }
   if (!any) return rs; // nothing to expand: not marked, a block may be added to it later

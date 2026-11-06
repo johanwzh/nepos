@@ -13,6 +13,7 @@ import { destSegments, hasViaWord, firstWord } from './destinations.js';
 import { speedProfile, SPEED_LIMITS, HIGH_LIMIT } from './speed-profile.js';
 import { ERN_MODES } from './ern/modes.js';
 import { expandRoute } from './blocks.js';
+import { tripNumberProblems } from './trip-numbers.js';
 import { normalizeBooking, bookingProblems } from './booking.js';
 import { lineLinkSummary } from './link-status.js';
 import { groupOf, groupKey, fit } from './vehicle-limits.js';
@@ -28,7 +29,7 @@ export const CHECK_CODES = [
   'calendar-missing', 'calendar-empty', 'day-code', 'no-operating-days', 'calendars-unreadable', 'stop-not-seen', 'stop-mode',
   'stop-unchecked', 'col-decreasing', 'cell-dates-also', 'cell-dates-short', 'route-no-trips',
   'route-changed-on-disk', 'org-alias-missing', 'no-submode', 'speed-over', 'speed-limit-high', 'dest-missing', 'dest-last-dropped', 'dest-via-text', 'dest-unserved', 'dest-not-on-route', 'vehicle-mode',
-  'link-missing', 'hub-lost', 'hub-stale', 'hub-missing-feeder', 'vehicle-limit', 'vehicle-limit-close', 'vehicle-route-check',
+  'link-missing', 'hub-lost', 'hub-stale', 'hub-missing-feeder', 'vehicle-limit', 'vehicle-limit-close', 'vehicle-route-check', 'tripno-overflow', 'tripno-parity', 'tripno-duplicate',
 ];
 
 /**
@@ -94,6 +95,13 @@ export function checkForExport({ routes, orgs, register, orgMode, codespace, org
     if (!routeTrips) add('warning', 'route-no-trips', { route: code });
     checkVehicles(code, rs, vehicles, add);
     checkBookings(code, rs, add);
+    // Trip numbers against the table set's template (backlog 83): warnings, the user decides
+    for (const p of tripNumberProblems(rs)) {
+      const set = rs.tableSets.find((/** @type {any} */ s) => s.id === p.setId);
+      const per = rs.periods.find((/** @type {any} */ x) => x.id === p.periodId);
+      const period = (per?.calendarIds ?? []).map((/** @type {string} */ id) => calendars.find((c) => c.id === id)?.name ?? id).join(' + ');
+      add('warning', p.code, { route: code, detail: p.detail, where: { tableSet: set?.name ?? '', period, setId: p.setId, periodId: p.periodId, column: p.column } });
+    }
     if (links) checkLinks(code, ex, links.get(code), { calendars, quayInfo, vehicles, add });
     if (links) checkVehicleLimits(code, ex, vehicles, links.get(code), { quayInfo, add });
     checkHubs(code, rs, () => hubLines?.() ?? routes.filter((x) => x.rs && x.status !== 'damaged'), { calendars, quayInfo, add });

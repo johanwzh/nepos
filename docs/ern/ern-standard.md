@@ -160,6 +160,14 @@ Route pattern record. One per route pattern: a named set of tables, such as Berg
 |---|---|---|
 | 0 | text | Name of the route pattern. |
 | 1 | text | Direction, as NeTEx's DirectionType: `outbound`, `inbound`, `clockwise` or `anticlockwise`. Optional; empty = not given. |
+| 2 | text | Trip-number prefix, letters and digits, up to 6. Optional. |
+| 3 | int | Digits of the typed trip number (the template pads to it); 0 or empty = no template, numbers are free text. |
+| 4 | int | Digits generated for the trips of a timeband block (Nepos); 0 or empty = block trips have no number. |
+| 5 | text | `even` or `odd`: numbers limited to that parity (block trips step by two). Empty = either. |
+| 6 | int | `1` = warn about duplicate trip numbers in the table set. |
+| 7 | int | `1` = warn about duplicate trip numbers in the line. |
+
+Fields 2–7 (backlog 83, Nepos 2.6.4) are optional and written only when set; a reader that does not know them ignores them. A trip's number (`#TTC`) is stored as typed; the number exported is prefix + the typed digits padded to field 3 + the block digits.
 
 ### #UID
 
