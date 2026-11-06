@@ -90,14 +90,12 @@ export function blockTripNo(raw, n, k) {
 export function tripNumberProblems(rs) {
   /** @type {any[]} */
   const out = [];
-  /** @type {Map<string, string>} line-wide: number → where first seen */
-  const lineSeen = new Map();
+  /** @type {any[]} every numbered column, so the line-wide check does not depend on the table sets' order */
+  const entries = [];
   for (const set of rs?.tableSets ?? []) {
     /** @type {Numbering | null | undefined} */
     const n = set.numbering;
     const x = n ?? { prefix: '', real: 0, gen: 0, parity: '', uniqueSet: false, uniqueLine: false };
-    /** @type {Set<string>} */
-    const setSeen = new Set();
     for (const per of (rs.periods ?? []).filter((/** @type {any} */ p) => p.setId === set.id)) {
       const grid = rs.grids?.[`${per.id}:${set.id}`];
       (grid?.cols ?? []).forEach((/** @type {any} */ col, /** @type {number} */ ci) => {
@@ -124,16 +122,25 @@ export function tripNumberProblems(rs) {
             }
           }
         } else numbers.push(raw);
-        for (const num of numbers) {
-          if (!num) continue;
-          if (x.uniqueSet && setSeen.has(num)) say('tripno-duplicate', num);
-          setSeen.add(num);
-          if (x.uniqueLine && lineSeen.has(num)) say('tripno-duplicate', num);
-          lineSeen.set(num, '1');
-        }
-        for (const [code, ds] of said) out.push({ code, ...at, detail: [...new Set(ds)].slice(0, 3).join(', ') });
+        entries.push({ x, at, numbers, said, say });
       });
     }
+  }
+  /** @type {Map<string, number>} line-wide: how many trips have each number */
+  const lineCount = new Map();
+  for (const e of entries) for (const num of e.numbers) if (num) lineCount.set(num, (lineCount.get(num) ?? 0) + 1);
+  /** @type {Map<number, Set<string>>} per table set: numbers seen so far */
+  const setSeen = new Map();
+  for (const { x, at, numbers, said, say } of entries) {
+    const seen = setSeen.get(at.setId) ?? new Set();
+    setSeen.set(at.setId, seen);
+    for (const num of numbers) {
+      if (!num) continue;
+      if (x.uniqueSet && seen.has(num)) say('tripno-duplicate', num);
+      seen.add(num);
+      if (x.uniqueLine && (lineCount.get(num) ?? 0) > 1) say('tripno-duplicate', num);
+    }
+    for (const [code, ds] of said) out.push({ code, ...at, detail: [...new Set(ds)].slice(0, 3).join(', ') });
   }
   return out;
 }

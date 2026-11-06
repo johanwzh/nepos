@@ -118,3 +118,18 @@ describe('the checks', () => {
     expect(dup?.where?.column).toBe(2);
   });
 });
+
+describe('review fixes', () => {
+  it('the line-wide check does not depend on the order of the table sets', () => {
+    const mk = (flagFirst) => {
+      const { rs, grid } = line(N({ real: 3, uniqueLine: flagFirst }), ['101', '', '']);
+      const second = { ...rs.tableSets[0], id: 99, numbering: N({ real: 3, uniqueLine: !flagFirst }) };
+      rs.tableSets.push(second);
+      rs.periods.push({ ...rs.periods[0], id: 98, setId: 99 });
+      rs.grids['98:99'] = { ...grid, cols: [{ ...grid.cols[0], tripNo: '101' }] };
+      return tripNumberProblems(rs);
+    };
+    expect(mk(true).map((p) => p.code)).toEqual(['tripno-duplicate']);
+    expect(mk(false).map((p) => p.code)).toEqual(['tripno-duplicate']);
+  });
+});

@@ -8,6 +8,7 @@ import { t } from '../i18n/strings.js';
 import { addTableSet, deleteTableSet, tableSetHasData, duplicateTableSet, blankGrid } from './route-state.js';
 import { DIRECTION_TYPES } from '../core/directions.js';
 import { readNumbering, isNumbering, effectiveTripNo, blockTripNo, MAX_REAL, MAX_GEN } from '../core/trip-numbers.js';
+import { render as renderGrid } from './grid.js';
 import { placeMenu } from './place-menu.js';
 import { switchTableSet, isRouteReadOnly, storeGrid } from './route-editor.js';
 import { toggleDestColumns, destColumnsOpen, onDestToggle } from './dest-columns.js';
@@ -164,6 +165,7 @@ function applyEditDialog() {
   dlg.close();
   markDirty();
   renderTableSetTabs();
+  renderGrid(); // the trip-number row shows the new template (markDirty does not redraw an already dirty route)
 }
 
 /** The new-table-set dialog (timetable structure spec §2): name, and the stops to start with (copied from `from`). @param {number} [from] */
