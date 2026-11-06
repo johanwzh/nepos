@@ -46,6 +46,7 @@ describe('network helpers', () => {
     expect(camelPog('Night lines')).toBe('nightLines');
     expect(camelPog('  rush-hour  express ')).toBe('rushHourExpress');
     expect(camelPog('')).toBe('');
+    expect(camelPog('Skoleruter (øst)')).toBe('skoleruterOst');
   });
   it('a network is valid only for a line of its own authority', () => {
     const n = { id: NET, name: '', code: 'BB', authorityId: 'TST:Authority:1', colour: '', emoji: '' };
@@ -114,6 +115,11 @@ describe('export check', () => {
   });
   it('lets a matching network through', () => {
     expect(run('TST:Authority:1').some((i) => i.code === 'network-authority-mismatch')).toBe(false);
+  });
+  it('blocks one Network that differs between its lines', () => {
+    const other = `#NTV;${NET};Bybane;BB;TST:Authority:2;#2f6fb5;🚋`;
+    const issues = checkForExport({ routes: [{ code: 'L1', status: 'ok', rs: parseERN(ERN([NTV])) }, { code: 'L2', status: 'ok', rs: parseERN(ERN([other])) }], orgs: [], register: null, orgMode: 'codespace', codespace: 'TST', orgsProblem: '', brandings: [], calendars: [], quayInfo: new Map() });
+    expect(issues.find((i) => i.code === 'network-copies-differ')?.level).toBe('error');
   });
   it('warns about a short code two networks share', () => {
     const other = `#NTV;9a1b2c3d-0000-4000-8000-000000000002;Annen;BB;TST:Authority:1;;`;

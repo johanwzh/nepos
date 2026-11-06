@@ -74,31 +74,39 @@ export function applyNetwork(codes, id) {
 
 /**
  * Save a Network: every line that carries it is rewritten (unsaved edits); a new one goes on the lines given that fit.
- * @param {Network} n @param {string[]} [applyTo]
+ * @param {Network} n @param {string[]} [applyTo] @param {boolean} [quiet] no warning about lines that no longer fit (the caller gives it)
  */
-export function saveNetwork(n, applyTo = []) {
+export function saveNetwork(n, applyTo = [], quiet = false) {
   const before = allNetworks().get(n.id);
   app.networks.set(n.id, n);
   const carriers = linesOfNetwork(n.id);
-  if (carriers.length) editLines(carriers, (rs) => { rs.network = { ...n }; });
+  if (carriers.length) reportDamaged(editLines(carriers, (rs) => { rs.network = { ...n }; }));
   if (applyTo.length) {
     const left = applyNetwork([...new Set([...applyTo, ...carriers])], n.id);
     if (left.length) showMessage(t('ntSkipped', left.length));
-  } else if (before && before.authorityId !== n.authorityId) warnInvalidNetworks(carriers);
+  } else if (!quiet && before && before.authorityId !== n.authorityId) warnInvalidNetworks(carriers);
+}
+
+/** Damaged lines are never edited: say which were left as they were. @param {{ skipped: string[] }} result */
+function reportDamaged(result) {
+  if (result.skipped.length) showMessage(t('batchSkipped', result.skipped.join(', ')));
 }
 
 /** Delete a Network: it leaves every line (unsaved edits). @param {string} id */
 export function deleteNetwork(id) {
   const carriers = linesOfNetwork(id);
   app.networks.delete(id);
-  if (carriers.length) editLines(carriers, (rs) => { rs.network = null; });
+  if (carriers.length) reportDamaged(editLines(carriers, (rs) => { rs.network = null; }));
 }
+
+/** The writes of the groups file run one after the other, so the last one wins. @type {Promise<unknown>} */
+let writing = Promise.resolve();
 
 /** @param {Group[]} next */
 function setGroups(next) {
   app.groups = next;
   const fs = app.fs;
-  if (fs && !app.groupsError) void runAction(() => writeGroups(fs, next));
+  if (fs && !app.groupsError) writing = writing.then(() => runAction(() => writeGroups(fs, app.groups)));
 }
 
 /** @param {Group} g */
@@ -144,7 +152,7 @@ export function openNetworkOrGroupDialog(kind, id, { codes = [], onDone } = {}) 
   const selAuth = [...new Set(lineRows().filter((r) => codes.includes(r.code)).map((r) => r.authorityId).filter(Boolean))];
   const colour = existing?.colour || LABEL_COLOURS[(isNet ? nets.size : app.groups.length) % LABEL_COLOURS.length];
   const authId = isNet ? (/** @type {Network | undefined} */ (existing))?.authorityId ?? (selAuth.length === 1 ? selAuth[0] : auths[0]?.id ?? '') : '';
-  const others = isNet ? [...nets.values()] : app.groups;
+  const others = [...nets.values(), ...app.groups];
   const dlg = dialog();
   dlg.innerHTML = `<h2>${esc(t(isNet ? 'ntNetwork' : 'ntGroup'))}</h2>
     <label>${esc(t('ntName'))}<input id="nt-name" value="${esc(existing?.name ?? '')}" autocomplete="off"></label>
@@ -173,8 +181,7 @@ export function openNetworkOrGroupDialog(kind, id, { codes = [], onDone } = {}) 
     dlg.close();
     if (isNet) saveNetwork({ ...base, authorityId: f('nt-auth').value }, existing ? [] : codes);
     else {
-      saveGroup({ lines: [], .../** @type {Group | {}} */ (existing ?? {}), ...base, pog: camelPog(f('nt-pog').value) });
-      if (!existing && codes.length) addToGroup(codes, base.id);
+      saveGroup({ lines: existing ? [] : [...codes], .../** @type {Group | {}} */ (existing ?? {}), ...base, pog: camelPog(f('nt-pog').value) });
     }
     onDone?.();
   });

@@ -102,6 +102,8 @@ describe('networks on the Lines list', () => {
     pick.value = [...pick.options].find((o) => o.textContent?.includes('BB'))?.value ?? '';
     pick.dispatchEvent(new Event('change', { bubbles: true }));
     expect(chips('c', 'net')).toEqual([]);
+    // the picker only offers Networks of the selected lines' Authority
+    expect([...pick.options].some((o) => o.textContent?.includes('BB'))).toBe(false);
   });
 
   it('changing the Authority asks whether the network moves too; no marks the line invalid, yes moves the network', () => {

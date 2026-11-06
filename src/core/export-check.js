@@ -31,7 +31,7 @@ export const CHECK_CODES = [
   'stop-unchecked', 'col-decreasing', 'cell-dates-also', 'cell-dates-short', 'route-no-trips',
   'route-changed-on-disk', 'org-alias-missing', 'no-submode', 'speed-over', 'speed-limit-high', 'dest-missing', 'dest-last-dropped', 'dest-via-text', 'dest-unserved', 'dest-not-on-route', 'vehicle-mode',
   'link-missing', 'hub-lost', 'hub-stale', 'hub-missing-feeder', 'vehicle-limit', 'vehicle-limit-close', 'vehicle-route-check', 'tripno-overflow', 'tripno-parity', 'tripno-duplicate',
-  'network-authority-mismatch', 'network-code-duplicate',
+  'network-authority-mismatch', 'network-code-duplicate', 'network-copies-differ',
 ];
 
 /**
@@ -114,7 +114,12 @@ export function checkForExport({ routes, orgs, register, orgMode, codespace, org
     // The line's own Network must belong to the line's Authority (backlog 132)
     const auth = (rs.sek ?? []).find((/** @type {any} */ s) => s.isAuthority)?.orgId ?? '';
     if (rs.network && !networkIsValid(rs.network, String(auth))) add('error', 'network-authority-mismatch', { route: code, detail: rs.network.code || rs.network.name });
-    if (rs.network) networksUsed.set(rs.network.id, rs.network);
+    if (rs.network) {
+      // Lines that carry one Network must carry the same copy (one line saved or discarded alone can leave them apart)
+      const seen = networksUsed.get(rs.network.id);
+      if (seen && (seen.authorityId !== rs.network.authorityId || seen.name !== rs.network.name || seen.code !== rs.network.code)) add('error', 'network-copies-differ', { route: code, detail: rs.network.code || rs.network.name });
+      else networksUsed.set(rs.network.id, rs.network);
+    }
   }
   for (const k of duplicateCodes([...networksUsed.values(), ...groups])) add('warning', 'network-code-duplicate', { detail: k });
   if (orgMode === 'codespace') {

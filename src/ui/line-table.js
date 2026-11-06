@@ -171,17 +171,18 @@ export function changeAuthority(sel, company) {
   const moving = new Map(lineRows().filter((r) => sel.includes(r.code) && r.network && r.network.authorityId !== newId).map((r) => [/** @type {any} */ (r.network).id, /** @type {any} */ (r.network)]));
   const move = moving.size > 0 && confirm(t('ntUpdateNetworks', moving.size));
   batch(sel, (rs) => setOrg(rs, 'authority', company));
-  if (move) for (const n of moving.values()) saveNetwork({ ...n, authorityId: newId });
+  if (move) for (const n of moving.values()) saveNetwork({ ...n, authorityId: newId }, [], true);
   warnInvalidNetworks(move ? lineRows().filter((r) => r.network && moving.has(r.network.id)).map((r) => r.code).concat(sel) : sel);
 }
 
 /** New network / group, apply a network, add to / remove from a group (the batch tools). @param {HTMLElement} box @param {string[]} sel */
 function renderNetworkTools(box, sel) {
   const none = !sel.length;
-  const nets = [...allNetworks().values()].sort((a, b) => a.name.localeCompare(b.name, 'nb'));
+  const selAuths = new Set(lineRows().filter((r) => sel.includes(r.code)).map((r) => r.authorityId));
+  const nets = [...allNetworks().values()].filter((n) => selAuths.has(n.authorityId)).sort((a, b) => a.name.localeCompare(b.name, 'nb'));
   const inGroups = app.groups.filter((g) => g.lines.some((c) => sel.includes(c)));
   const opts = (/** @type {string} */ first, /** @type {[string, string][]} */ list) => `<option value="">${esc(first)}</option>${list.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}`;
-  box.innerHTML = `<div class="lt-orgs"><button class="lv-tool" id="lt-new-net">${esc(t('ntNewNetwork'))}</button><button class="lv-tool" id="lt-new-grp">${esc(t('ntNewGroup'))}</button></div>
+  box.innerHTML = `<div class="lt-orgs"><button class="lv-tool" id="lt-new-net">${esc(t('ntNewNetwork'))}</button><button class="lv-tool" id="lt-new-grp"${app.groupsError ? ' disabled' : ''}>${esc(t('ntNewGroup'))}</button></div>
     <select id="lt-set-net"${none ? ' disabled' : ''}>${opts(t('ntSetNetwork'), [['-', t('ntNoNetwork')], ...nets.map((n) => /** @type {[string, string]} */ ([n.id, `${n.code} · ${n.name}`]))])}</select>
     <select id="lt-add-grp"${none || !app.groups.length ? ' disabled' : ''}>${opts(t('ntAddGroup'), app.groups.map((g) => [g.id, `${g.code} · ${g.name}`]))}</select>
     <select id="lt-rem-grp"${none || !inGroups.length ? ' disabled' : ''}>${opts(t('ntRemoveGroup'), inGroups.map((g) => [g.id, `${g.code} · ${g.name}`]))}</select>`;

@@ -9,7 +9,9 @@
  * @param {string} text
  */
 export function camelPog(text) {
-  const words = String(text ?? '').normalize('NFC').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  // ASCII only: the value becomes part of a NeTEx ID
+  const ascii = String(text ?? '').replace(/[æÆ]/g, 'ae').replace(/[øØ]/g, 'o').replace(/[åÅ]/g, 'aa').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const words = ascii.split(/[^A-Za-z0-9]+/).filter(Boolean);
   return words.map((w, i) => (i === 0 ? w.charAt(0).toLocaleLowerCase('nb') : w.charAt(0).toLocaleUpperCase('nb')) + w.slice(1)).join('');
 }
 
