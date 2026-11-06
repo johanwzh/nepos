@@ -43,6 +43,11 @@ export function serializeERN(rs, routeCode, { delivery = {}, orgs = [] } = {}) {
     } else {
         lines.push(`#SEK;-1;;0;0;0;0`);
     }
+    // The line's own Network (backlog 132): one record, after the companies
+    if (rs.network?.id) {
+        const n = rs.network;
+        lines.push(`#NTV;${esc(n.id)};${esc(n.name)};${esc(n.code)};${esc(n.authorityId)};${esc(n.colour)};${esc(n.emoji)}`);
+    }
     // Destinations (#DST): each distinct one once, a via before the destination that uses it, before the
     // table sets; the trips' starts and changes (#DSK) per table below.
     /** @type {Map<string, string>} destKey → ID */

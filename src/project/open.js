@@ -6,6 +6,7 @@ import { readOrgs } from './orgs-store.js';
 import { readBrandings } from './brandings-store.js';
 import { readLabels } from './labels-store.js';
 import { readVehicles } from './vehicles-store.js';
+import { readGroups } from './groups-store.js';
 import { readExports } from './exports-store.js';
 import { readCalendars } from './calendars-store.js';
 import { listRoutes, readRoute, writeRoute } from './routes.js';
@@ -29,6 +30,7 @@ import { orgNameList } from '../core/orgs.js';
  *             brandings: import('./brandings-store.js').Branding[], brandingsError: null | 'unreadable',
  *             labels: import('./labels-store.js').Label[], labelsError: null | 'unreadable',
  *             vehicles: import('./vehicles-store.js').Vehicle[], vehiclesError: null | 'unreadable',
+ *             groups: import('../core/networks.js').Group[], groupsError: null | 'unreadable',
  *             exports: import('./exports-store.js').ExportRecords,
  *             calendars: import('../core/calendars.js').Calendar[], calendarsError: null | 'unreadable',
  *             routes: RouteEntry[], summary: { ok: number, outdated: number, damaged: number },
@@ -72,6 +74,7 @@ export async function openProject(fs, { now = new Date() } = {}) {
   const { brandings, error: brandingsError } = await readBrandings(fs);
   const { labels, error: labelsError } = await readLabels(fs);
   const { vehicles, error: vehiclesError } = await readVehicles(fs);
+  const { groups, error: groupsError } = await readGroups(fs);
   const exports = await readExports(fs);
   const { calendars, error: calendarsError } = await readCalendars(fs);
 
@@ -88,7 +91,7 @@ export async function openProject(fs, { now = new Date() } = {}) {
     routes.push({ code, text, status, issues });
   }
 
-  return { ok: true, meta, settings, settingsRecovered, orgs, orgsError, brandings, brandingsError, labels, labelsError, vehicles, vehiclesError, exports, calendars, calendarsError, routes, summary: summarizeIntegrity(routes), migrated };
+  return { ok: true, meta, settings, settingsRecovered, orgs, orgsError, brandings, brandingsError, labels, labelsError, vehicles, vehiclesError, groups, groupsError, exports, calendars, calendarsError, routes, summary: summarizeIntegrity(routes), migrated };
 }
 
 /**

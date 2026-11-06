@@ -7,6 +7,7 @@ export const ORGS_FILE = 'data/orgs.json';
 export const BRANDINGS_FILE = 'data/brandings.json';
 export const LABELS_FILE = 'data/labels.json';
 export const VEHICLES_FILE = 'data/vehicles.json';
+export const GROUPS_FILE = 'data/groups-of-lines.json'; // GroupOfLines (backlog 132)
 export const EXPORTS_FILE = 'data/exports.json';
 export const CALENDARS_FILE = 'data/calendars.json';
 export const ROUTES_DIR = 'data/routes';

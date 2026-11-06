@@ -8,6 +8,7 @@ import { lineSize } from '../core/blocks.js';
 import { parseERN } from '../core/ern/parse.js';
 import { checkForExport } from '../core/export-check.js';
 import { routedLinks } from '../core/features.js';
+import { GROUPS_EXPORT } from './features.js';
 import { tablePatterns, patternStates } from '../core/route-patterns.js';
 import { isRoutedLine } from '../routing/profiles.js';
 import { orgExportMode } from '../project/meta.js';
@@ -52,7 +53,7 @@ function check(routes) {
     codespace: app.meta?.codespace ?? '', orgsProblem: app.orgsError ? 'unreadable' : '', brandings: app.brandings,
     brandingsProblem: app.brandingsError ? 'unreadable' : '', calendars: app.calendars,
     calendarsProblem: app.calendarsError ? 'unreadable' : '', quayInfo, speedLimits: app.meta?.speedLimits ?? null, vehicles: app.vehicles ?? [],
-    links: routedLinks(app.lineLinks),
+    links: routedLinks(app.lineLinks), groups: GROUPS_EXPORT ? app.groups : [],
     hubLines: exportedLines, // a line's Knutepunkt links are checked against the other lines (2026-10-31)
   });
 }

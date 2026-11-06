@@ -1048,3 +1048,23 @@ details.n2-group > div.n2-issue { margin-left: 22px; opacity: .9; }
 .panel-pin:hover { color: var(--text); }
 .panel-pin.on { color: var(--accent); }
 .panel-pin.on svg { fill: currentColor; }
+
+/* Networks and groups of lines (backlog 132): chips on the Lines list and in the editor header, and their dialog */
+.nt-chip { display: inline-block; margin: 1px 0 1px 6px; padding: 0 7px; border-radius: 999px; font: inherit; font-size: 11px; line-height: 17px; cursor: pointer; color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--nt, var(--accent)) 60%, transparent); background: color-mix(in srgb, var(--nt, var(--accent)) 16%, transparent); }
+.nt-chip:hover { border-color: var(--nt, var(--accent)); }
+.nt-chip.grp { border-style: dashed; }
+.nt-chip.bad { border-color: var(--danger, #c62828); color: var(--danger, #c62828); background: transparent; }
+.rh-chips { display: flex; flex-wrap: wrap; gap: 4px; min-height: 0; }
+.rh-chips .nt-chip { margin: 0; }
+.nt-dlg label { display: block; }
+.nt-dlg input:not([type=color]), .nt-dlg select { width: 100%; box-sizing: border-box; }
+.nt-look { display: flex; gap: 16px; align-items: end; }
+.nt-look input[type=color] { width: 48px; height: 26px; padding: 0; }
+.nt-warn { color: var(--g-dec-c, #b26a00); margin-top: 4px; }
+.nt-hint { color: var(--text-f); margin-top: 2px; min-height: 14px; }
+.nt-actions { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+.nt-actions .nt-gap { flex: 1; }
+.nt-actions .danger { color: var(--g-dec-c, #c62828); }
+.lt-nets { display: flex; flex-direction: column; gap: 6px; }
+.lt-nets select { width: 100%; }
