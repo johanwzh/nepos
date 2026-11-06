@@ -2060,7 +2060,7 @@ function periodDays() {
  * (on top of the trip's days).
  * @param {'col' | 'cell'} type @param {number} ri @param {number} ci
  */
-function openDates(type, ri, ci) {
+export function openDates(type, ri, ci) {
   const col = grid.cols[ci];
   const at = type === 'col' ? col : col?.cells[ri];
   if (!at || grid.readOnly) return;
@@ -2073,6 +2073,73 @@ function openDates(type, ri, ci) {
     onApply: (dates) => { at.dates = dates; render(); },
   });
 }
+
+/**
+ * The times a click in the note box edits (backlog 119): the selected times with a time in them; empty when the selection
+ * is a stop, a day code, the note row or a destination (the caller then takes the times that carry the letter).
+ * @returns {{ ri: number, ci: number }[]}
+ */
+export function selectedTimes() {
+  if (inDC || inStopCol || inDest) return [];
+  const { r0, r1, c0, c1 } = selRect();
+  /** @type {{ ri: number, ci: number }[]} */
+  const out = [];
+  for (let ci = c0; ci <= c1; ci++) for (let ri = r0; ri <= r1; ri++) {
+    const cell = grid.cols[ci]?.cells[ri];
+    if (cell && cell.time && cell.time !== '|') out.push({ ri, ci });
+  }
+  return out;
+}
+
+/**
+ * The date picker for times (a row of the note box): the dates are set on all of them; they can only be switched off, as
+ * with one time.
+ * @param {{ ri: number, ci: number }[]} at @param {any[]} dates what the picker starts from
+ */
+export function openDatesOnTimes(at, dates) {
+  const first = at[0];
+  const col = first && grid.cols[first.ci];
+  if (!col || grid.readOnly) return;
+  const r = document.querySelector(`[data-r="${first.ri}"][data-c="${first.ci}"]`)?.getBoundingClientRect();
+  openDatePicker({
+    x: r?.left ?? 200, y: (r?.bottom ?? 160) + 4, title: t('dpTitleCell'), base: tripDays(periodDays(), col), dates, removeOnly: true,
+    onApply: (picked) => {
+      for (const { ri, ci } of at) { const cell = grid.cols[ci]?.cells[ri]; if (cell) cell.dates = picked.map((d) => ({ ...d })); }
+      render();
+    },
+  });
+}
+
+/** The day offset of the selected times, asked for in a small prompt (the note box and the context menu). @param {number} r @param {number} c */
+export function editDayOffset(r = ancR, c = ancC) {
+  if (grid.readOnly) return;
+  const cell = grid.cols[c]?.cells[r];
+  if (!cell || !cell.time || cell.time === '|') return;
+  const val = prompt(t('dayOffsetPrompt'), String(cell.dayOffset || 0));
+  if (val === null) return;
+  const n = parseInt(val, 10);
+  if (isNaN(n) || n < 0) return;
+  const { r1, r2, c1, c2 } = rect();
+  for (let rr = r1; rr <= r2; rr++) for (let cc = c1; cc <= c2; cc++) {
+    const cl = grid.cols[cc].cells[rr];
+    if (cl && cl.time && cl.time !== '|') cl.dayOffset = n;
+  }
+  render();
+}
+
+/** The maximum wait of a guaranteed interchange on a time. @param {number} r @param {number} c */
+export function editMaxWait(r, c) {
+  const ix = grid.cols[c]?.cells[r]?.interchange;
+  if (!ix || ix.type !== 'guaranteed' || grid.readOnly) return;
+  const w = askMaxWait(ix.maxWait ?? 5);
+  if (w !== null) { ix.maxWait = w; render(); }
+}
+
+/** The request stop / booking window for the selected times (the note box). */
+export function editXOnSelection() { openXOnSelection(); }
+
+/** The booking window of one trip (the note box). @param {number} ci */
+export function editTripBooking(ci) { openTripBooking([ci, ci]); }
 
 // ─── Context menu ───────────────────────────────────────────────────────────
 /** The selected rectangle of time cells. */
@@ -2157,8 +2224,8 @@ function openXOnSelection() {
 }
 
 /** The trip booking of the note row's selected columns (a trip has a booking, never a request stop). */
-function openTripBooking() {
-  const [a, b] = dcRange();
+function openTripBooking(range = dcRange()) {
+  const [a, b] = range;
   const at = document.querySelector(`.g-fn-cell[data-ci="${a}"]`)?.getBoundingClientRect();
   openBookingForm({
     booking: grid.cols[a]?.booking ?? null, startFrom: app.routeState?.booking ?? null, allowReq: false, title: t('bkTrip'),
@@ -2480,18 +2547,7 @@ export function initGrid() {
   });
   $('gc-offset').addEventListener('click', () => {
     hideCtx();
-    const cell = grid.cols[ctxC]?.cells[ctxR];
-    if (!cell || !cell.time || cell.time === '|') return;
-    const val = prompt(t('dayOffsetPrompt'), String(cell.dayOffset || 0));
-    if (val === null) return;
-    const n = parseInt(val, 10);
-    if (isNaN(n) || n < 0) return;
-    const { r1, r2, c1, c2 } = rect();
-    for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) {
-      const cl = grid.cols[c].cells[r];
-      if (cl && cl.time && cl.time !== '|') cl.dayOffset = n;
-    }
-    render();
+    editDayOffset(ctxR, ctxC);
   });
   /** @param {(r: number, c: number) => any} compute */
   const fill = (compute) => {
@@ -2534,10 +2590,7 @@ export function initGrid() {
   $('gc-extrap-bwd').addEventListener('click', () => extrapolate('bwd'));
   $('gc-ix-wait').addEventListener('click', () => {
     hideCtx();
-    const ix = grid.cols[ctxC]?.cells[ctxR]?.interchange;
-    if (!ix || ix.type !== 'guaranteed' || grid.readOnly) return;
-    const w = askMaxWait(ix.maxWait ?? 5);
-    if (w !== null) { ix.maxWait = w; render(); }
+    editMaxWait(ctxR, ctxC);
   });
   $('gc-ix-g').addEventListener('click', () => { hideCtx(); if (hasTime(ctxR, ctxC) && !inBlock(ctxC)) enterIx(ctxR, ctxC, 'guaranteed'); });
   $('gc-ix-s').addEventListener('click', () => { hideCtx(); if (hasTime(ctxR, ctxC)) enterIx(ctxR, ctxC, 'stayseated'); });
