@@ -9,6 +9,7 @@ import { lineRows } from './line-rows.js';
 import { writeGroups } from '../project/groups-store.js';
 import { LABEL_COLOURS } from '../project/labels-store.js';
 import { camelPog, chipText, networkIsValid } from '../core/networks.js';
+import { GROUPS_UI } from './features.js';
 
 /** @typedef {import('../core/networks.js').Network} Network */
 /** @typedef {import('../core/networks.js').Group} Group */
@@ -37,7 +38,7 @@ const authorityName = (id) => authorityList().find((a) => a.id === id)?.name ?? 
 export const linesOfNetwork = (id) => lineRows().filter((r) => r.network?.id === id).map((r) => r.code);
 
 /** The groups a line is in. @param {string} code */
-export const groupsOfLine = (code) => app.groups.filter((g) => g.lines.includes(code));
+export const groupsOfLine = (code) => (GROUPS_UI ? app.groups.filter((g) => g.lines.includes(code)) : []);
 
 /**
  * A chip. A Network that is not the line's Authority's is marked, it is not valid for that line (the export check blocks it).
@@ -140,7 +141,7 @@ function dialog() {
 
 /**
  * The one dialog, for a Network or a group, new or edit: name, short code, Authority or PurposeOfGrouping, colour,
- * emoji; Delete on the left, Cancel and OK on the right.
+ * colour; Delete on the left, Cancel and OK on the right.
  * @param {'net' | 'grp'} kind @param {string | null} id null = new @param {DialogOpts} [opts]
  */
 export function openNetworkOrGroupDialog(kind, id, { codes = [], onDone } = {}) {
@@ -162,7 +163,7 @@ export function openNetworkOrGroupDialog(kind, id, { codes = [], onDone } = {}) 
     ? `<label>${esc(t('ntAuthority'))}<select id="nt-auth">${auths.map((a) => `<option value="${esc(a.id)}"${a.id === authId ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}${authId && !auths.some((a) => a.id === authId) ? `<option value="${esc(authId)}" selected>⚠ ${esc(authId)}</option>` : ''}</select></label>`
     : `<label>${esc(t('ntPog'))}<input id="nt-pog" value="${esc(/** @type {Group | undefined} */ (existing)?.pog ?? '')}" autocomplete="off" placeholder="${esc(t('ntPogPh'))}"></label><div class="nt-hint" id="nt-pog-as"></div>`}
     <div class="nt-look"><label>${esc(t('ntColour'))}<input type="color" id="nt-colour" value="${esc(colour)}"></label>
-      <label>${esc(t('ntEmoji'))}<input id="nt-emoji" value="${esc(existing?.emoji ?? '')}" maxlength="8" size="4" autocomplete="off"></label></div>
+    </div>
     <div class="n2-actions nt-actions">${existing ? `<button class="pop-btn danger" id="nt-del">${esc(t('ltDelete'))}</button>` : ''}<span class="nt-gap"></span>
       <button class="pop-btn" id="nt-cancel">${esc(t('cancel'))}</button><button class="pop-btn primary" id="nt-ok">${esc(t('ok'))}</button></div>`;
   const f = (/** @type {string} */ i) => /** @type {HTMLInputElement & HTMLSelectElement} */ (dlg.querySelector('#' + i));
@@ -174,10 +175,10 @@ export function openNetworkOrGroupDialog(kind, id, { codes = [], onDone } = {}) 
     if (!isNet) /** @type {HTMLElement} */ (dlg.querySelector('#nt-pog-as')).textContent = f('nt-pog').value.trim() ? `→ ${camelPog(f('nt-pog').value)}` : '';
   };
   for (const i of ['nt-name', 'nt-code', isNet ? 'nt-auth' : 'nt-pog']) f(i).addEventListener('input', sync);
-  for (const i of ['nt-name', 'nt-code', 'nt-emoji', ...(isNet ? [] : ['nt-pog'])]) f(i).addEventListener('keydown', (e) => e.stopPropagation());
+  for (const i of ['nt-name', 'nt-code', ...(isNet ? [] : ['nt-pog'])]) f(i).addEventListener('keydown', (e) => e.stopPropagation());
   f('nt-cancel').addEventListener('click', () => dlg.close());
   f('nt-ok').addEventListener('click', () => {
-    const base = { id: existing?.id ?? crypto.randomUUID(), name: f('nt-name').value.trim(), code: f('nt-code').value.trim(), colour: f('nt-colour').value, emoji: f('nt-emoji').value.trim() };
+    const base = { id: existing?.id ?? crypto.randomUUID(), name: f('nt-name').value.trim(), code: f('nt-code').value.trim(), colour: f('nt-colour').value };
     dlg.close();
     if (isNet) saveNetwork({ ...base, authorityId: f('nt-auth').value }, existing ? [] : codes);
     else {

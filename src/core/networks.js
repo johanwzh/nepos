@@ -1,8 +1,8 @@
 // Networks and GroupOfLines (backlog 132). A Network is a property of a line (ERN #NTV, one per line, the same record
 // in every line that carries it); a GroupOfLines is a project file the lines know nothing about.
 
-/** @typedef {{ id: string, name: string, code: string, authorityId: string, colour: string, emoji: string }} Network */
-/** @typedef {{ id: string, name: string, code: string, pog: string, colour: string, emoji: string, lines: string[] }} Group */
+/** @typedef {{ id: string, name: string, code: string, authorityId: string, colour: string }} Network */
+/** @typedef {{ id: string, name: string, code: string, pog: string, colour: string, lines: string[] }} Group */
 
 /**
  * What the user types as a purpose of grouping, as a camel-cased enum value (best effort).
@@ -37,14 +37,14 @@ export function networksFromLines(summaries) {
   return map;
 }
 
-/** The chip text: emoji and the short code. @param {{ code: string, emoji: string }} x */
-export const chipText = (x) => `${x.emoji ? `${x.emoji} ` : ''}${x.code}`;
+/** The chip text: the short code. @param {{ code: string }} x */
+export const chipText = (x) => x.code;
 
 /** @param {string[]} f the fields after the record name @returns {Network | null} */
 export function networkFromFields(f) {
   const id = (f[0] ?? '').trim();
   if (!id) return null;
-  return { id, name: f[1] ?? '', code: f[2] ?? '', authorityId: (f[3] ?? '').trim(), colour: (f[4] ?? '').trim(), emoji: f[5] ?? '' };
+  return { id, name: f[1] ?? '', code: f[2] ?? '', authorityId: (f[3] ?? '').trim(), colour: (f[4] ?? '').trim() };
 }
 
 /** @param {unknown} v @returns {v is string} */
@@ -54,5 +54,5 @@ const str = (v) => typeof v === 'string';
 export function normalizeGroup(g) {
   if (!g || typeof g !== 'object' || !str(g.id) || !g.id) return null;
   return { id: g.id, name: str(g.name) ? g.name : '', code: str(g.code) ? g.code : '', pog: str(g.pog) ? g.pog : '',
-    colour: str(g.colour) ? g.colour : '', emoji: str(g.emoji) ? g.emoji : '', lines: Array.isArray(g.lines) ? [...new Set(g.lines.filter(str))] : [] };
+    colour: str(g.colour) ? g.colour : '', lines: Array.isArray(g.lines) ? [...new Set(g.lines.filter(str))] : [] };
 }

@@ -22,6 +22,8 @@ function normalize(line, dst) {
       const flags = parseInt(f[6] ?? '', 10) || 0;
       return `#TTL;${f[1]}${flags & 1 ? ';label' : flags & 2 ? ';vehicle' : ''}`;
     }
+    case '#NTV': // a sixth field (an emoji, written by 2.6.4 test builds) is dropped on purpose
+      return f.slice(0, 6).join(';');
     case '#TTC': // a column's trip number: only the column and the number count
       return `#TTC;${f[1]};${f[4] ?? ''}`;
     case '#TUR': // the 1.x vehicle field is removed on purpose

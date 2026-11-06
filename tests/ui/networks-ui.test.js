@@ -107,7 +107,7 @@ describe('networks on the Lines list', () => {
   });
 
   it('changing the Authority asks whether the network moves too; no marks the line invalid, yes moves the network', () => {
-    app.networks.set(NET, { id: NET, name: 'Bybane', code: 'BB', authorityId: 'TST:Authority:1', colour: '', emoji: '' });
+    app.networks.set(NET, { id: NET, name: 'Bybane', code: 'BB', authorityId: 'TST:Authority:1', colour: '' });
     click(rowOf('a')); click(btn('lt-new-net')); click(btn('nt-cancel'));
     const apply = /** @type {HTMLSelectElement} */ (document.getElementById('lt-set-net'));
     apply.value = NET; apply.dispatchEvent(new Event('change', { bubbles: true }));

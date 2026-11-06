@@ -15,13 +15,13 @@ const ERN = (/** @type {string[]} */ extra = [], auth = 'TST:Authority:1') => [
   '#TRL;0;NSR:Quay:1;A;34;0;-1;-1;34;-1', '#TRC;0;0700;0;0;0;0;0',
   '#TRL;1;NSR:Quay:2;B;34;0;-1;-1;34;-1', '#TRC;0;0715;0;0;0;0;0',
 ].join('\r\n') + '\r\n';
-const NTV = `#NTV;${NET};Bybane;BB;TST:Authority:1;#2f6fb5;🚋`;
+const NTV = `#NTV;${NET};Bybane;BB;TST:Authority:1;#2f6fb5`;
 const OPTS = { delivery: { name: 'T', codespace: 'TST' }, orgs: [] };
 
 describe('#NTV in the line file', () => {
   it('is read and written back as it was', () => {
     const rs = parseERN(ERN([NTV]));
-    expect(rs.network).toEqual({ id: NET, name: 'Bybane', code: 'BB', authorityId: 'TST:Authority:1', colour: '#2f6fb5', emoji: '🚋' });
+    expect(rs.network).toEqual({ id: NET, name: 'Bybane', code: 'BB', authorityId: 'TST:Authority:1', colour: '#2f6fb5' });
     const text = serializeERN(rs, 'x', OPTS);
     expect(text).toContain(NTV);
     expect(text.indexOf('#NTV')).toBeGreaterThan(text.lastIndexOf('#SEK'));
@@ -34,6 +34,10 @@ describe('#NTV in the line file', () => {
   });
   it('is a known record in the project check', () => {
     const r = checkRouteFile(ERN([NTV])); expect(r.issues.filter((i) => String(i.detail ?? '').includes('#NTV') || i.code.includes('unknown')), JSON.stringify(r.issues)).toEqual([]);
+  });
+  it('a file saved with the dropped sixth field (emoji) is not reported as losing data on save', () => {
+    const r = checkRouteFile(ERN([`${NTV};🚋`]));
+    expect(r.issues.filter((i) => String(i.detail ?? '').includes('#NTV')), JSON.stringify(r.issues)).toEqual([]);
   });
   it('is read by the line list summary', () => {
     expect(routeSummary(ERN([NTV])).network).toMatchObject({ id: NET, code: 'BB' });
@@ -49,7 +53,7 @@ describe('network helpers', () => {
     expect(camelPog('Skoleruter (øst)')).toBe('skoleruterOst');
   });
   it('a network is valid only for a line of its own authority', () => {
-    const n = { id: NET, name: '', code: 'BB', authorityId: 'TST:Authority:1', colour: '', emoji: '' };
+    const n = { id: NET, name: '', code: 'BB', authorityId: 'TST:Authority:1', colour: '' };
     expect(networkIsValid(n, 'TST:Authority:1')).toBe(true);
     expect(networkIsValid(n, 'TST:Authority:2')).toBe(false);
     expect(networkIsValid(n, '')).toBe(false);
@@ -90,7 +94,7 @@ describe('NeTEx output', () => {
     expect(file(files, 'Line-L1').xml).toContain('authority-TST-Authority-2');
   });
   it('writes groups of lines inside the first network, with the purpose of grouping', () => {
-    const groups = [{ id: 'g1', name: 'Natt', code: 'N', pog: 'nightLines', colour: '', emoji: '', lines: ['L1', 'gone'] }];
+    const groups = [{ id: 'g1', name: 'Natt', code: 'N', pog: 'nightLines', colour: '', lines: ['L1', 'gone'] }];
     const shared = file(build({}, groups), 'shared').xml;
     expect(shared).toContain('<groupsOfLines>');
     expect(shared).toContain('<GroupOfLines id="TST:GroupOfLines:g1" version="1">');
@@ -100,7 +104,7 @@ describe('NeTEx output', () => {
     expect(shared).not.toContain('TST:Line:gone');
   });
   it('writes no group without members', () => {
-    const shared = file(build({}, [{ id: 'g1', name: 'Natt', code: 'N', pog: 'x', colour: '', emoji: '', lines: ['gone'] }]), 'shared').xml;
+    const shared = file(build({}, [{ id: 'g1', name: 'Natt', code: 'N', pog: 'x', colour: '', lines: ['gone'] }]), 'shared').xml;
     expect(shared).not.toContain('GroupOfLines');
   });
 });
@@ -117,12 +121,12 @@ describe('export check', () => {
     expect(run('TST:Authority:1').some((i) => i.code === 'network-authority-mismatch')).toBe(false);
   });
   it('blocks one Network that differs between its lines', () => {
-    const other = `#NTV;${NET};Bybane;BB;TST:Authority:2;#2f6fb5;🚋`;
+    const other = `#NTV;${NET};Bybane;BB;TST:Authority:2;#2f6fb5`;
     const issues = checkForExport({ routes: [{ code: 'L1', status: 'ok', rs: parseERN(ERN([NTV])) }, { code: 'L2', status: 'ok', rs: parseERN(ERN([other])) }], orgs: [], register: null, orgMode: 'codespace', codespace: 'TST', orgsProblem: '', brandings: [], calendars: [], quayInfo: new Map() });
     expect(issues.find((i) => i.code === 'network-copies-differ')?.level).toBe('error');
   });
   it('warns about a short code two networks share', () => {
-    const other = `#NTV;9a1b2c3d-0000-4000-8000-000000000002;Annen;BB;TST:Authority:1;;`;
+    const other = `#NTV;9a1b2c3d-0000-4000-8000-000000000002;Annen;BB;TST:Authority:1;`;
     const rsA = parseERN(ERN([NTV])), rsB = parseERN(ERN([other]));
     const issues = checkForExport({ routes: [{ code: 'L1', status: 'ok', rs: rsA }, { code: 'L2', status: 'ok', rs: rsB }], orgs: [], register: null, orgMode: 'codespace', codespace: 'TST', orgsProblem: '', brandings: [], calendars: [], quayInfo: new Map() });
     expect(issues.some((i) => i.code === 'network-code-duplicate' && i.level === 'warning')).toBe(true);

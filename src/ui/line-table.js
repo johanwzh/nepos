@@ -21,6 +21,7 @@ import { toggleLineFlag } from './line-flags.js';
 import { lineRouting } from './line-info.js';
 import { chipHtml, chipClick, groupsOfLine, applyNetwork, allNetworks, openNetworkOrGroupDialog, addToGroup, removeFromGroup, dropLinesFromGroups, saveNetwork, warnInvalidNetworks } from './networks.js';
 import { networkIsValid } from '../core/networks.js';
+import { GROUPS_UI } from './features.js';
 
 /** @param {string} s */
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -182,22 +183,24 @@ function renderNetworkTools(box, sel) {
   const nets = [...allNetworks().values()].filter((n) => selAuths.has(n.authorityId)).sort((a, b) => a.name.localeCompare(b.name, 'nb'));
   const inGroups = app.groups.filter((g) => g.lines.some((c) => sel.includes(c)));
   const opts = (/** @type {string} */ first, /** @type {[string, string][]} */ list) => `<option value="">${esc(first)}</option>${list.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}`;
-  box.innerHTML = `<div class="lt-orgs"><button class="lv-tool" id="lt-new-net">${esc(t('ntNewNetwork'))}</button><button class="lv-tool" id="lt-new-grp"${app.groupsError ? ' disabled' : ''}>${esc(t('ntNewGroup'))}</button></div>
+  box.innerHTML = `<div class="lt-orgs"><button class="lv-tool" id="lt-new-net">${esc(t('ntNewNetwork'))}</button>${GROUPS_UI ? `<button class="lv-tool" id="lt-new-grp"${app.groupsError ? ' disabled' : ''}>${esc(t('ntNewGroup'))}</button>` : ''}</div>
     <select id="lt-set-net"${none ? ' disabled' : ''}>${opts(t('ntSetNetwork'), [['-', t('ntNoNetwork')], ...nets.map((n) => /** @type {[string, string]} */ ([n.id, `${n.code} · ${n.name}`]))])}</select>
-    <select id="lt-add-grp"${none || !app.groups.length ? ' disabled' : ''}>${opts(t('ntAddGroup'), app.groups.map((g) => [g.id, `${g.code} · ${g.name}`]))}</select>
-    <select id="lt-rem-grp"${none || !inGroups.length ? ' disabled' : ''}>${opts(t('ntRemoveGroup'), inGroups.map((g) => [g.id, `${g.code} · ${g.name}`]))}</select>`;
+${GROUPS_UI ? `<select id="lt-add-grp"${none || !app.groups.length ? ' disabled' : ''}>${opts(t('ntAddGroup'), app.groups.map((g) => [g.id, `${g.code} · ${g.name}`]))}</select>
+    <select id="lt-rem-grp"${none || !inGroups.length ? ' disabled' : ''}>${opts(t('ntRemoveGroup'), inGroups.map((g) => [g.id, `${g.code} · ${g.name}`]))}</select>` : ''}`;
   const field = (/** @type {string} */ id) => /** @type {HTMLSelectElement} */ (box.querySelector('#' + id));
   const done = () => render();
   box.querySelector('#lt-new-net')?.addEventListener('click', () => openNetworkOrGroupDialog('net', null, { codes: sel, onDone: done }));
-  box.querySelector('#lt-new-grp')?.addEventListener('click', () => openNetworkOrGroupDialog('grp', null, { codes: sel, onDone: done }));
+  if (GROUPS_UI) box.querySelector('#lt-new-grp')?.addEventListener('click', () => openNetworkOrGroupDialog('grp', null, { codes: sel, onDone: done }));
   field('lt-set-net').addEventListener('change', () => {
     const v = field('lt-set-net').value;
     if (!v) return;
     const left = applyNetwork(sel, v === '-' ? null : v);
     if (left.length) showMessage(t('ntSkipped', left.length));
   });
-  field('lt-add-grp').addEventListener('change', () => { const v = field('lt-add-grp').value; if (v) { addToGroup(sel, v); render(); } });
-  field('lt-rem-grp').addEventListener('change', () => { const v = field('lt-rem-grp').value; if (v) { removeFromGroup(sel, v); render(); } });
+  if (GROUPS_UI) {
+    field('lt-add-grp').addEventListener('change', () => { const v = field('lt-add-grp').value; if (v) { addToGroup(sel, v); render(); } });
+    field('lt-rem-grp').addEventListener('change', () => { const v = field('lt-rem-grp').value; if (v) { removeFromGroup(sel, v); render(); } });
+  }
 }
 
 /** @param {string[]} sel */

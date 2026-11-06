@@ -9,3 +9,6 @@ export const HUBS = Boolean(import.meta.env.DEV);
  * groups stay in the project and are not written in production. A dev build has them (user 2026-11-06).
  */
 export const GROUPS_EXPORT = Boolean(import.meta.env.DEV);
+
+/** GroupOfLines in the UI (backlog 132): hidden while the design is reassessed (user 2026-11-06); a dev build has them. */
+export const GROUPS_UI = Boolean(import.meta.env.DEV);

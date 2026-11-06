@@ -18,7 +18,7 @@ const FILES = [
   ['brandings', 'data/brandings.json', writeBrandings, (n) => [{ id: 'b1', name: `Merke ${n}`, shortName: '', description: '', url: '', imageUrl: '' }]],
   ['labels', 'data/labels.json', writeLabels, (n) => [{ id: 'l1', name: `Rush ${n}`, colour: '#2e8b57' }]],
   ['vehicles', 'data/vehicles.json', writeVehicles, (n) => [{ id: 'v1', name: `Buss ${n}`, colour: '#2e8b57' }]],
-  ['groups-of-lines', 'data/groups-of-lines.json', writeGroups, (n) => [{ id: 'g1', name: `Natt ${n}`, code: 'N', pog: '', colour: '', emoji: '', lines: [] }]],
+  ['groups-of-lines', 'data/groups-of-lines.json', writeGroups, (n) => [{ id: 'g1', name: `Natt ${n}`, code: 'N', pog: '', colour: '', lines: [] }]],
 ];
 
 const T1 = new Date(2026, 10, 3, 10, 0, 0);

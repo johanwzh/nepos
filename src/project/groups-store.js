@@ -28,5 +28,5 @@ export async function writeGroups(fs, groups, opts) {
 
 /** A new group with no name or lines yet. @param {string} colour @returns {Group} */
 export function newGroup(colour = '') {
-  return { id: crypto.randomUUID(), name: '', code: '', pog: '', colour, emoji: '', lines: [] };
+  return { id: crypto.randomUUID(), name: '', code: '', pog: '', colour, lines: [] };
 }
