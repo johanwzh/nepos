@@ -1,0 +1,151 @@
+// @vitest-environment jsdom
+// Networks and groups of lines on the Lines list (backlog 132).
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { loadAppMarkup } from './dom-setup.js';
+import { app } from '../../src/ui/state.js';
+import { initShell, setPage } from '../../src/ui/shell.js';
+import { initRouteList } from '../../src/ui/route-list.js';
+import { initProjectUi, openFs } from '../../src/ui/project-ui.js';
+import { initGrid } from '../../src/ui/grid.js';
+import { initFootnoteEditor } from '../../src/ui/footnote-editor.js';
+import { initRouteEditor } from '../../src/ui/route-editor.js';
+import { initLineTable, changeAuthority } from '../../src/ui/line-table.js';
+import { resetListStates } from '../../src/ui/list-view.js';
+import { createMemoryFs, readText } from '../../src/project/fs.js';
+import { createProject } from '../../src/project/create.js';
+import { writeRoute } from '../../src/project/routes.js';
+import { writeCalendars } from '../../src/project/calendars-store.js';
+
+const route = (/** @type {string} */ pub, /** @type {string} */ name, auth = 'TST:Authority:1') => [
+  '#LEV;Test;TST', `#RUT;-1;${pub};${name};;1;`, '#EKS;1', '#OFF;1', `#SEK;${auth};Ruter;1;0;0;0`, '#SEK;TST:Operator:2;B;0;1;0;0', '#CUR;neposcoin;1', '#TRA;A - B',
+  '#PER;;;;;;', '#KAL;cal-new', '#TAB;0;;;;', '#TUR;0;D;0;0;0;0',
+  '#TRL;0;NSR:Quay:1;A;34;0;-1;-1;34;-1', '#TRC;0;0700;0;0;0;0;0',
+  '#TRL;1;NSR:Quay:2;B;34;0;-1;-1;34;-1', '#TRC;0;0710;0;0;0;0;0',
+].join('\r\n') + '\r\n';
+
+const rows = () => /** @type {HTMLElement[]} */ ([...document.querySelectorAll('#line-table .lv-row')]);
+const rowOf = (/** @type {string} */ id) => /** @type {HTMLElement} */ (rows().find((r) => r.dataset.id === id));
+const btn = (/** @type {string} */ id) => /** @type {HTMLButtonElement} */ (document.getElementById(id));
+const click = (/** @type {HTMLElement} */ el) => el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+const chips = (/** @type {string} */ id, /** @type {string} */ kind) => [...rowOf(id).querySelectorAll(`.nt-chip.${kind}`)].map((c) => c.textContent);
+const type = (/** @type {string} */ id, /** @type {string} */ v) => { const el = /** @type {HTMLInputElement} */ (document.getElementById(id)); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+const company = (/** @type {string} */ id, name = 'Ruter') => /** @type {any} */ ({ organisationId: id, name, legalName: '', tradingName: '', companyNumber: '', authority: { id, version: '1', contact: { email: '', phone: '', url: '' }, alias: '' }, operator: null });
+const NET = '9a1b2c3d-0000-4000-8000-000000000001';
+
+let wired = false;
+/** @type {import('../../src/project/fs.js').ProjectFs} */ let fs;
+beforeEach(async () => {
+  resetListStates();
+  loadAppMarkup();
+  initShell();
+  setPage('edit');
+  initRouteList();
+  await initProjectUi({ restoreLast: false });
+  if (!wired) { initGrid(); initFootnoteEditor(); wired = true; }
+  initRouteEditor();
+  initLineTable();
+  window.confirm = vi.fn(() => true);
+  fs = createMemoryFs();
+  await createProject(fs, { name: 'Test', codespace: 'TST' });
+  await writeCalendars(fs, [{ id: 'cal-new', name: 'Ny', ranges: [['20990101', '20991231']] }]);
+  await writeRoute(fs, 'a', route('10', 'Bergen'));
+  await writeRoute(fs, 'b', route('2', 'Alta'));
+  await writeRoute(fs, 'c', route('33', 'Drammen', 'TST:Authority:2'));
+  await openFs(fs);
+  /** @type {any} */ (document.getElementById('check-dlg')).close();
+  app.orgs = [company('TST:Authority:1'), company('TST:Authority:2', 'Skyss')];
+  app.networks = new Map();
+  setPage('lines');
+});
+
+describe('networks on the Lines list', () => {
+  it('a new network from the tools goes on the selected lines and shows as a chip in the Authority column', () => {
+    click(rowOf('a'));
+    click(btn('lt-new-net'));
+    type('nt-name', 'Bybane'); type('nt-code', 'BB');
+    click(btn('nt-ok'));
+    expect(chips('a', 'net')).toEqual(['BB']);
+    expect(chips('b', 'net')).toEqual([]);
+    expect(/** @type {any} */ (app.drafts.get('a')).network).toMatchObject({ name: 'Bybane', code: 'BB', authorityId: 'TST:Authority:1' });
+  });
+
+  it('the OK button waits for a name and a short code; a used code is warned about', () => {
+    click(rowOf('a')); click(btn('lt-new-net'));
+    expect(btn('nt-ok').disabled).toBe(true);
+    type('nt-name', 'Bybane'); type('nt-code', 'BB');
+    expect(btn('nt-ok').disabled).toBe(false);
+    click(btn('nt-ok'));
+    click(rowOf('b')); click(btn('lt-new-net'));
+    type('nt-name', 'Annen'); type('nt-code', 'bb');
+    expect(/** @type {HTMLElement} */ (document.getElementById('nt-dup')).hidden).toBe(false);
+    click(btn('nt-cancel'));
+  });
+
+  it('a chip opens the same dialog to edit or delete; deleting takes the network off its lines', () => {
+    click(rowOf('a')); click(btn('lt-new-net'));
+    type('nt-name', 'Bybane'); type('nt-code', 'BB'); click(btn('nt-ok'));
+    click(/** @type {HTMLElement} */ (rowOf('a').querySelector('.nt-chip')));
+    expect(/** @type {HTMLInputElement} */ (document.getElementById('nt-name')).value).toBe('Bybane');
+    type('nt-code', 'BYB'); click(btn('nt-ok'));
+    expect(chips('a', 'net')).toEqual(['BYB']);
+    click(/** @type {HTMLElement} */ (rowOf('a').querySelector('.nt-chip')));
+    click(btn('nt-del'));
+    expect(window.confirm).toHaveBeenCalled();
+    expect(chips('a', 'net')).toEqual([]);
+  });
+
+  it('a network only takes lines of its own Authority', () => {
+    click(rowOf('a')); click(btn('lt-new-net'));
+    type('nt-name', 'Bybane'); type('nt-code', 'BB'); click(btn('nt-ok'));
+    click(rowOf('c'));
+    const pick = /** @type {HTMLSelectElement} */ (document.getElementById('lt-set-net'));
+    pick.value = [...pick.options].find((o) => o.textContent?.includes('BB'))?.value ?? '';
+    pick.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(chips('c', 'net')).toEqual([]);
+  });
+
+  it('changing the Authority asks whether the network moves too; no marks the line invalid, yes moves the network', () => {
+    app.networks.set(NET, { id: NET, name: 'Bybane', code: 'BB', authorityId: 'TST:Authority:1', colour: '', emoji: '' });
+    click(rowOf('a')); click(btn('lt-new-net')); click(btn('nt-cancel'));
+    const apply = /** @type {HTMLSelectElement} */ (document.getElementById('lt-set-net'));
+    apply.value = NET; apply.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(chips('a', 'net')).toEqual(['BB']);
+    window.confirm = vi.fn(() => false);
+    changeAuthority(['a'], company('TST:Authority:2', 'Skyss'));
+    expect(window.confirm).toHaveBeenCalled();
+    expect(rowOf('a').querySelector('.nt-chip.bad')).not.toBeNull();
+    expect(/** @type {any} */ (document.getElementById('msg-dlg')).open).toBe(true);
+    window.confirm = vi.fn(() => true);
+    changeAuthority(['a'], company('TST:Authority:1'));
+    expect(rowOf('a').querySelector('.nt-chip.bad')).toBeNull();
+    changeAuthority(['a'], company('TST:Authority:2', 'Skyss'));
+    expect(rowOf('a').querySelector('.nt-chip.bad')).toBeNull();
+    expect(/** @type {any} */ (app.drafts.get('a')).network.authorityId).toBe('TST:Authority:2');
+  });
+});
+
+describe('groups of lines on the Lines list', () => {
+  it('a new group gets the selected lines, shows its code in the name column and is saved at once', async () => {
+    click(rowOf('a')); rowOf('b').dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+    click(btn('lt-new-grp'));
+    type('nt-name', 'Nattlinjer'); type('nt-code', 'NATT'); type('nt-pog', 'Night lines');
+    expect(document.getElementById('nt-pog-as')?.textContent).toContain('nightLines');
+    click(btn('nt-ok'));
+    expect(chips('a', 'grp')).toEqual(['NATT']);
+    expect(chips('b', 'grp')).toEqual(['NATT']);
+    expect(chips('c', 'grp')).toEqual([]);
+    await new Promise((r) => setTimeout(r, 30));
+    const saved = JSON.parse(/** @type {string} */ (await readText(fs, 'data/groups-of-lines.json')));
+    expect(saved).toEqual([expect.objectContaining({ name: 'Nattlinjer', code: 'NATT', pog: 'nightLines', lines: expect.arrayContaining(['a', 'b']) })]);
+  });
+
+  it('a line can be in several groups, and leave one', () => {
+    for (const [n, c] of [['Natt', 'N'], ['Ekspress', 'E']]) {
+      click(rowOf('a')); click(btn('lt-new-grp')); type('nt-name', n); type('nt-code', c); click(btn('nt-ok'));
+    }
+    expect(chips('a', 'grp')).toEqual(['N', 'E']);
+    const rem = /** @type {HTMLSelectElement} */ (document.getElementById('lt-rem-grp'));
+    rem.value = app.groups[0].id; rem.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(chips('a', 'grp')).toEqual(['E']);
+  });
+});

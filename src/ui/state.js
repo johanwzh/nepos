@@ -28,6 +28,12 @@ export const app = {
   vehicles: [],
   /** @type {null | 'unreadable'} */
   vehiclesError: null,
+  /** @type {import('../core/networks.js').Group[]} the project's groups of lines (backlog 132) */
+  groups: [],
+  /** @type {null | 'unreadable'} */
+  groupsError: null,
+  /** @type {Map<string, import('../core/networks.js').Network>} the Networks created this session (the lines carry the saved ones, in #NTV) */
+  networks: new Map(),
   /** @type {import('../project/exports-store.js').ExportRecords} when each line was last exported (Oversikt) */
   exports: {},
   /** @type {Map<string, import('../project/links-store.js').LineLinks>} routed links by line code, from data/links/ (2.6;

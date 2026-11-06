@@ -19,6 +19,8 @@ import { createListView, validityOf } from './list-view.js';
 import { todayYmd } from './validity-bar.js';
 import { toggleLineFlag } from './line-flags.js';
 import { lineRouting } from './line-info.js';
+import { chipHtml, chipClick, groupsOfLine, applyNetwork, allNetworks, openNetworkOrGroupDialog, addToGroup, removeFromGroup, dropLinesFromGroups, saveNetwork, warnInvalidNetworks } from './networks.js';
+import { networkIsValid } from '../core/networks.js';
 
 /** @param {string} s */
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -26,7 +28,7 @@ const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').
 const day = (d) => (d ? `${d.slice(6, 8)}.${d.slice(4, 6)}.${d.slice(0, 4)}` : '');
 const lang = () => /** @type {'no' | 'en'} */ (app.settings.lang);
 
-/** @typedef {import('./line-rows.js').LineRow & { days: string[] }} Row */
+/** @typedef {import('./line-rows.js').LineRow & { days: string[], groups: import('../core/networks.js').Group[] }} Row */
 
 /** Whole days from a to b (YYYYMMDD). @param {string} a @param {string} b */
 const daysBetween = (a, b) => Math.round((Date.UTC(+b.slice(0, 4), +b.slice(4, 6) - 1, +b.slice(6, 8)) - Date.UTC(+a.slice(0, 4), +a.slice(4, 6) - 1, +a.slice(6, 8))) / 86400000);
@@ -40,7 +42,7 @@ const calName = (/** @type {string} */ id) => app.calendars.find((c) => c.id ===
 
 /** @returns {Row[]} */
 function rows() {
-  return lineRows().map((r) => ({ ...r, days: daysOf(r.calendarIds) }));
+  return lineRows().map((r) => ({ ...r, days: daysOf(r.calendarIds), groups: groupsOfLine(r.code) }));
 }
 
 /**
@@ -122,7 +124,7 @@ function renderFinders(box, state, changed) {
 function matches(r, st) {
   if (app.linesFilterCal && !r.calendarIds.includes(app.linesFilterCal)) return false;
   const q = String(st['lt-search'] ?? '').trim().toLowerCase();
-  if (q && ![r.publicCode, r.name, r.brand, r.authority, r.operator, r.privateCode ?? ''].some((v) => String(v).toLowerCase().includes(q))) return false;
+  if (q && ![r.publicCode, r.name, r.brand, r.authority, r.operator, r.privateCode ?? '', r.network?.code ?? '', r.network?.name ?? '', ...r.groups.map((g) => g.code)].some((v) => String(v).toLowerCase().includes(q))) return false;
   const mode = st['lt-f-mode'], org = st['lt-f-org'], stat = st['lt-f-status'], exp = st['lt-f-exp'], pub = st['lt-f-pub'];
   if (mode && r.mode !== mode) return false;
   if (org && r.authority !== org && r.operator !== org) return false;
@@ -140,6 +142,7 @@ function renderBatch(box, sel) {
   const none = !sel.length;
   box.innerHTML = `<div class="lv-h lv-h-sub">${esc(t('lvBatch'))}</div><div id="lt-orgs" class="lt-orgs"></div>
     <select id="lt-brand"${none ? ' disabled' : ''}></select>
+    <div id="lt-nets" class="lt-nets"></div>
     <button class="lv-tool" id="lt-cal"${none ? ' disabled' : ''}>${esc(t('ltReplaceCalendar'))}</button>`;
   const field = (/** @type {string} */ id) => /** @type {HTMLInputElement & HTMLSelectElement} */ (box.querySelector('#' + id));
   fillSelect(field('lt-brand'), [['', t('ltSetBranding')], ['-', t('brandingNone')],
@@ -148,13 +151,52 @@ function renderBatch(box, sel) {
   for (const role of /** @type {('authority' | 'operator')[]} */ (['authority', 'operator'])) {
     orgs.appendChild(createOrgPicker({ role, currentId: '', currentName: '', projectCompanies: app.orgs,
       registerCompanies: app.orgRegister?.companies ?? [], invalid: '', disabled: none,
-      onPick: (company) => batch(sel, (rs) => setOrg(rs, role, company)) }));
+      onPick: (company) => (role === 'authority' ? changeAuthority(sel, company) : batch(sel, (rs) => setOrg(rs, role, company))) }));
   }
+  renderNetworkTools(/** @type {HTMLElement} */ (box.querySelector('#lt-nets')), sel);
   field('lt-brand').addEventListener('change', () => {
     const v = field('lt-brand').value;
     if (v) batch(sel, (rs) => { rs.brandingId = v === '-' ? '' : v; });
   });
   field('lt-cal').addEventListener('click', () => openCalendarDialog(sel));
+}
+
+/**
+ * Replace the Authority of the selected lines. Lines whose Network belonged to the old Authority: ask whether the Network moves
+ * too (a Network has one Authority, so every line carrying it follows); if not, say which lines can no longer be exported.
+ * @param {string[]} sel @param {import('../core/orgs.js').Company} company
+ */
+export function changeAuthority(sel, company) {
+  const newId = company.authority?.id ?? '';
+  const moving = new Map(lineRows().filter((r) => sel.includes(r.code) && r.network && r.network.authorityId !== newId).map((r) => [/** @type {any} */ (r.network).id, /** @type {any} */ (r.network)]));
+  const move = moving.size > 0 && confirm(t('ntUpdateNetworks', moving.size));
+  batch(sel, (rs) => setOrg(rs, 'authority', company));
+  if (move) for (const n of moving.values()) saveNetwork({ ...n, authorityId: newId });
+  warnInvalidNetworks(move ? lineRows().filter((r) => r.network && moving.has(r.network.id)).map((r) => r.code).concat(sel) : sel);
+}
+
+/** New network / group, apply a network, add to / remove from a group (the batch tools). @param {HTMLElement} box @param {string[]} sel */
+function renderNetworkTools(box, sel) {
+  const none = !sel.length;
+  const nets = [...allNetworks().values()].sort((a, b) => a.name.localeCompare(b.name, 'nb'));
+  const inGroups = app.groups.filter((g) => g.lines.some((c) => sel.includes(c)));
+  const opts = (/** @type {string} */ first, /** @type {[string, string][]} */ list) => `<option value="">${esc(first)}</option>${list.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}`;
+  box.innerHTML = `<div class="lt-orgs"><button class="lv-tool" id="lt-new-net">${esc(t('ntNewNetwork'))}</button><button class="lv-tool" id="lt-new-grp">${esc(t('ntNewGroup'))}</button></div>
+    <select id="lt-set-net"${none ? ' disabled' : ''}>${opts(t('ntSetNetwork'), [['-', t('ntNoNetwork')], ...nets.map((n) => /** @type {[string, string]} */ ([n.id, `${n.code} · ${n.name}`]))])}</select>
+    <select id="lt-add-grp"${none || !app.groups.length ? ' disabled' : ''}>${opts(t('ntAddGroup'), app.groups.map((g) => [g.id, `${g.code} · ${g.name}`]))}</select>
+    <select id="lt-rem-grp"${none || !inGroups.length ? ' disabled' : ''}>${opts(t('ntRemoveGroup'), inGroups.map((g) => [g.id, `${g.code} · ${g.name}`]))}</select>`;
+  const field = (/** @type {string} */ id) => /** @type {HTMLSelectElement} */ (box.querySelector('#' + id));
+  const done = () => render();
+  box.querySelector('#lt-new-net')?.addEventListener('click', () => openNetworkOrGroupDialog('net', null, { codes: sel, onDone: done }));
+  box.querySelector('#lt-new-grp')?.addEventListener('click', () => openNetworkOrGroupDialog('grp', null, { codes: sel, onDone: done }));
+  field('lt-set-net').addEventListener('change', () => {
+    const v = field('lt-set-net').value;
+    if (!v) return;
+    const left = applyNetwork(sel, v === '-' ? null : v);
+    if (left.length) showMessage(t('ntSkipped', left.length));
+  });
+  field('lt-add-grp').addEventListener('change', () => { const v = field('lt-add-grp').value; if (v) { addToGroup(sel, v); render(); } });
+  field('lt-rem-grp').addEventListener('change', () => { const v = field('lt-rem-grp').value; if (v) { removeFromGroup(sel, v); render(); } });
 }
 
 /** @param {string[]} sel */
@@ -199,9 +241,9 @@ export function initLineTable() {
     columns: [
       // The mode's icon before the code: a column of its own was fixed-width room it never needed (user 2026-10-30)
       { key: 'code', label: () => t('ltCol_code'), width: '84px', sort: (r) => r.publicCode, cell: (r) => `<span class="lt-mode">${modeIconSvg(r.mode, r.submode)}</span>${esc(r.publicCode)}`, text: (r) => r.publicCode },
-      { key: 'name', label: () => t('ltCol_name'), width: 'minmax(0, 2fr)', sort: (r) => r.name, cell: (r) => esc(r.name), text: (r) => r.name },
+      { key: 'name', label: () => t('ltCol_name'), width: 'minmax(0, 2fr)', sort: (r) => r.name, cell: (r) => esc(r.name) + r.groups.map((g) => chipHtml('grp', g)).join(''), text: (r) => r.name },
       { key: 'branding', label: () => t('ltCol_branding'), sort: (r) => r.brand, cell: (r) => esc(r.brand), text: (r) => r.brand },
-      { key: 'authority', label: () => t('ltCol_authority'), sort: (r) => r.authority, cell: (r) => esc(r.authority), text: (r) => r.authority },
+      { key: 'authority', label: () => t('ltCol_authority'), sort: (r) => r.authority, cell: (r) => esc(r.authority) + (r.network ? chipHtml('net', r.network, !networkIsValid(r.network, r.authorityId)) : ''), text: (r) => r.authority },
       { key: 'operator', label: () => t('ltCol_operator'), sort: (r) => r.operator, cell: (r) => esc(r.operator), text: (r) => r.operator },
       { key: 'calendars', label: () => t('ltCol_calendars'), width: 'minmax(0, 1.2fr)', cell: (r) => r.calendarIds.map((id) => `<button class="lt-calchip" data-cal="${esc(id)}">${esc(calName(id))}</button>`).join(''), text: (r) => r.calendarIds.map(calName).join(', ') },
       // (no Gyldig column: the timeline under each row shows it better, user 2026-10-30)
@@ -218,11 +260,11 @@ export function initLineTable() {
       { id: 'lt-new', label: () => t('ltNewLine'), run: () => { void newRoute().then(() => setPage('edit')); } },
       { id: 'lt-edit', label: () => t('lvEdit'), enabled: (sel) => sel.length === 1, run: (sel) => editLine(sel[0]) },
       { id: 'lt-dup', label: () => t('ltDuplicate'), enabled: (sel) => sel.length > 0, run: async (sel) => { const made = await duplicateLines(sel); if (made.length) view?.select(made); render(); } },
-      { id: 'lt-del', label: () => t('ltDelete'), danger: true, enabled: (sel) => sel.length > 0, run: async (sel) => { await deleteLines(sel); render(); } },
+      { id: 'lt-del', label: () => t('ltDelete'), danger: true, enabled: (sel) => sel.length > 0, run: async (sel) => { await deleteLines(sel); dropLinesFromGroups(sel.filter((c) => !app.routes.some((r) => r.code === c))); render(); } },
     ],
     renderExtraTools: renderBatch,
     onEdit: editLine,
-    onDelete: async (sel) => { await deleteLines(sel); render(); },
+    onDelete: async (sel) => { await deleteLines(sel); dropLinesFromGroups(sel.filter((c) => !app.routes.some((r) => r.code === c))); render(); },
     empty: () => t(app.routes.length ? 'noMatches' : 'ltNoLines'),
     footer: { count: () => unsavedCodes().length, save: () => saveAllRoutes(), discard: discardLineChanges, kind: () => t('lvKindLines') },
   });
@@ -237,6 +279,8 @@ export function initLineTable() {
     const value = sw.getAttribute('aria-checked') !== 'true';
     void runAction(async () => reportSkipped(await toggleLineFlag(codes, flag, value)));
   });
+  // a network or group chip opens its dialog
+  el.addEventListener('click', (e) => { chipClick(e, render); });
   // a calendar chip opens that calendar in Kalendere
   el.addEventListener('click', (e) => {
     const chip = /** @type {HTMLElement | null} */ (/** @type {HTMLElement} */ (e.target).closest('.lt-calchip'));

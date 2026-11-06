@@ -57,13 +57,13 @@ describe('network helpers', () => {
     expect(duplicateCodes([{ code: 'A' }, { code: 'a ' }, { code: 'B' }])).toEqual(new Set(['a']));
   });
   it('collects the networks of the lines, the first copy of an id wins', () => {
-    const m = networksFromLines([{ network: { id: NET, code: 'X' } }, { network: { id: NET, code: 'Y' } }, { network: null }]);
+    const m = networksFromLines(/** @type {any} */ ([{ network: { id: NET, code: 'X' } }, { network: { id: NET, code: 'Y' } }, { network: null }]));
     expect([...m.keys()]).toEqual([NET]);
     expect(m.get(NET)?.code).toBe('X');
   });
 });
 
-/** @param {string[]} files @param {string} part */
+/** @param {{ name: string, xml: string }[]} files @param {string} part */
 const file = (files, part) => /** @type {{ name: string, xml: string }} */ (/** @type {any} */ (files).find((/** @type {any} */ f) => f.name.includes(part)));
 const build = (/** @type {{ ern?: string[], auth?: string }} */ o = {}, groups = /** @type {any[]} */ ([])) => {
   const rs = parseERN(ERN(o.ern ?? [NTV], o.auth));
@@ -106,7 +106,7 @@ describe('NeTEx output', () => {
 
 describe('export check', () => {
   const run = (/** @type {string} */ auth, /** @type {string[]} */ ern = [NTV]) => checkForExport({
-    routes: [{ code: 'L1', rs: parseERN(ERN(ern, auth)) }], orgs: [], register: null, orgMode: 'codespace', codespace: 'TST', orgsProblem: '', brandings: [], quayInfo: new Map(),
+    routes: [{ code: 'L1', status: 'ok', rs: parseERN(ERN(ern, auth)) }], orgs: [], register: null, orgMode: 'codespace', codespace: 'TST', orgsProblem: '', brandings: [], calendars: [], quayInfo: new Map(),
   });
   it('blocks a line whose authority differs from its network', () => {
     const issues = run('TST:Authority:2');
@@ -118,7 +118,7 @@ describe('export check', () => {
   it('warns about a short code two networks share', () => {
     const other = `#NTV;9a1b2c3d-0000-4000-8000-000000000002;Annen;BB;TST:Authority:1;;`;
     const rsA = parseERN(ERN([NTV])), rsB = parseERN(ERN([other]));
-    const issues = checkForExport({ routes: [{ code: 'L1', rs: rsA }, { code: 'L2', rs: rsB }], orgs: [], register: null, orgMode: 'codespace', codespace: 'TST', orgsProblem: '', brandings: [], quayInfo: new Map() });
+    const issues = checkForExport({ routes: [{ code: 'L1', status: 'ok', rs: rsA }, { code: 'L2', status: 'ok', rs: rsB }], orgs: [], register: null, orgMode: 'codespace', codespace: 'TST', orgsProblem: '', brandings: [], calendars: [], quayInfo: new Map() });
     expect(issues.some((i) => i.code === 'network-code-duplicate' && i.level === 'warning')).toBe(true);
   });
 });

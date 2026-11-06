@@ -115,6 +115,19 @@ Company record. The organisations responsible for the route and running it; one 
 
 When field 0 is a NeTEx ID, its middle part (`Authority`, `Operator`) gives the role, and fields 2 and 3 agree with it.
 
+### #NTV
+
+Network record. The route's own Network (a grouping of routes under one authority, NeTEx `Network`). At most one per route, after the `#SEK` records. Without it the route belongs to its authority's own Network. Every route in the same Network carries the same record (the same ID).
+
+| Field | Type | Description |
+|---|---|---|
+| 0 | text | Network ID: a UUID. Routes with the same ID are in the same Network. |
+| 1 | text | Name of the Network. |
+| 2 | text | Short code, shown as a label. |
+| 3 | text | Authority: the NeTEx organisation ID of the Network's authority (`RUT:Authority:1`). Must be the route's own authority; otherwise the Network is not valid for the route and the route cannot be exported. |
+| 4 | text | Colour of the label, `#rrggbb`. May be empty. |
+| 5 | text | Emoji of the label. May be empty. |
+
 ### #VAL
 
 Currency record. The currency of the prices in `#TRL`. Kept for older datasets with prices. At most one per route, after the `#SEK` records. Without it, prices are in NOK.

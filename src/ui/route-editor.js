@@ -23,6 +23,8 @@ import { pruneProjectCopy } from './org-register.js';
 import { compareRouteCodes } from '../core/route-codes.js';
 import { writeRoute } from '../project/routes.js';
 import { openBookingForm } from './booking-form.js';
+import { chipHtml, chipClick, groupsOfLine } from './networks.js';
+import { networkIsValid } from '../core/networks.js';
 import { showProjectCheck } from './project-ui.js';
 import { renderTimeline } from './timeline.js';
 import { unsavedCalendarCount, saveAllCalendars, discardAllCalendars } from './calendar-drafts.js';
@@ -299,6 +301,7 @@ function renderHeader() {
         <input class="rh-public" id="rh-public" value="${esc(rs.publicCode)}" placeholder="${esc(t('publicCodePh'))}"${dis}>
         <label class="rh-private-box" title="${esc(t('privateCodeHint'))}"><span class="rh-private-cap">${esc(t('privateCodeLabel'))}</span><input class="rh-private" id="rh-private" value="${esc(rs.privateCode)}" placeholder="—"${dis}></label>
       </div>
+      <div class="rh-chips" id="rh-chips"></div>
     </div>
     <div class="rh-side">
       <label class="rh-brand-chip${rs.brandingId ? '' : ' empty'}"><span class="org-pick-role">${esc(t('brandingLabel'))}</span><select class="rh-branding" id="rh-branding"${dis}>${brandOptions}</select></label>
@@ -308,6 +311,8 @@ function renderHeader() {
 
   for (const id of ['rh-name', 'rh-public', 'rh-private']) $(id).addEventListener('keydown', (/** @type {Event} */ e) => e.stopPropagation());
   renderOrgPickers();
+  renderChips();
+  $('rh-chips').addEventListener('click', (/** @type {Event} */ e) => { chipClick(e, () => { renderChips(); refreshAll(); }); });
   if (ro) return;
   $('rh-name').addEventListener('change', () => { rs.routeName = $('rh-name').value.trim(); $('rh-name').classList.toggle('missing', !rs.routeName && savedNameless.has(String(app.activeRoute))); markDirty(); });
   $('rh-name').addEventListener('contextmenu', (/** @type {MouseEvent} */ e) => {
@@ -496,6 +501,14 @@ function discardLine() {
 }
 
 /** The authority and operator pickers in the header (organisations spec §4, line header spec §2). */
+/** The line's Network and groups as chips (backlog 132), a click opens their dialog. */
+function renderChips() {
+  const rs = app.routeState, box = document.getElementById('rh-chips');
+  if (!rs || !box || !app.activeRoute) return;
+  const auth = String(rs.sek.find((/** @type {any} */ s) => s.isAuthority)?.orgId ?? '');
+  box.innerHTML = (rs.network ? chipHtml('net', rs.network, !networkIsValid(rs.network, auth)) : '') + groupsOfLine(app.activeRoute).map((g) => chipHtml('grp', g)).join('');
+}
+
 function renderOrgPickers() {
   const rs = app.routeState;
   const orgsEl = $('rh-orgs');
@@ -553,6 +566,7 @@ function pickOrg(role, company) {
   ];
   markDirty();
   renderOrgPickers();
+  if (role === 'authority') { renderChips(); if (rs.network && !networkIsValid(rs.network, entry.id)) showMessage(t('ntNowInvalid', 1)); }
   const fs = app.fs;
   const next = addToCopy(app.orgs, company, role);
   if (fs && !app.orgsError && next !== app.orgs) {

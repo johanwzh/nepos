@@ -57,7 +57,7 @@ export async function openFs(fs, { handle = null, sample = false, landing = fals
     orgs: result.orgs, orgsError: result.orgsError,
     brandings: result.brandings, brandingsError: result.brandingsError,
     labels: result.labels ?? [], labelsError: result.labelsError ?? null,
-    vehicles: result.vehicles ?? [], vehiclesError: result.vehiclesError ?? null, exports: result.exports ?? {},
+    vehicles: result.vehicles ?? [], vehiclesError: result.vehiclesError ?? null, groups: result.groups ?? [], groupsError: result.groupsError ?? null, networks: new Map(), exports: result.exports ?? {},
     lineLinks: await readAllLinks(fs),
     calendars: result.calendars, calendarsError: result.calendarsError,
     routes: result.routes, activeRoute: null, routeState: null, dirty: false, drafts: new Map(), calendarDrafts: new Map(), calendarSelected: null, resourceDrafts: new Map(), resourceSelected: null, calendarMonth: '',
@@ -196,7 +196,7 @@ export async function pickAndOpen() {
 export async function closeProject() {
   if (!app.meta || !(await beforeLeave())) return;
   setPage('edit'); // without a project the tabs are locked: back to the start screen
-  Object.assign(app, { fs: null, handle: null, meta: null, routes: [], orgs: [], orgsError: null, brandings: [], brandingsError: null, labels: [], labelsError: null, vehicles: [], vehiclesError: null, exports: {}, lineLinks: new Map(),
+  Object.assign(app, { fs: null, handle: null, meta: null, routes: [], orgs: [], orgsError: null, brandings: [], brandingsError: null, labels: [], labelsError: null, vehicles: [], vehiclesError: null, groups: [], groupsError: null, networks: new Map(), exports: {}, lineLinks: new Map(),
     calendars: [], calendarsError: null, activeRoute: null, routeState: null, dirty: false, drafts: new Map(), calendarDrafts: new Map(), calendarSelected: null, resourceDrafts: new Map(), resourceSelected: null, fileNameProblems: [], sampleMode: false });
   clearGrid();
   refreshAll();

@@ -2,3 +2,10 @@
 
 /** Knutepunkt (interchanges, 2.6): until Antu handles them (VisitNumber, other codespaces; user 2026-11-01). */
 export const HUBS = Boolean(import.meta.env.DEV);
+
+/**
+ * GroupOfLines in the export (backlog 132): Entur's Antu has no rule that accepts a LineRef from a group in the shared file
+ * to a line file (NETEX_ID_5 "unresolved reference"; Sweden's Antu has an ignorer, Norway's has not). Until Entur accepts it,
+ * groups stay in the project and are not written in production. A dev build has them (user 2026-11-06).
+ */
+export const GROUPS_EXPORT = Boolean(import.meta.env.DEV);
