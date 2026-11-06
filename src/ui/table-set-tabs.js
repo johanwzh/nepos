@@ -7,6 +7,7 @@ import { $, onRefresh, markDirty, showMessage } from './shell.js';
 import { t } from '../i18n/strings.js';
 import { addTableSet, deleteTableSet, tableSetHasData, duplicateTableSet, blankGrid } from './route-state.js';
 import { DIRECTION_TYPES } from '../core/directions.js';
+import { readNumbering, isNumbering, effectiveTripNo, blockTripNo, MAX_REAL, MAX_GEN } from '../core/trip-numbers.js';
 import { placeMenu } from './place-menu.js';
 import { switchTableSet, isRouteReadOnly, storeGrid } from './route-editor.js';
 import { toggleDestColumns, destColumnsOpen, onDestToggle } from './dest-columns.js';
@@ -97,6 +98,39 @@ function openTabMenu(setId, x, y) {
 }
 function hideTabMenu() { const m = $('ts-menu'); if (m) m.style.display = 'none'; }
 
+const numEl = (/** @type {string} */ id) => /** @type {HTMLInputElement} */ ($(id));
+
+/** The trip-number part of the edit dialog: its fields from the set's numbering (backlog 83). @param {import('../core/trip-numbers.js').Numbering | null | undefined} n */
+function fillNumbering(n) {
+  const opts = (/** @type {number} */ max) => Array.from({ length: max + 1 }, (_, i) => `<option value="${i}">${i}</option>`).join('');
+  numEl('tse-tn-real').innerHTML = opts(MAX_REAL);
+  numEl('tse-tn-gen').innerHTML = opts(MAX_GEN);
+  numEl('tse-tn-parity').innerHTML = [['', 'tnsAny'], ['even', 'tnsEven'], ['odd', 'tnsOdd']].map(([v, k]) => `<option value="${v}">${t(k)}</option>`).join('');
+  numEl('tse-tn-prefix').value = n?.prefix ?? '';
+  numEl('tse-tn-real').value = String(n?.real ?? 0);
+  numEl('tse-tn-gen').value = String(n?.gen ?? 0);
+  numEl('tse-tn-parity').value = n?.parity ?? '';
+  numEl('tse-tn-uset').checked = !!n?.uniqueSet;
+  numEl('tse-tn-uline').checked = !!n?.uniqueLine;
+  showNumberingExample();
+}
+
+/** @returns {import('../core/trip-numbers.js').Numbering} */
+function readNumberingForm() {
+  return /** @type {any} */ (readNumbering([
+    numEl('tse-tn-prefix').value, numEl('tse-tn-real').value, numEl('tse-tn-gen').value, numEl('tse-tn-parity').value,
+    numEl('tse-tn-uset').checked ? '1' : '', numEl('tse-tn-uline').checked ? '1' : '',
+  ])) ?? { prefix: '', real: 0, gen: 0, parity: '', uniqueSet: false, uniqueLine: false };
+}
+
+function showNumberingExample() {
+  const n = readNumberingForm();
+  const ex = $('tse-tn-ex');
+  if (!n.real) { ex.textContent = t('tnsNoExample'); return; }
+  const real = effectiveTripNo('7', n);
+  ex.textContent = n.gen ? t('tnsExample', real, `${blockTripNo('7', n, 1)}, ${blockTripNo('7', n, 2)} …`) : t('tnsExample', real, '—');
+}
+
 /** The edit dialog: the set's name and direction. @param {number} setId */
 export function openEditDialog(setId) {
   const rs = app.routeState;
@@ -110,6 +144,7 @@ export function openEditDialog(setId) {
   const dir = /** @type {HTMLSelectElement} */ ($('tse-dir'));
   dir.innerHTML = ['', ...DIRECTION_TYPES].map((d) => `<option value="${d}">${t(d ? `dir_${d}` : 'dirNone')}</option>`).join('');
   dir.value = set.direction ?? '';
+  fillNumbering(set.numbering);
   dlg.showModal();
   name.focus();
   name.select();
@@ -124,6 +159,8 @@ function applyEditDialog() {
   if (!name.value.trim()) { name.classList.add('invalid'); return; }
   set.name = name.value.trim();
   set.direction = /** @type {HTMLSelectElement} */ ($('tse-dir')).value;
+  const n = readNumberingForm();
+  set.numbering = isNumbering(n) ? n : null;
   dlg.close();
   markDirty();
   renderTableSetTabs();
@@ -188,10 +225,12 @@ export function initTableSetTabs() {
   document.addEventListener('keydown', (e) => {
     const id = /** @type {HTMLElement} */ (e.target).id;
     if (e.key === 'Escape') hideTabMenu();
+    if (id.startsWith('tse-tn-')) { e.stopPropagation(); return; } // the grid must not react to typing here
     if (id !== 'ts-dlg-name' && id !== 'tse-name' && id !== 'tse-dir') return;
     e.stopPropagation(); // the grid must not react to typing in the dialogs
     if (e.key === 'Enter') { e.preventDefault(); if (id === 'ts-dlg-name') createFromDialog(); else applyEditDialog(); }
   }, true);
   // A click outside the tab menu closes it
   document.addEventListener('mousedown', (e) => { if (!/** @type {HTMLElement} */ (e.target).closest?.('#ts-menu')) hideTabMenu(); });
+  for (const ev of ['input', 'change']) $('tse-dlg').addEventListener(ev, showNumberingExample);
 }
