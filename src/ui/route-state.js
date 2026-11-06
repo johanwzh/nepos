@@ -23,6 +23,9 @@ export function newRouteState(_lang) {
   };
 }
 
+/** A new table set enforces unique trip numbers within itself (user 2026-11-06). */
+const newNumbering = () => ({ prefix: '', real: 0, gen: 0, parity: /** @type {const} */ (''), uniqueSet: true, uniqueLine: false });
+
 /** @param {any} rs */
 export function gridKey(rs) { return `${rs.activePer}:${rs.activeSet}`; }
 /** @param {any} rs @param {number} setId */
@@ -32,7 +35,7 @@ export function gridOf(rs, per) { return rs.grids[`${per.id}:${per.setId}`] ?? (
 
 /** Make sure there is a table set, a period in the active set, and a grid for it. @param {any} rs */
 export function fillMissingPeriod(rs) {
-  if (!rs.tableSets?.length) { rs.tableSets = [{ id: rs.nextId++, name: 'Tab1', uid: null }]; }
+  if (!rs.tableSets?.length) { rs.tableSets = [{ id: rs.nextId++, name: 'Tab1', uid: null, numbering: newNumbering() }]; }
   if (!rs.tableSets.some((/** @type {any} */ s) => s.id === rs.activeSet)) rs.activeSet = rs.tableSets[0].id;
   if (!periodsOf(rs, rs.activeSet).length) rs.periods.push({ id: rs.nextId++, setId: rs.activeSet, calendarIds: [] });
   if (!periodsOf(rs, rs.activeSet).some((/** @type {any} */ p) => p.id === rs.activePer)) rs.activePer = periodsOf(rs, rs.activeSet)[0].id;
@@ -92,7 +95,7 @@ function tabName(rs) {
 
 export function addTableSet(rs, name, { reversed, from = rs.activeSet }) {
   const setId = rs.nextId++;
-  rs.tableSets.push({ id: setId, name: name.trim() || tabName(rs), uid: crypto.randomUUID() });
+  rs.tableSets.push({ id: setId, name: name.trim() || tabName(rs), uid: crypto.randomUUID(), numbering: newNumbering() });
   for (const per of periodsOf(rs, from)) {
     const id = rs.nextId++;
     rs.periods.push({ id, setId, calendarIds: [...per.calendarIds] });

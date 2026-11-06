@@ -95,12 +95,13 @@ export function checkForExport({ routes, orgs, register, orgMode, codespace, org
     if (!routeTrips) add('warning', 'route-no-trips', { route: code });
     checkVehicles(code, rs, vehicles, add);
     checkBookings(code, rs, add);
-    // Trip numbers against the table set's template (backlog 83): warnings, the user decides
+    // Trip numbers against the table set's template (backlog 83): a duplicate is an error (only checked when the table set
+    // or line enforces uniqueness); a number off the template is a warning
     for (const p of tripNumberProblems(rs)) {
       const set = rs.tableSets.find((/** @type {any} */ s) => s.id === p.setId);
       const per = rs.periods.find((/** @type {any} */ x) => x.id === p.periodId);
       const period = (per?.calendarIds ?? []).map((/** @type {string} */ id) => calendars.find((c) => c.id === id)?.name ?? id).join(' + ');
-      add('warning', p.code, { route: code, detail: p.detail, where: { tableSet: set?.name ?? '', period, setId: p.setId, periodId: p.periodId, column: p.column } });
+      add(p.code === 'tripno-duplicate' ? 'error' : 'warning', p.code, { route: code, detail: p.detail, where: { tableSet: set?.name ?? '', period, setId: p.setId, periodId: p.periodId, column: p.column } });
     }
     if (links) checkLinks(code, ex, links.get(code), { calendars, quayInfo, vehicles, add });
     if (links) checkVehicleLimits(code, ex, vehicles, links.get(code), { quayInfo, add });

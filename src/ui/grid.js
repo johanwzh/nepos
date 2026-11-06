@@ -23,7 +23,7 @@ import { activeTool, setJogHandler, onToolChange, setUnpackHandler, notifySelect
 
 /** The tools that lock the cells: all but the Tidsforskyver, which leaves them editable (hypothesis, user 2026-10-28). */
 const toolLocksCells = () => !!activeTool() && activeTool() !== 'jog';
-import { effectiveTripNo, blockTripNo } from '../core/trip-numbers.js';
+import { effectiveTripNo, blockTripNo, tripNoInput, typedTripNo } from '../core/trip-numbers.js';
 import { withBlocks, withoutBlocks, freeUid, DRAG_INTERVALS, blockTrips, canBeBlock, dragResult, snapSpan, firstDeparture, MIN_SPAN, MAX_SPAN, minSpan } from '../core/blocks.js';
 import { DRAG_STEP_PX, openBlockDialog, openHowOften } from './interval-tool.js';
 import { jogDial } from './jog/jogDial.js';
@@ -1306,14 +1306,13 @@ function renderTripRow(tbl) {
   const th = tr.insertCell();
   th.className = 'cw-name g-sticky1 g-tn-label';
   th.textContent = t(app.routeState?.mode === 'rail' ? 'tnTrain' : 'tnTrip');
-  const rs = app.routeState;
-  const numbering = rs?.tableSets?.find((/** @type {any} */ s) => s.id === rs.activeSet)?.numbering ?? null; // backlog 83
+  const numbering = activeNumbering(); // backlog 83
   grid.cols.forEach((col, ci) => {
     const td = tr.insertCell();
     td.className = 'cw-time g-tn-cell';
     td.dataset.ci = String(ci);
     const isSel = inTN && ci === dcCol && !tnEdit, isEdit = inTN && ci === dcCol && tnEdit;
-    if (isEdit) { td.classList.add('tn-edit'); td.innerHTML = esc(tnBuf) + '▌'; }
+    if (isEdit) { td.classList.add('tn-edit'); td.innerHTML = esc((numbering?.real ? numbering.prefix : '') + tnBuf) + '▌'; } // the prefix is not typed
     else {
       // the effective number (template applied); a block's band and end columns show their generated numbers
       td.textContent = col.virt ? (col.k ? blockTripNo(grid.cols.find((/** @type {any} */ c) => c.uid === col.of)?.tripNo ?? '', numbering, col.k) : '')
@@ -1331,10 +1330,21 @@ function renderTripRow(tbl) {
   tr.insertCell().className = 'cw-ins g-add';
 }
 
+/** The active table set's trip-number template (backlog 83), or null. */
+function activeNumbering() {
+  const rs = app.routeState;
+  return rs?.tableSets?.find((/** @type {any} */ s) => s.id === rs.activeSet)?.numbering ?? null;
+}
+
+/** With a template, the trip-number row takes digits only, as many as the template says (the prefix is added). @param {string} key */
+const tnKeyOk = (key) => { const n = activeNumbering(); return !n?.real || (/^\d$/.test(key) && tnBuf.length < n.real); };
+
 function commitTripNo() {
   if (!tnEdit) return;
   tnEdit = false;
-  if (grid.cols[dcCol]) grid.cols[dcCol].tripNo = tnBuf.trim();
+  const r = tripNoInput(tnBuf, activeNumbering());
+  if ('error' in r) showMessage(t(`tnErr_${r.error}`)); // refused: the old number stays
+  else if (grid.cols[dcCol]) grid.cols[dcCol].tripNo = r.value;
   tnBuf = '';
   render();
 }
@@ -1347,10 +1357,10 @@ function keyTripNav(e) {
     case 'ArrowUp': e.preventDefault(); inTN = false; inDC = true; render(); break;
     case 'ArrowDown': e.preventDefault(); inTN = false; inDC = true; downFromDayCodes(true); break;
     case 'Escape': e.preventDefault(); inTN = false; render(); break;
-    case 'Enter': case 'F2': e.preventDefault(); tnEdit = true; tnBuf = grid.cols[dcCol]?.tripNo ?? ''; render(); break;
+    case 'Enter': case 'F2': e.preventDefault(); tnEdit = true; tnBuf = typedTripNo(grid.cols[dcCol]?.tripNo ?? '', activeNumbering()); render(); break;
     case 'Delete': case 'Backspace': e.preventDefault(); if (grid.cols[dcCol]) grid.cols[dcCol].tripNo = ''; render(); break;
     default:
-      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); tnEdit = true; tnBuf = e.key; render(); }
+      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); tnBuf = ''; if (tnKeyOk(e.key)) { tnEdit = true; tnBuf = e.key; render(); } }
   }
 }
 
@@ -1365,7 +1375,7 @@ function keyTripEdit(e) {
     case 'ArrowUp': e.preventDefault(); commitTripNo(); inTN = false; inDC = true; render(); break;
     case 'ArrowDown': e.preventDefault(); commitTripNo(); inTN = false; inDC = true; downFromDayCodes(true); break;
     default:
-      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && tnBuf.length < 20) { e.preventDefault(); tnBuf += e.key; render(); }
+      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && tnBuf.length < 20) { e.preventDefault(); if (tnKeyOk(e.key)) { tnBuf += e.key; render(); } }
   }
 }
 

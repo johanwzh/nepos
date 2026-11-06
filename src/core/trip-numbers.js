@@ -66,6 +66,29 @@ export function effectiveTripNo(raw, n) {
   return 'a' in p ? x.prefix + p.a + pad(baseGen(x), x.gen) : s;
 }
 
+/**
+ * A typed trip number checked against the template (the grid takes digits only, the prefix is not typed): the value to
+ * store (padded to the typed digits), or why it is refused. Free text without a template. @param {string} raw @param {Numbering | null | undefined} n
+ * @returns {{ value: string } | { error: 'digits' | 'large' | 'zero' }}
+ */
+export function tripNoInput(raw, n) {
+  const s = (raw ?? '').trim();
+  if (!s || !active(n)) return { value: s };
+  const x = /** @type {Numbering} */ (n);
+  if (!/^\d+$/.test(s)) return { error: 'digits' };
+  if (s.length > x.real) return { error: 'large' };
+  if (/^0+$/.test(s)) return { error: 'zero' };
+  return { value: pad(s, x.real) };
+}
+
+/** What the user typed, for editing it again: the digits without the prefix (as stored when typed in the grid). @param {string} raw @param {Numbering | null | undefined} n */
+export function typedTripNo(raw, n) {
+  const s = (raw ?? '').trim();
+  if (!s || !active(n)) return s;
+  const p = split(s, /** @type {Numbering} */ (n));
+  return 'a' in p ? p.a : s;
+}
+
 /** The step between a block's numbers. @param {Numbering} n */
 const step = (n) => (n.parity ? 2 : 1);
 

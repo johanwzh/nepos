@@ -1,7 +1,7 @@
 // Trip-number templates per table set (backlog 83): the effective number, block numbering, ERN fields, the
 // export and the checks.
 import { describe, it, expect } from 'vitest';
-import { effectiveTripNo, blockTripNo, readNumbering, numberingFields, tripNumberProblems } from '../../src/core/trip-numbers.js';
+import { effectiveTripNo, blockTripNo, typedTripNo, tripNoInput, readNumbering, numberingFields, tripNumberProblems } from '../../src/core/trip-numbers.js';
 import { parseERN } from '../../src/core/ern/parse.js';
 import { serializeERN } from '../../src/core/ern/serialize.js';
 import { checkRouteFile } from '../../src/core/integrity/check.js';
@@ -110,11 +110,11 @@ describe('the checks', () => {
     expect(p.filter((x) => x.code === 'tripno-duplicate')).toHaveLength(1);
     expect(p.find((x) => x.code === 'tripno-duplicate')?.column).toBe(1);
   });
-  it('reaches the export check as warnings only', () => {
+  it('reaches the export check: a duplicate is an error, the rest warnings', () => {
     const { rs } = line(N({ real: 2, uniqueSet: true }), ['7', '07', '']);
     const issues = checkForExport({ routes: [{ code: '50', rs, status: 'ok' }], orgs: [], register: registerCompanies(), orgMode: 'codespace', codespace: 'TST', brandings: [], calendars: [{ id: 'h1', name: 'Vår', ranges: [['20260101', '20260630']] }], orgsProblem: '', quayInfo: new Map() });
     const dup = issues.find((i) => i.code === 'tripno-duplicate');
-    expect(dup?.level).toBe('warning');
+    expect(dup?.level).toBe('error'); // enforced: blocks the export
     expect(dup?.where?.column).toBe(2);
   });
 });
@@ -131,5 +131,27 @@ describe('review fixes', () => {
     };
     expect(mk(true).map((p) => p.code)).toEqual(['tripno-duplicate']);
     expect(mk(false).map((p) => p.code)).toEqual(['tripno-duplicate']);
+  });
+});
+
+describe('typing a trip number', () => {
+  const n = N({ prefix: 'B', real: 2, gen: 2 });
+  it('takes digits only, padded to the typed digits', () => {
+    expect(tripNoInput('7', n)).toEqual({ value: '07' });
+    expect(tripNoInput('12', n)).toEqual({ value: '12' });
+  });
+  it('rejects too large, zero and non-digits when there is a template', () => {
+    expect(tripNoInput('101', n)).toEqual({ error: 'large' });
+    expect(tripNoInput('00', n)).toEqual({ error: 'zero' });
+    expect(tripNoInput('1a', n)).toEqual({ error: 'digits' });
+  });
+  it('is free text without a template; empty clears', () => {
+    expect(tripNoInput(' x7 ', null)).toEqual({ value: 'x7' });
+    expect(tripNoInput('', n)).toEqual({ value: '' });
+  });
+  it('shows what was typed (without prefix) when editing again', () => {
+    expect(typedTripNo('B07', n)).toBe('07');
+    expect(typedTripNo('07', n)).toBe('07');
+    expect(typedTripNo('7', null)).toBe('7');
   });
 });
