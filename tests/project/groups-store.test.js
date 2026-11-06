@@ -20,7 +20,7 @@ describe('groups of lines (backlog 132)', () => {
   });
   it('keeps a field this Nepos does not know when saved again', async () => {
     const fs = createMemoryFs();
-    await fs.writeBytes('data/groups-of-lines.json', new TextEncoder().encode(JSON.stringify([{ id: 'g', name: 'X', code: 'X', pog: '', colour: '', emoji: '', lines: ['l'], future: 7 }])));
+    await fs.writeBytes('data/groups-of-lines.json', new TextEncoder().encode(JSON.stringify([{ id: 'g', name: 'X', code: 'X', pog: '', colour: '', lines: ['l'], future: 7 }])));
     const { groups } = await readGroups(fs);
     await writeGroups(fs, groups);
     expect(JSON.parse(/** @type {string} */ (await readText(fs, 'data/groups-of-lines.json')))[0]).toMatchObject({ id: 'g', future: 7 });

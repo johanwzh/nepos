@@ -126,7 +126,6 @@ Network record. The route's own Network (a grouping of routes under one authorit
 | 2 | text | Short code, shown as a label. |
 | 3 | text | Authority: the NeTEx organisation ID of the Network's authority (`RUT:Authority:1`). Must be the route's own authority; otherwise the Network is not valid for the route and the route cannot be exported. |
 | 4 | text | Colour of the label, `#rrggbb`. May be empty. |
-| 5 | text | Emoji of the label. May be empty. |
 
 ### #VAL
 

@@ -40,6 +40,7 @@ For anything the app writes (NeTEx XML, ERN text, JSON), compare the output with
 - **English UI names.** English text (UI, comments, PR text, changelog) names screens by the English block of `strings.js`. Today the main tabs are **Tasks**, **Edit timetable**, **Manage lines**, **Calendars**, **Resources**, **Export** and **Analysis**; the tab layout may change, so look a name up before you write it.
 - **Norwegian:** reuse the term the Norwegian block already uses for the same thing (search the English text, read the `no` entry). Technical terms such as "codespace" stay as they are.
 - **Calm tone.** Plain statements of what is wrong and what to do; no exclamation marks, no blame ("Must be filled in", not "Required!").
+- **Dialogs and forms: normal text colour.** Labels and fields in a `<dialog class="n2-dialog">` use `var(--text)`, never `var(--text-m)` (grey reads as disabled; an `<input>` inherits its label's colour, so a grey label greys the typed text too). Grey is for hints only (`.n2-hint`). Build a field as `<label class="n2-field"><span>…</span> <input></label>`, buttons as `pop-btn` (`primary` for OK), `n2-actions` for the button row. Copy an existing dialog in `index.html` or `src/ui/line-table.js` instead of inventing classes; `tests/ui/dialog-colours.test.js` guards the colours. Look at the real dialog in the app (screenshot) before calling it done: jsdom tests cannot see colours.
 - A new keyboard shortcut goes in `helpKeys` in both languages. A new export-check code needs its text `chk:<code>` in both.
 
 ## ERN line files

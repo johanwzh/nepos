@@ -16,7 +16,10 @@ dialog.n2-dialog {
 dialog.n2-dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
 .n2-dialog h2 { font-size: 15px; margin: 0 0 10px; }
 .n2-dialog p { margin: 0 0 10px; line-height: 1.5; }
-.n2-dialog label { display: block; margin: 8px 0 3px; color: var(--text-m); }
+/* A dialog's labels and fields are in the normal text colour: grey (--text-m) reads as disabled, and an input inherits its label's
+   colour (styles.css: color: inherit). Grey is for hints (.n2-hint) only. */
+.n2-dialog label { display: block; margin: 8px 0 3px; color: var(--text); }
+.n2-dialog :is(input, select, textarea) { color: var(--text); }
 .n2-dialog input[type="text"] {
   width: 100%; box-sizing: border-box; height: 26px; padding: 0 8px;
   border: 1px solid var(--border); border-radius: 3px; background: var(--bg-raised); color: var(--text); font: inherit;
