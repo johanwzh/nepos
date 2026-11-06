@@ -2,6 +2,9 @@
 // Networks and groups of lines on the Lines list (backlog 132).
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { loadAppMarkup } from './dom-setup.js';
+
+// the group controls are hidden (features.js); these tests cover the code that waits behind the flag
+vi.mock('../../src/ui/features.js', async (orig) => ({ .../** @type {any} */ (await orig()), GROUPS_UI: true }));
 import { app } from '../../src/ui/state.js';
 import { initShell, setPage } from '../../src/ui/shell.js';
 import { initRouteList } from '../../src/ui/route-list.js';

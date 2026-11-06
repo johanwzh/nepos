@@ -10,5 +10,5 @@ export const HUBS = Boolean(import.meta.env.DEV);
  */
 export const GROUPS_EXPORT = Boolean(import.meta.env.DEV);
 
-/** GroupOfLines in the UI (backlog 132): hidden while the design is reassessed (user 2026-11-06); a dev build has them. */
-export const GROUPS_UI = Boolean(import.meta.env.DEV);
+/** GroupOfLines in the UI (backlog 132): hidden for everyone, dev builds too, while the design is reassessed (user 2026-11-06). Tests switch it on. */
+export const GROUPS_UI = false;
