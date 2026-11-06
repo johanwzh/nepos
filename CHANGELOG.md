@@ -13,7 +13,9 @@ Newest first. Version rule: fixes and tweaks x.x.+1, new features x.+1.0, major 
 
 - **Trip-number template per table set:** in the table set's Edit dialog you can set a prefix, how many digits you type, how many digits Nepos adds for the trips of a timeband block, even-only or odd-only numbers, and whether trip numbers must be unique in the table set or in the line. Type `7` with the template `B` + 3 digits and the trip is `B007`.
 - **Block trips get numbers:** with block digits, a timeband block numbers its trips from the real trip (2000, then 2001, 2002 …; even/odd step by two). The trip-number row shows them and the export writes them.
-- **Warnings (never blocking the export):** a number that does not fit the template, the wrong even/odd, a block that outgrows its range, and duplicates when the unique checks are on.
+- **Typing:** with a template the trip-number row takes digits only, adds the prefix by itself, pads to the digit count and refuses numbers that are too large or zero.
+- **Checks:** a duplicate is an error (blocks the export) when «unique in table set / line» is on; a number that does not fit the template, the wrong even/odd and a block that outgrows its range are warnings. New table sets have «unique in table set» on.
+- Dialog text in the table-set Edit dialog is no longer greyed.
 - New optional fields on the table set's `#TRA` record in the line file (ERN standard updated); files without them behave as before.
 
 ## 2.6.3 — 2026-11-06
