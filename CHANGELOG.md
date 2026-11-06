@@ -16,6 +16,7 @@ Newest first. Version rule: fixes and tweaks x.x.+1, new features x.+1.0, major 
 - **Typing:** with a template the trip-number row takes digits only, adds the prefix by itself, pads to the digit count and refuses numbers that are too large or zero.
 - **Checks:** a duplicate is an error (blocks the export) when «unique in table set / line» is on; a number that does not fit the template, the wrong even/odd and a block that outgrows its range are warnings. New table sets have «unique in table set» on.
 - Dialog text in the table-set Edit dialog is no longer greyed.
+- **Rail trip numbers also in PrivateCode:** a train number is still written as a TrainNumber, and now the same value is also written as the ServiceJourney's PrivateCode, like for other modes.
 - New optional fields on the table set's `#TRA` record in the line file (ERN standard updated); files without them behave as before.
 
 ## 2.6.3 — 2026-11-06

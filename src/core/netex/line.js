@@ -170,9 +170,9 @@ export function genLineXml(routeCode, rs, data, { timestamp } = {}) {
                         for (const c of [s.arrCell, s.depCell]) if (c?.note?.trim()) assign(ttAssigns, c.note.trim(), tpt);
                     });
                     // The trip number (the grid's trip-number row): for rail a TrainNumber (NeTEx's own element,
-                    // in the TimetableFrame, referred to here); for other modes the ServiceJourney's PrivateCode
+                    // in the TimetableFrame, referred to here); and every mode also the ServiceJourney's PrivateCode (rail too, user 2026-11-06)
                     const isTrain = !!col.tripNo && lineMode === 'rail';
-                    const sjPriv = col.tripNo && !isTrain ? `\n        <PrivateCode>${xe(col.tripNo)}</PrivateCode>` : '';
+                    const sjPriv = col.tripNo ? `\n        <PrivateCode>${xe(col.tripNo)}</PrivateCode>` : '';
                     const tnId = `${cs}:TrainNumber:${uuid5(`${sjId}|train`)}`;
                     if (isTrain) trainNumbers.push(`      <TrainNumber id="${tnId}" version="1">\n        <ForAdvertisement>${xe(col.tripNo)}</ForAdvertisement>\n      </TrainNumber>`);
                     const sjTrain = isTrain ? `\n        <trainNumbers>\n          <TrainNumberRef ref="${tnId}" version="1"/>\n        </trainNumbers>` : '';
