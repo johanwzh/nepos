@@ -927,8 +927,10 @@ function update() {
     clearEndMarks();
     syncBlocks();
     marks = noteMarks(grid);
-    if (destColumnsOpen() || shapeKey() !== was.shape || lettersKey(marks.letters) !== was.letters || targetsKey(ixTargets()) !== was.targets) { render(); return; }
+    if (destColumnsOpen() || lettersKey(marks.letters) !== was.letters || targetsKey(ixTargets()) !== was.targets) { render(); return; }
   }
+  // Checked on every update, not only after a commit: the cells' own listeners know their row and column (review)
+  if (shapeKey() !== was.shape) { render(); return; }
   inFN = false; dcSpanAt = -1;
   const linked = linkedNow();
   const sel = selKey();
@@ -939,8 +941,9 @@ function update() {
     cells.add(`${was.ancR},${was.ancC}`);
     addRect(cells, was.rect);
     addRect(cells, rect());
-    for (const k of [...was.linked, ...linked]) cells.add(k.slice(0, k.indexOf(':')));
   }
+  // The selected time's interchange partners, before and after: a commit can change them without a move (review)
+  if (moved || changed) for (const k of [...was.linked, ...linked]) cells.add(k.slice(0, k.indexOf(':')));
   for (const ci of pendingCols) {
     const uid = grid.cols[ci]?.uid;
     grid.cols.forEach((c, i) => { if (i === ci || (uid && c.of === uid)) for (let r = 0; r < grid.stops.length; r++) cells.add(`${r},${i}`); });

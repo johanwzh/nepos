@@ -150,6 +150,43 @@ describe('the same picture as a full redraw (backlog 66)', () => {
     expectAsFullRedraw();
   });
 
+  it('a commit that leaves the selection where it was repaints the old interchange partner (review 2026-11-07)', () => {
+    // Two times on the last row point to (3,2); clearing the first keeps (3,2) a target but no longer linked
+    const ix = { targetC: 2, targetR: 3, type: 'guaranteed', maxWait: 5 };
+    loadGrid({
+      stops: [stop('A'), stop('B'), stop('C'), stop('D')],
+      cols: [col([cell('0700'), cell('0710'), cell('0720'), cell('0730', { interchange: { ...ix } })]),
+        col([cell('0705'), cell('0715'), cell('0725'), cell('0735', { interchange: { ...ix } })]),
+        col([cell('0740'), cell('0750'), cell('0800'), cell('0810')])],
+    });
+    selectCell(3, 0);
+    expect(td(3, 2).classList.contains('g-ix-lg')).toBe(true);
+    press('Enter'); press('Enter'); // an empty edit on the last row: the time and its interchange go, the selection stays
+    expect(grid.cols[0].cells[3]).toBe(null);
+    expectAsFullRedraw();
+    selectCell(3, 1);
+    press('Enter'); typeKeys('0736'); press('ArrowRight'); // the same with a new time, moving right
+    expectAsFullRedraw();
+  });
+
+  it('a Time shifter step (+) repaints the moved times as a full redraw would (the flash aside)', () => {
+    selectCell(1, 0);
+    press('ArrowDown', { shiftKey: true });
+    press('+');
+    for (const el of document.querySelectorAll('.g-flash-up, .g-flash-down')) el.classList.remove('g-flash-up', 'g-flash-down');
+    expect(grid.cols[0].cells[1].time).toBe('0711');
+    expectAsFullRedraw();
+  });
+
+  it('dates on a time keep their letter while typing over it', () => {
+    grid.cols[0].cells[2].dates = [{ from: '20260101', to: '20260101', on: false }];
+    render();
+    selectCell(2, 0);
+    typeKeys('0721'); press('Enter');
+    expectAsFullRedraw();
+    expect(td(2, 0).querySelector('.g-fn-l')).not.toBe(null);
+  });
+
   it('read-only: moving', () => {
     loadGrid(table(), { readOnly: true });
     for (const k of ['ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowUp']) { press(k); expectAsFullRedraw(); }
@@ -201,10 +238,12 @@ describe('timing guard (backlog 66)', () => {
     let t0 = performance.now();
     render(); render();
     const twoRedraws = performance.now() - t0;
+    const first = tbl().rows[0];
     t0 = performance.now();
     typeKeys('0559'); press('Enter');
     const typed = performance.now() - t0;
     expect(grid.cols[2].cells[3].time).toBe('0559');
+    expect(tbl().rows[0]).toBe(first); // not rebuilt
     expect(typed).toBeLessThan(twoRedraws);
   });
 });
@@ -237,6 +276,13 @@ describe('changes of shape still redraw everything (backlog 66)', () => {
     first = tbl().rows[0];
     press('ArrowUp');
     expect(tbl().rows[0]).not.toBe(first);
+    expectAsFullRedraw();
+
+    selectCell(1, 0); // left out of the first column: into the stop names
+    first = tbl().rows[0];
+    press('ArrowLeft');
+    expect(tbl().rows[0]).not.toBe(first);
+    expect(document.querySelector('.g-td-name.stop-sel')).not.toBe(null);
     expectAsFullRedraw();
   });
 });
