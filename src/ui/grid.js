@@ -188,6 +188,7 @@ export function clearGrid() {
   grid.cols = [];
   $('tbl-wrap').style.display = 'none';
   $('tbl').innerHTML = '';
+  tdAt = []; drawn = null; pendingCols.clear();
   hideCtx();
   closeFnEditor();
   updateFnPreview(null);
@@ -505,15 +506,16 @@ function flashMoved(cls) {
 /**
  * Every time on a later day than the day code is marked from the cell's right edge, one step per day (user 2026-10-30;
  * it replaces the divider line: a line between two cells read as a setting on one cell). Cells drawn empty (a collapsed
- * band, a block being dragged) get no mark. @param {number} ci
+ * band, a block being dragged) get no mark. Set while the cell is painted (backlog 66: no search per column).
+ * @param {HTMLElement} td @param {any} cell
  */
-function paintDays(ci) {
-  const cells = grid.cols[ci]?.cells ?? [];
-  for (const td of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(`#tbl td.g-td-time[data-c="${ci}"]`))) {
-    const cell = cells[Number(td.dataset.r)];
-    const d = cell?.time && cell.time !== '|' && td.textContent?.trim() ? cell.dayOffset || 0 : 0;
-    td.classList.toggle('g-day', d > 0);
-    if (d > 0) td.style.setProperty('--d', String(Math.min(d, 6))); // up to +6 (Hurtigruten, user 2026-10-30) else td.style.removeProperty('--d');
+function dayMark(td, cell) {
+  const d = cell?.time && cell.time !== '|' && td.textContent?.trim() ? cell.dayOffset || 0 : 0;
+  td.classList.toggle('g-day', d > 0);
+  if (d > 0) td.style.setProperty('--d', String(Math.min(d, 6))); // up to +6 (Hurtigruten, user 2026-10-30)
+  else if (td.style.getPropertyValue('--d')) {
+    td.style.removeProperty('--d');
+    if (!td.getAttribute('style')) td.removeAttribute('style');
   }
 }
 
@@ -547,15 +549,11 @@ function drawChains(tbl) {
 }
 
 function patchTimes(r0, r1, c0, c1) {
+  const linked = linkedNow();
   for (let c = c0; c <= c1; c++) {
     if (!grid.cols[c]) continue;
-    for (let r = r0; r <= r1 + 1 && r < grid.stops.length; r++) { // the row after: its "earlier than above" mark
-      const td = document.querySelector(`#tbl td[data-r="${r}"][data-c="${c}"]`);
-      if (!td) continue;
-      if (r <= r1) td.innerHTML = cellHTML(grid.cols[c].cells[r], false, '', letters.get(`${c}:${r}`));
-      td.classList.toggle('is-dec', isDecreasing(r, c));
-    }
-    paintDays(c);
+    // the row after too: its "earlier than above" mark
+    for (let r = r0; r <= r1 + 1 && r < grid.stops.length; r++) { const td = tdAt[r]?.[c]; if (td) paintTimeCell(td, r, c, linked); }
   }
   clearTimeout(jogTimer);
   jogTimer = setTimeout(restRender, JOG_REST);
@@ -841,17 +839,13 @@ export function render() {
   const marks = noteMarks(grid);
   letters = marks.letters;
   if (!inDC) { inFN = false; dcSpanAt = -1; }
-  /** @type {Set<string>} */
-  const linked = new Set();
-  if (!inDC && !inStopCol) {
-    const target = ixTarget(ancR, ancC);
-    if (target) linked.add(`${target.r},${target.c}:${target.type}`);
-    for (const s of ixSources(ancR, ancC)) linked.add(`${s.r},${s.c}:${s.type}`);
-  }
+  const linked = linkedNow();
   const tbl = $('tbl');
   clearTimeout(jogTimer); jogTimer = null;
   targetsNow = ixTargets();
   tbl.innerHTML = '';
+  tdAt = [];
+  pendingCols.clear();
   renderInsertRow(tbl);
   renderFootRow(tbl);
   renderDayCodeRow(tbl);
@@ -859,8 +853,8 @@ export function render() {
   if (grid.vehicleRow) renderLabelRow(tbl, 'vehicle');
   if (grid.tripRow) renderTripRow(tbl);
   grid.stops.forEach((stop, ri) => renderStopRow(tbl, stop, ri, linked));
-  grid.cols.forEach((_, ci) => paintDays(ci));
   renderBottomRow(tbl);
+  drawn = { shape: shapeKey(), mode: modeKey(), sel: selKey(), rect: rect(), ancR, ancC, linked, letters: lettersKey(letters), targets: targetsKey(targetsNow) };
   if (destColumnsOpen()) {
     addDestColumns(tbl);
     if (!destOpening) tbl.classList.add('dest-shown');
@@ -869,6 +863,100 @@ export function render() {
   drawChains(tbl);
   updateFnPreview(inDC ? { type: 'col', ri: 0, ci: dcCol } : inStopCol ? null : { type: 'cell', ri: ancR, ci: ancC }, marks);
   if (differs || snapshot() !== baseline) { differs = true; onChange(); }
+  for (const fn of renderListeners) fn();
+}
+
+// ─── Drawing only what changed (backlog 66) ─────────────────────────────────
+// A rebuilt table costs the browser a fresh layout of every cell: in a wide table most of a second per key, so typing
+// a time (6 redraws) lagged. A changed cell costs a small relayout. Typing, moving and committing a time therefore
+// repaint only their cells, with the same painter as the full drawing; anything else draws the whole table.
+
+/** The time cells on screen, by row and column. @type {HTMLElement[][]} */
+let tdAt = [];
+/**
+ * What the table on screen was drawn from: its shape, its mode, the selection, and the marks that cross cells. A patch
+ * is made only while these still hold. null: draw it all.
+ * @type {{ shape: string, mode: string, sel: string, rect: { r1: number, r2: number, c1: number, c2: number }, ancR: number, ancC: number, linked: Set<string>, letters: string, targets: string } | null}
+ */
+let drawn = null;
+/** Columns with a committed time not yet drawn: the next update repaints them whole (with their block). */
+const pendingCols = new Set();
+
+/** The columns and rows: a patch never adds or removes cells. */
+const shapeKey = () => `${grid.stops.length}|${grid.cols.map((c) => c.uid + (c.virt ? `:${c.virt}` : '')).join(',')}`;
+/** Plain time cells selected: no other row, mode or power tool (the Time shifter leaves the cells as they are). */
+const timeMode = () => !inDC && !dcEdit && !inTN && !tnEdit && !inLB && !inStopCol && !inStopEdit && !ixMode && !inDest && !ivDrag
+  && (!activeTool() || activeTool() === 'jog');
+/** Everything outside the time cells that the drawing depends on. */
+const modeKey = () => `${timeMode()}|${grid.readOnly}|${activeTool()}|${destColumnsOpen()}|${destOpening}|${!!grid.tripRow}|${!!grid.labelRow}|${!!grid.vehicleRow}`;
+const selKey = () => `${ancR},${ancC}|${endR},${endC}`;
+/** @param {Map<string, string>} m */
+const lettersKey = (m) => [...m].join(';');
+const targetsKey = lettersKey;
+
+/** The cells linked to the selected time by an interchange (its target, and the times that point to it): "r,c:type". */
+function linkedNow() {
+  /** @type {Set<string>} */
+  const linked = new Set();
+  if (!inDC && !inStopCol) {
+    const target = ixTarget(ancR, ancC);
+    if (target) linked.add(`${target.r},${target.c}:${target.type}`);
+    for (const s of ixSources(ancR, ancC)) linked.add(`${s.r},${s.c}:${s.type}`);
+  }
+  return linked;
+}
+
+/** @param {Set<string>} out @param {{ r1: number, r2: number, c1: number, c2: number }} q */
+function addRect(out, q) {
+  for (let r = q.r1; r <= q.r2; r++) for (let c = q.c1; c <= q.c2; c++) out.add(`${r},${c}`);
+}
+
+/**
+ * Draw what changed since the last drawing: typing repaints the time being typed; a move, the cells whose selection
+ * changed; a committed time, its column and its block's band and end columns. Another row or mode, a change of shape
+ * (columns, rows, note letters, interchanges) or the destination columns open after a commit: the whole table.
+ * Only a move or a commit tells the side panes; typing tells nobody (nothing has changed until the time is committed).
+ */
+function update() {
+  if (!grid.active) return;
+  const was = drawn;
+  if (!was || !timeMode() || modeKey() !== was.mode) { render(); return; }
+  const changed = pendingCols.size > 0;
+  let marks;
+  if (changed) {
+    clearEndMarks();
+    syncBlocks();
+    marks = noteMarks(grid);
+    if (destColumnsOpen() || shapeKey() !== was.shape || lettersKey(marks.letters) !== was.letters || targetsKey(ixTargets()) !== was.targets) { render(); return; }
+  }
+  inFN = false; dcSpanAt = -1;
+  const linked = linkedNow();
+  const sel = selKey();
+  const moved = sel !== was.sel;
+  /** @type {Set<string>} "r,c" */
+  const cells = new Set([`${ancR},${ancC}`]);
+  if (moved) {
+    cells.add(`${was.ancR},${was.ancC}`);
+    addRect(cells, was.rect);
+    addRect(cells, rect());
+    for (const k of [...was.linked, ...linked]) cells.add(k.slice(0, k.indexOf(':')));
+  }
+  for (const ci of pendingCols) {
+    const uid = grid.cols[ci]?.uid;
+    grid.cols.forEach((c, i) => { if (i === ci || (uid && c.of === uid)) for (let r = 0; r < grid.stops.length; r++) cells.add(`${r},${i}`); });
+  }
+  pendingCols.clear();
+  for (const k of cells) {
+    const [r, c] = k.split(',').map(Number);
+    const td = tdAt[r]?.[c];
+    if (td && grid.cols[c]) paintTimeCell(td, r, c, linked);
+  }
+  if (changed && targetsNow.size) drawChains($('tbl'));
+  drawn = { ...was, sel, rect: rect(), ancR, ancC, linked };
+  if (!moved && !changed) return;
+  notifySelection(`${inDC}|${ancR},${ancC}|${endR},${endC}`);
+  updateFnPreview({ type: 'cell', ri: ancR, ci: ancC }, marks);
+  if (changed && (differs || snapshot() !== baseline)) { differs = true; onChange(); }
   for (const fn of renderListeners) fn();
 }
 
@@ -1419,6 +1507,43 @@ function renderDayCodeRow(tbl) {
 }
 
 /**
+ * Everything a time cell shows (its classes, text, block frame and day mark), drawn the same way by a full redraw and
+ * by a patch (backlog 66), so a patched cell never looks different from a redrawn one.
+ * @param {HTMLElement} td @param {number} ri @param {number} ci
+ * @param {Set<string>} linked the cells linked to the selected time by an interchange ("r,c:type")
+ */
+function paintTimeCell(td, ri, ci, linked) {
+  const col = grid.cols[ci];
+  const cell = col.cells[ri];
+  td.className = 'cw-time g-td-time';
+  const isSel = !inDC && !inTN && !inLB && !inStopCol && !inStopEdit && ri === ancR && ci === ancC;
+  const isRange = !inDC && !inTN && !inLB && !inStopCol && !inStopEdit && inRect(ri, ci) && !isSel;
+  if (cell && cell.interchange) td.classList.add(cell.interchange.type === 'guaranteed' ? 'g-ix-g' : 'g-ix-s');
+  // An approved Knutepunkt link: our trip waits here for a feeder from another line (2026-10-31)
+  if (cell?.hubLink?.line && grid.stops[ri]?.hub) td.classList.add('g-hub');
+  const into = targetsNow.get(`${ri},${ci}`);
+  if (into) td.classList.add(into === 'guaranteed' ? 'g-ix-tg' : 'g-ix-ts');
+  if (linked.has(`${ri},${ci}:guaranteed`)) td.classList.add('g-ix-lg');
+  if (linked.has(`${ri},${ci}:stayseated`)) td.classList.add('g-ix-ls');
+  if (ixMode && ixSource) {
+    if (ri === ixSource.r && ci === ixSource.c) td.classList.add('g-ix-pend');
+    else if (hasTime(ri, ci)) td.classList.add('g-ix-pick');
+    else td.classList.add('g-ix-dim');
+  }
+  if (cell && cell.time === '|') td.classList.add('is-pipe');
+  // No hover text: the note bar shows a time's note, dates and booking (booking spec 2026-10-22)
+  if (cell?.note) td.classList.add('has-fn');
+  if (cell?.dates?.length) td.classList.add('has-dates');
+  if (isDecreasing(ri, ci) && !ixMode) td.classList.add('is-dec');
+  if (isRange && !ixMode) td.classList.add('in-range');
+  if (isSel && editing) { td.classList.add('is-edit'); td.innerHTML = cellHTML(cell, true, editBuf); }
+  else { td.innerHTML = col.virt && ivDrag && ri !== topRow(col) ? '' : col.virt === 'band' ? bandHTML(col, ri, letters.get(`${parentIndex(ci)}:${ri}`)) : cellHTML(cell, false, '', letters.get(`${col.virt ? parentIndex(ci) : ci}:${ri}`)); if (isSel && !ixMode) td.classList.add('is-anchor'); }
+  blockFrame(td, ci);
+  if (ivDrag && ((ivDrag.steps === 1 && col.uid === ivDrag.uid) || (ivDrag.steps > DRAG_INTERVALS.length + 1 && col.virt === 'end' && col.of === ivDrag.uid))) td.classList.add('g-blk-pending');
+  dayMark(td, cell);
+}
+
+/**
  * @param {HTMLTableElement} tbl
  * @param {any} stop
  * @param {number} ri
@@ -1474,36 +1599,13 @@ function renderStopRow(tbl, stop, ri, linked) {
     });
   }
 
+  const tds = (tdAt[ri] = /** @type {HTMLElement[]} */ ([]));
   grid.cols.forEach((col, ci) => {
     const td = tr.insertCell();
-    td.className = 'cw-time g-td-time';
     td.dataset.r = String(ri);
     td.dataset.c = String(ci);
-    const cell = col.cells[ri];
-    const isSel = !inDC && !inTN && !inLB && !inStopCol && !inStopEdit && ri === ancR && ci === ancC;
-    const isRange = !inDC && !inTN && !inLB && !inStopCol && !inStopEdit && inRect(ri, ci) && !isSel;
-    if (cell && cell.interchange) td.classList.add(cell.interchange.type === 'guaranteed' ? 'g-ix-g' : 'g-ix-s');
-    // An approved Knutepunkt link: our trip waits here for a feeder from another line (2026-10-31)
-    if (cell?.hubLink?.line && grid.stops[ri]?.hub) td.classList.add('g-hub');
-    const into = targetsNow.get(`${ri},${ci}`);
-    if (into) td.classList.add(into === 'guaranteed' ? 'g-ix-tg' : 'g-ix-ts');
-    if (linked.has(`${ri},${ci}:guaranteed`)) td.classList.add('g-ix-lg');
-    if (linked.has(`${ri},${ci}:stayseated`)) td.classList.add('g-ix-ls');
-    if (ixMode && ixSource) {
-      if (ri === ixSource.r && ci === ixSource.c) td.classList.add('g-ix-pend');
-      else if (hasTime(ri, ci)) td.classList.add('g-ix-pick');
-      else td.classList.add('g-ix-dim');
-    }
-    if (cell && cell.time === '|') td.classList.add('is-pipe');
-    // No hover text: the note bar shows a time's note, dates and booking (booking spec 2026-10-22)
-    if (cell?.note) td.classList.add('has-fn');
-    if (cell?.dates?.length) td.classList.add('has-dates');
-    if (isDecreasing(ri, ci) && !ixMode) td.classList.add('is-dec');
-    if (isRange && !ixMode) td.classList.add('in-range');
-    if (isSel && editing) { td.classList.add('is-edit'); td.innerHTML = cellHTML(cell, true, editBuf); }
-    else { td.innerHTML = col.virt && ivDrag && ri !== topRow(col) ? '' : col.virt === 'band' ? bandHTML(col, ri, letters.get(`${parentIndex(ci)}:${ri}`)) : cellHTML(cell, false, '', letters.get(`${col.virt ? parentIndex(ci) : ci}:${ri}`)); if (isSel && !ixMode) td.classList.add('is-anchor'); }
-    blockFrame(td, ci);
-    if (ivDrag && ((ivDrag.steps === 1 && col.uid === ivDrag.uid) || (ivDrag.steps > DRAG_INTERVALS.length + 1 && col.virt === 'end' && col.of === ivDrag.uid))) td.classList.add('g-blk-pending');
+    tds[ci] = td;
+    paintTimeCell(td, ri, ci, linked);
     td.addEventListener('mousedown', (e) => {
       if (e.button !== 0) return;
       e.preventDefault();
@@ -1514,12 +1616,12 @@ function renderStopRow(tbl, stop, ri, linked) {
         exitIx();
         return;
       }
-      commitEdit(); commitDayCode();
+      commitEdit(false); commitDayCode();
       if (inStopEdit) commitStopEdit();
       inStopCol = false; inDC = false;
       if (e.shiftKey) { endR = ri; endC = ci; } else { ancR = ri; ancC = ci; endR = ri; endC = ci; }
       dragging = true; // click and drag selects a range
-      render();
+      update(); // the typed time and the move in one drawing (backlog 66)
     });
     td.addEventListener('contextmenu', (e) => {
       e.preventDefault();
@@ -1568,12 +1670,17 @@ function clearSelection() {
   for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) if (!locked(c)) grid.cols[c].cells[r] = null;
 }
 /** @param {string} init */
-function startEdit(init) { if (locked(ancC)) return; editing = true; editBuf = init || ''; render(); }
-function commitEdit() {
+function startEdit(init) { if (locked(ancC)) return; editing = true; editBuf = init || ''; update(); }
+/**
+ * The typed time goes into its cell. `draw` false: the caller draws (with update(), so a commit and the move after it
+ * are one drawing, backlog 66).
+ */
+function commitEdit(draw = true) {
   if (!editing) return;
   editing = false;
-  if (locked(ancC)) { editBuf = ''; render(); return; }
+  if (locked(ancC)) { editBuf = ''; if (draw) render(); return; }
   const raw = editBuf.trim();
+  pendingCols.add(ancC);
   if (!raw) {
     grid.cols[ancC].cells[ancR] = null;
   } else {
@@ -1589,9 +1696,9 @@ function commitEdit() {
     }
   }
   editBuf = '';
-  render();
+  if (draw) render();
 }
-function cancelEdit() { editing = false; editBuf = ''; render(); }
+function cancelEdit() { editing = false; editBuf = ''; update(); }
 function commitDayCode() {
   if (!dcEdit) return;
   dcEdit = false;
@@ -1606,7 +1713,7 @@ function commitDayCode() {
 function cancelDayCode() { dcEdit = false; dcBuf = ''; render(); }
 /** @param {number} r @param {number} c */
 function scrollTo(r, c) {
-  /** @type {any} */ (document.querySelector(`[data-r="${r}"][data-c="${c}"]`))?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  /** @type {any} */ (tdAt[r]?.[c])?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
 }
 
 // ─── Keyboard ───────────────────────────────────────────────────────────────
@@ -1706,7 +1813,7 @@ function keyReadOnly(e) {
   e.preventDefault();
   if (!grid.cols.length) return;
   setAnchor(ancR + m[0], ancC + m[1]);
-  render();
+  update();
   scrollTo(ancR, ancC);
 }
 
@@ -1742,14 +1849,14 @@ function keyNav(e) {
       e.preventDefault();
       if (ancR === 0 && !sh) { dcCol = ancC; if (grid.tripRow) inTN = true; else inDC = true; render(); return; }
       if (sh) extend(endR - 1, endC); else setAnchor(ancR - 1, ancC);
-      render(); scrollTo(ancR, ancC); break;
-    case 'ArrowDown': e.preventDefault(); if (sh) extend(endR + 1, endC); else setAnchor(ancR + 1, ancC); render(); scrollTo(ancR, ancC); break;
+      update(); scrollTo(ancR, ancC); break;
+    case 'ArrowDown': e.preventDefault(); if (sh) extend(endR + 1, endC); else setAnchor(ancR + 1, ancC); update(); scrollTo(ancR, ancC); break;
     case 'ArrowLeft':
       e.preventDefault();
       if (!sh && ancC === 0) { commitEdit(); commitDayCode(); inDC = false; inStopCol = true; ancR = clampR(ancR); endR = ancR; render(); return; }
       if (sh) extend(endR, endC - 1); else setAnchor(ancR, ancC - 1);
-      render(); scrollTo(ancR, ancC); break;
-    case 'ArrowRight': e.preventDefault(); if (sh) extend(endR, endC + 1); else setAnchor(ancR, ancC + 1); render(); scrollTo(ancR, ancC); break;
+      update(); scrollTo(ancR, ancC); break;
+    case 'ArrowRight': e.preventDefault(); if (sh) extend(endR, endC + 1); else setAnchor(ancR, ancC + 1); update(); scrollTo(ancR, ancC); break;
     case 'F2': e.preventDefault(); editStop(ancR); break;
     case 'F7': e.preventDefault(); openNoteOnSelection(ancR, ancC); break;
     case 'F8': e.preventDefault(); openXOnSelection(); break;
@@ -1773,16 +1880,17 @@ function keyNav(e) {
 function keyEdit(e) {
   switch (e.key) {
     case 'Escape': e.preventDefault(); cancelEdit(); break;
-    case 'Enter': case 'ArrowDown': e.preventDefault(); commitEdit(); setAnchor(ancR + 1, ancC); render(); scrollTo(ancR, ancC); break;
-    case 'ArrowUp': e.preventDefault(); commitEdit(); setAnchor(ancR - 1, ancC); render(); scrollTo(ancR, ancC); break;
-    case 'ArrowRight': e.preventDefault(); commitEdit(); setAnchor(ancR, ancC + 1); render(); scrollTo(ancR, ancC); break;
-    case 'ArrowLeft': e.preventDefault(); commitEdit(); setAnchor(ancR, ancC - 1); render(); scrollTo(ancR, ancC); break;
-    case 'Backspace': e.preventDefault(); editBuf = editBuf.slice(0, -1); render(); break;
+    // The commit and the move are one drawing; each typed key repaints only its cell (backlog 66)
+    case 'Enter': case 'ArrowDown': e.preventDefault(); commitEdit(false); setAnchor(ancR + 1, ancC); update(); scrollTo(ancR, ancC); break;
+    case 'ArrowUp': e.preventDefault(); commitEdit(false); setAnchor(ancR - 1, ancC); update(); scrollTo(ancR, ancC); break;
+    case 'ArrowRight': e.preventDefault(); commitEdit(false); setAnchor(ancR, ancC + 1); update(); scrollTo(ancR, ancC); break;
+    case 'ArrowLeft': e.preventDefault(); commitEdit(false); setAnchor(ancR, ancC - 1); update(); scrollTo(ancR, ancC); break;
+    case 'Backspace': e.preventDefault(); editBuf = editBuf.slice(0, -1); update(); break;
     default:
       if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) {
         const digits = editBuf.replace(/[apx]/, '').length, hasSuffix = /[apx]$/.test(editBuf);
-        if (/\d/.test(e.key) && digits < 4 && !hasSuffix) { e.preventDefault(); editBuf += e.key; render(); }
-        else if (/[apx]/i.test(e.key) && digits >= 3 && !hasSuffix) { e.preventDefault(); editBuf += e.key.toLowerCase(); render(); }
+        if (/\d/.test(e.key) && digits < 4 && !hasSuffix) { e.preventDefault(); editBuf += e.key; update(); }
+        else if (/[apx]/i.test(e.key) && digits >= 3 && !hasSuffix) { e.preventDefault(); editBuf += e.key.toLowerCase(); update(); }
       }
   }
 }
@@ -2500,7 +2608,7 @@ export function initGrid() {
       const td = /** @type {HTMLElement | null} */ (/** @type {HTMLElement} */ (e.target).closest?.('#tbl [data-r][data-c]'));
       if (!td) return;
       const r = Number(td.dataset.r), c = Number(td.dataset.c);
-      if (r !== endR || c !== endC) { endR = r; endC = c; render(); }
+      if (r !== endR || c !== endC) { endR = r; endC = c; update(); }
     });
     document.addEventListener('mouseup', () => { dragging = false; endIntervalDrag(); });
     document.addEventListener('mousemove', moveIntervalDrag);
