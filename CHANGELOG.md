@@ -30,6 +30,10 @@ Newest first. Version rule: fixes and tweaks x.x.+1, new features x.+1.0, major 
 - **Rail trip numbers also in PrivateCode:** a train number is still written as a TrainNumber, and now the same value is also written as the ServiceJourney's PrivateCode, like for other modes.
 - New optional fields on the table set's `#TRA` record in the line file (ERN standard updated); files without them behave as before.
 
+**Faster typing in wide timetables (backlog 66)**
+
+- Typing a time, moving with the arrow keys and clicking a time no longer redraw the whole table: only the cells that change are drawn again. In a table of 19 columns × 44 stops a typed time (4 digits + Enter) now takes about 0.1 s instead of about 1 s, and in 150 columns × 60 stops about 0.4 s instead of about 6 s. Pasting, inserting and deleting still redraw the table.
+
 ## 2.6.3 — 2026-11-06
 
 **Fixes and tweaks**
