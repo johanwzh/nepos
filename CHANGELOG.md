@@ -2,37 +2,31 @@
 
 Newest first. Version rule: fixes and tweaks x.x.+1, new features x.+1.0, major or breaking changes +1.0.0.
 
-## 2.6.4 — unreleased
+## 2.6.4 — 2026-11-07
 
-**Networks (backlog 132)**
+**New features**
 
-- **Your own Networks:** on the Lines list, Tools → *New network…* makes a Network (name, short code, Authority, colour) and puts it on the selected lines. It shows as a chip in the Authority column; *Network…* in the same tools puts an existing one on the selected lines (or takes them back to the Authority's own Network). A line is in one Network, and a Network belongs to one Authority. Click a chip, in the list or under the mode icon in the line editor, to edit or delete the Network.
+- **Networks (backlog 132), your own:** on the Lines list, Tools → *New network…* makes a Network (name, short code, Authority, colour) and puts it on the selected lines. It shows as a chip in the Authority column; *Network…* in the same tools puts an existing one on the selected lines (or takes them back to the Authority's own Network). A line is in one Network, and a Network belongs to one Authority. Click a chip, in the list or under the mode icon in the line editor, to edit or delete the Network.
 - **Authority changes:** when a line gets another Authority than its Network, Nepos says so and the export is blocked until the Network or Authority is fixed. *Replace Authority* on the list asks «Move the Network too?».
 - **Export:** each custom Network is written with its Authority; the line points to it. Two Networks with the same short code give a warning.
 - A Network no line uses is forgotten when the page is reloaded.
+- **One note box (backlog 119):** the line above the note list is gone; the box under the grid is now one list. Each row is a letter with its note and dates; the row of the selected time is marked. a, p and x are rows in the same list (when the table uses them), and the other things the selected time says (the trip's note, day offset, maximum wait, booking) sit below, wrapping to a second row when there are many.
+- **Click to edit:** click a letter's note to edit it, or its dates to change them. The change goes on every selected time, also those that did not have the note; with no time selected it goes on the times that carry the letter. The day offset, wait and booking rows open their own editors.
+- **Trip numbers (backlog 83), template per table set:** in the table set's Edit dialog you can set a prefix, how many digits you type, how many digits Nepos adds for the trips of a timeband block, even-only or odd-only numbers, and whether trip numbers must be unique in the table set or in the line. Type `7` with the template `B` + 3 digits and the trip is `B007`.
+- **Block trips get numbers:** with block digits, a timeband block numbers its trips from the real trip (2000, then 2001, 2002 …; even/odd step by two). The trip-number row shows them and the export writes them.
+- **Trip-number typing:** with a template the trip-number row takes digits only, adds the prefix by itself, pads to the digit count and refuses numbers that are too large or zero.
+- **Trip-number checks:** a duplicate is an error (blocks the export) when «unique in table set / line» is on; a number that does not fit the template, the wrong even/odd and a block that outgrows its range are warnings. New table sets have «unique in table set» on.
+- **Rail trip numbers also in PrivateCode:** a train number is still written as a TrainNumber, and now the same value is also written as the ServiceJourney's PrivateCode, like for other modes.
+- **Faster typing in wide timetables (backlog 66):** typing a time, moving with the arrow keys and clicking a time no longer redraw the whole table: only the cells that change are drawn again. In a table of 19 columns × 44 stops a typed time (4 digits + Enter) now takes about 0.1 s instead of about 1 s, and in 150 columns × 60 stops about 0.4 s instead of about 6 s. Pasting, inserting and deleting still redraw the table.
+
+**Bug fixes**
+
+- **Trip-number dialog:** the text in the table set's Edit dialog is no longer greyed.
 
 **Your project files**
 
 - A line with a custom Network gets a new `#NTV` line in its file. Older Nepos versions will report a line file with `#NTV` as unreadable, so update every copy of Nepos that opens the project. Nothing else changes; you need not do anything.
-
-**One note box (backlog 119)**
-
-- **The line above the note list is gone:** the box under the grid is now one list. Each row is a letter with its note and dates; the row of the selected time is marked. a, p and x are rows in the same list (when the table uses them), and the other things the selected time says (the trip's note, day offset, maximum wait, booking) sit below, wrapping to a second row when there are many.
-- **Click to edit:** click a letter's note to edit it, or its dates to change them. The change goes on every selected time, also those that did not have the note; with no time selected it goes on the times that carry the letter. The day offset, wait and booking rows open their own editors.
-
-**Trip numbers (backlog 83)**
-
-- **Trip-number template per table set:** in the table set's Edit dialog you can set a prefix, how many digits you type, how many digits Nepos adds for the trips of a timeband block, even-only or odd-only numbers, and whether trip numbers must be unique in the table set or in the line. Type `7` with the template `B` + 3 digits and the trip is `B007`.
-- **Block trips get numbers:** with block digits, a timeband block numbers its trips from the real trip (2000, then 2001, 2002 …; even/odd step by two). The trip-number row shows them and the export writes them.
-- **Typing:** with a template the trip-number row takes digits only, adds the prefix by itself, pads to the digit count and refuses numbers that are too large or zero.
-- **Checks:** a duplicate is an error (blocks the export) when «unique in table set / line» is on; a number that does not fit the template, the wrong even/odd and a block that outgrows its range are warnings. New table sets have «unique in table set» on.
-- Dialog text in the table-set Edit dialog is no longer greyed.
-- **Rail trip numbers also in PrivateCode:** a train number is still written as a TrainNumber, and now the same value is also written as the ServiceJourney's PrivateCode, like for other modes.
 - New optional fields on the table set's `#TRA` record in the line file (ERN standard updated); files without them behave as before.
-
-**Faster typing in wide timetables (backlog 66)**
-
-- Typing a time, moving with the arrow keys and clicking a time no longer redraw the whole table: only the cells that change are drawn again. In a table of 19 columns × 44 stops a typed time (4 digits + Enter) now takes about 0.1 s instead of about 1 s, and in 150 columns × 60 stops about 0.4 s instead of about 6 s. Pasting, inserting and deleting still redraw the table.
 
 ## 2.6.3 — 2026-11-06
 
