@@ -37,7 +37,8 @@ export function authorityNetworkLocalId(authorityId) {
 
 
 /** @typedef {{ email: string, phone: string, url: string }} OrgContact */
-/** @typedef {{ id: string, version: string, contact: OrgContact, alias?: string }} OrgRoleEntry */
+/** incoming: IDs other datasets give this organisation (a NeTEx import matches on them; never exported).
+ * @typedef {{ id: string, version: string, contact: OrgContact, alias?: string, incoming?: string[] }} OrgRoleEntry */
 /** @typedef {{ organisationId: string, companyNumber: string, name: string, legalName: string,
  *             tradingName: string, authority: OrgRoleEntry | null, operator: OrgRoleEntry | null }} Company */
 /** @typedef {'authority' | 'operator'} OrgRoleKey */
@@ -192,7 +193,7 @@ export function refreshCopy(copy, register) {
       const found = findRole(register, entry.id);
       const source = found && found.role === role ? found.entry : null;
       if (!source) { missing.push(entry.id); continue; }
-      next[role] = { id: source.id, version: source.version, contact: { ...source.contact }, alias: entry.alias ?? '' };
+      next[role] = { id: source.id, version: source.version, contact: { ...source.contact }, alias: entry.alias ?? '', ...(entry.incoming?.length ? { incoming: [...entry.incoming] } : {}) };
     }
     if (dataOf(next) !== dataOf(c)) changed.push(c.organisationId || c.name);
     return next;
@@ -201,7 +202,7 @@ export function refreshCopy(copy, register) {
 }
 
 /**
- * Remove roles no line uses (spec §3.2), unless they carry an alias; drop empty companies.
+ * Remove roles no line uses (spec §3.2), unless they carry an alias or incoming IDs; drop empty companies.
  * @param {Company[]} copy
  * @param {Set<string>} usedIds
  */
@@ -211,7 +212,7 @@ export function pruneCopy(copy, usedIds) {
       const next = { ...c };
       for (const role of ROLES) {
         const entry = c[role];
-        if (entry && !usedIds.has(entry.id) && !entry.alias?.trim()) next[role] = null;
+        if (entry && !usedIds.has(entry.id) && !entry.alias?.trim() && !entry.incoming?.length) next[role] = null;
       }
       return next;
     })

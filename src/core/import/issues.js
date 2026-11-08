@@ -1,0 +1,93 @@
+// What stops a line or a batch from being imported (red) and what only needs a look (amber), import design §10. Issues
+// are data: a code and its details; the screen words them. Pure.
+import { setRows, hasFork, hasWarnBlock } from './tree.js';
+import { hasViaWord } from '../destinations.js';
+import { NSR_QUAY_PATTERN } from '../quays.js';
+
+/**
+ * @typedef {{ level: 'red' | 'amber', code: string, [k: string]: any }} Issue
+ * codes, red: fork {set}, stop-order {set, trips}, org-unmapped {org, role}, trip-no-calendar {trips}, trip-other-mode {trips},
+ *   broken-data {trips: {trip, code, at}[]}, no-trips;
+ * amber: stop-unplaced {stops: {ssp, name, quay}[]}, via-in-sign {signs}, code-shared {field, value, lines}, dates-outside {trips, dates},
+ *   notice-unplaced {notices: {notice, object, text}[]}, branding-unmatched {branding}, seconds-dropped {trips}, dated-skipped {cancelled, replaced}, trip-no-days {trips} (it runs on no day: not imported),
+ *   order-check {set} (a set whose stop order Nepos had to guess)
+ */
+
+/**
+ * @param {import('./lines.js').LineDraft} draft
+ * @param {{ orgMatched?: (incomingId: string) => boolean, knownQuay?: (quay: string) => boolean | undefined, codes?: { publicCode: string, privateCode: string, line: string }[],
+ *   brandingMatched?: boolean, authority?: string }} [ctx]
+ *   knownQuay: false when Nepos's stop data does not know the quay (undefined: not looked up, taken as known); codes: the
+ *   public and private codes of the batch's other lines and the project's lines; authority: the line's incoming authority
+ * @returns {Issue[]}
+ */
+export function lineIssues(draft, ctx = {}) {
+  /** @type {Issue[]} */
+  const out = [];
+  const red = (/** @type {string} */ code, /** @type {any} */ more = {}) => out.push({ level: 'red', code, ...more });
+  const amber = (/** @type {string} */ code, /** @type {any} */ more = {}) => out.push({ level: 'amber', code, ...more });
+  const { tree } = draft;
+  if (!draft.trips.length) red('no-trips');
+  for (const set of tree.sets) {
+    if (hasFork(set.layout)) red('fork', { set: set.id });
+    else {
+      const broken = setRows(tree, set).broken;
+      if (broken.length) red('stop-order', { set: set.id, trips: broken.flatMap((p) => draft.byPid.get(p) ?? []) });
+      else if (hasWarnBlock(tree, set)) amber('order-check', { set: set.id });
+    }
+  }
+  const orgs = new Set([draft.line.operator, ...draft.trips.map((t) => t.operator), ctx.authority ?? ''].filter(Boolean));
+  if (ctx.orgMatched) for (const id of orgs) if (!ctx.orgMatched(id)) red('org-unmapped', { org: id });
+  if (draft.noCalendar.length) red('trip-no-calendar', { trips: draft.noCalendar });
+  if (draft.otherMode.length) red('trip-other-mode', { trips: draft.otherMode });
+  const broken = draft.trips.flatMap((t) => t.problems.map((p) => ({ trip: t.id, ...p })));
+  if (broken.length) red('broken-data', { trips: broken });
+
+  /** @type {Map<string, { ssp: string, name: string, quay: string }>} */
+  const unplaced = new Map();
+  /** @type {Set<string>} */ const viaSigns = new Set();
+  let seconds = 0;
+  for (const t of draft.trips) {
+    let sec = false;
+    for (const c of t.calls) {
+      const known = c.quay && NSR_QUAY_PATTERN.test(c.quay) ? ctx.knownQuay?.(c.quay) ?? true : false;
+      if (!known && !unplaced.has(c.ssp)) unplaced.set(c.ssp, { ssp: c.ssp, name: c.name, quay: c.quay });
+      if (c.sign && !c.sign.vias.length && hasViaWord(c.sign.text)) viaSigns.add(c.sign.text);
+      if (c.arr?.sec || c.dep?.sec) sec = true;
+    }
+    if (sec) seconds++;
+  }
+  if (unplaced.size) amber('stop-unplaced', { stops: [...unplaced.values()] });
+  if (viaSigns.size) amber('via-in-sign', { signs: [...viaSigns].sort() });
+  if (seconds) amber('seconds-dropped', { trips: seconds });
+  for (const field of /** @type {const} */ (['publicCode', 'privateCode'])) {
+    const code = draft.line[field];
+    const lines = code ? (ctx.codes ?? []).filter((c) => c.line !== draft.line.id && c[field] === code).map((c) => c.line) : [];
+    if (lines.length) amber('code-shared', { field, value: code, lines });
+  }
+  if (draft.outside.length) amber('dates-outside', { trips: draft.outside.length, dates: [...new Set(draft.outside.flatMap((o) => o.dates))].sort() });
+  if (draft.unplacedNotices.length) amber('notice-unplaced', { notices: draft.unplacedNotices });
+  if (draft.line.branding && ctx.brandingMatched === false) amber('branding-unmatched', { branding: draft.line.branding });
+  if (draft.noDays.length) amber('trip-no-days', { trips: draft.noDays });
+  if (draft.cancelled || draft.replaced) amber('dated-skipped', { cancelled: draft.cancelled, replaced: draft.replaced });
+  return out;
+}
+
+/**
+ * The batch's calendar step: a trip date in two chosen calendars (red), trips with no date in any (red), dates outside every
+ * calendar (amber). @param {ReturnType<typeof import('./calendars.js').calendarCoverage>} coverage
+ * @returns {Issue[]}
+ */
+export function calendarIssues(coverage) {
+  /** @type {Issue[]} */
+  const out = [];
+  if (coverage.twice.length) out.push({ level: 'red', code: 'date-two-calendars', dates: coverage.twice });
+  if (coverage.none.length) out.push({ level: 'red', code: 'trip-no-calendar', trips: coverage.none });
+  if (coverage.outside.length) out.push({ level: 'amber', code: 'dates-outside', dates: coverage.outside });
+  return out;
+}
+
+/** green, amber or red. @param {Issue[]} issues */
+export function statusOf(issues) {
+  return issues.some((i) => i.level === 'red') ? 'red' : issues.length ? 'amber' : 'green';
+}
