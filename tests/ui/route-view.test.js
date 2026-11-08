@@ -106,6 +106,7 @@ function fakeSession() {
     pending: () => [...proposals.keys()],
     newerMap: () => false,
     updateAll: vi.fn(async () => file),
+    checkLimits: vi.fn(async () => null),
     file: () => file,
     removeUnused: vi.fn(() => { const { [K13]: _, ...links } = file.links; file = { ...file, links }; return file; }),
     close: vi.fn(),
@@ -287,6 +288,41 @@ describe('the routing view', () => {
     expect(JSON.parse(/** @type {string} */ (await readText(fs, 'data/links/50.json'))).links[K13].status).toBe('OK');
     expect(thumbs()[1].classList.contains('rv-green')).toBe(true);
     expect(btn('.rv-keep')).toBeNull();
+  });
+
+  it('Keep on an imported route then has the session check the vehicle limits', async () => {
+    session.file().links[K13] = link(K13, { status: 'imported' });
+    await open();
+    thumbs()[1].click();
+    await settle();
+    const before = session.checkLimits.mock.calls.length;
+    /** @type {HTMLButtonElement} */ (btn('.rv-keep')).click();
+    await settle();
+    expect(session.checkLimits.mock.calls.length).toBe(before + 1);
+  });
+
+  it('Keep on an imported route whose stop has also moved (it shows as moved) still has the limits checked', async () => {
+    session.file().links[K13] = link(K13, { status: 'imported' });
+    const real = session.states;
+    session.states = () => real().map((st) => ({ ...st, legs: st.legs.map((l) => (l.key === K13 ? { ...l, state: 'moved' } : l)) }));
+    await open();
+    thumbs()[1].click();
+    await settle();
+    const before = session.checkLimits.mock.calls.length;
+    /** @type {HTMLButtonElement} */ (btn('.rv-keep')).click();
+    await settle();
+    expect(session.checkLimits.mock.calls.length).toBe(before + 1);
+  });
+
+  it('Keep on a moved stop does not run the limits check (nothing was imported)', async () => {
+    await open();
+    thumbs()[1].click();
+    await settle();
+    const before = session.checkLimits.mock.calls.length;
+    /** @type {HTMLButtonElement} */ (btn('.rv-keep')).click();
+    await settle();
+    expect(session.keep).toHaveBeenCalledWith('B');
+    expect(session.checkLimits.mock.calls.length).toBe(before);
   });
 
   it('leaving or switching pattern with a proposal asks first; No stays, and leaving writes nothing (Review Focus 2)', async () => {

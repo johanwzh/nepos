@@ -198,6 +198,7 @@ describe('routing session: orange patterns', () => {
     const saved = await acceptedFile();
     const s = session([SARPSBORG], asImported(saved));
     await s.open();
+    expect(stateOf(s, pid(SARPSBORG)).state).toBe('orange');
     await s.route(pid(SARPSBORG));
     expect(leg(s, pid(SARPSBORG), key('4455', '5181')).status).toBe('OK');
     const file = await s.accept(pid(SARPSBORG));

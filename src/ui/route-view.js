@@ -24,7 +24,7 @@ import { DEFAULT_SETTINGS } from '../project/settings.js';
 import { styleUrlFor } from '../core/map-style.js';
 import { patternThumb } from '../core/pattern-thumb.js';
 import { pruneLineLinks } from '../core/route-patterns.js';
-import { hasRoute } from '../core/link-state.js';
+import { hasRoute, IMPORTED } from '../core/link-state.js';
 import { fit, KINDS } from '../core/vehicle-limits.js';
 
 /** @typedef {[number, number]} LonLat */
@@ -543,8 +543,9 @@ function build() {
     } else if (el.closest('.rv-route')) { const leg = selLeg ?? undefined; enqueue((s) => s.route(id, leg)); }
     else if (el.closest('.rv-accept')) enqueue(async (s) => write(s, await s.accept(id)));
     else if (el.closest('.rv-keep')) {
-      // a kept imported route has no limits yet: for a vehicle with sizes they are placed on the road data at once
-      const imported = current()?.legs.some((l) => l.state === 'imported');
+      // a kept imported route has no limits yet: for a vehicle with sizes they are placed on the road data at once.
+      // Decided by the saved link, not the leg's state: an imported route whose stop has also moved shows as moved
+      const imported = !!current()?.legs.some((l) => l.key && session?.file().links[l.key]?.status === IMPORTED);
       enqueue(async (s) => { await write(s, s.keep(id)); const f = imported ? await s.checkLimits?.() : null; if (f) await write(s, f); });
     }
     else if (el.closest('.rv-all')) enqueue(async (s) => write(s, await s.updateAll()));

@@ -479,10 +479,10 @@ describe('routed links in the check (2.6: a warning, never an error)', () => {
       expect(STRINGS.no['chk:link-imported']('2')).toBe('2 strekninger er importert og eksporteres som de er — åpne Ruting på linjen for å beholde eller rute dem på nytt.');
       expect(STRINGS.no['chk:link-imported']('1')).toBe('1 strekning er importert og eksporteres som den er — åpne Ruting på linjen for å beholde eller rute den på nytt.');
       expect(CHECK_CODES).toContain('link-imported');
-    });
-
-    it('stops warning when the legs are kept (a routed link) or routed again', () => {
-      expect(check(three(), { links: lineLinks({ [KEY]: ok, [BACK]: ok }) })).toEqual([]);
+      // kept (or routed again): a routed link, no warning
+      expect(check(three(), { links: lineLinks({ [KEY]: { ...imported, status: 'OK' }, [BACK]: { ...imported, status: 'OK' } }) })).toEqual([]);
+      // one of them kept: the count follows
+      expect(check(three(), { links: lineLinks({ [KEY]: imported, [BACK]: ok }) })).toEqual([{ level: 'warning', code: 'link-imported', route: '50', detail: '1' }]);
     });
 
     it('next to a leg that is not routed: both warnings, each with its own count', () => {
