@@ -6,7 +6,7 @@
 // (Nepos merges its trips into that set) or onto the dashed box (a new set with its trips). Only gaps the trips' stop
 // order and the target set's submode and operator allow light up. The tree operations are the core's (tree.js).
 import { t } from '../i18n/strings.js';
-import { validGaps, tryMove, stackFork, moveToSet, newSetFrom, fitsSet, setRows, hasFork, hasWarnBlock } from '../core/import/tree.js';
+import { validGaps, tryMove, stackFork, orderChecked, moveToSet, newSetFrom, fitsSet, setRows, hasFork, hasWarnBlock } from '../core/import/tree.js';
 import { setCalendars } from '../core/import/lines.js';
 import { modeIconSvg } from './mode-icons.js';
 
@@ -45,6 +45,19 @@ const gapKey = (setId, path, index) => `${setId}|${path.join(',')}|${index}`;
 /** @param {string | undefined} s @returns {number[]} */
 const pathOf = (s) => (s ? s.split(',').map(Number) : []);
 
+/** The i-th group's colour: the palette, then hues spread by the golden angle (never the same twice). @param {number} i */
+export function colourAt(i) {
+  return i < PALETTE.length ? PALETTE[i] : `hsl(${Math.round(((i - PALETTE.length) * 137.508 + 20) % 360)} 62% 40%)`;
+}
+
+/** Text that reads on a colour: dark on light ones (the yellow), white on the rest. @param {string} colour */
+export function textOn(colour) {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(colour);
+  if (!m) return '#fff';
+  const lin = (/** @type {string} */ h) => { const c = parseInt(h, 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * lin(m[1]) + 0.7152 * lin(m[2]) + 0.0722 * lin(m[3]) > 0.3 ? '#111' : '#fff';
+}
+
 /** A group of trips' colour. @param {Tree} tree @param {string[]} pids */
 function colourOf(tree, pids) {
   let map = colours.get(tree);
@@ -52,7 +65,7 @@ function colourOf(tree, pids) {
   const key = [...pids].sort().join();
   let i = map.get(key);
   if (i === undefined) map.set(key, (i = map.size));
-  return PALETTE[i % PALETTE.length];
+  return colourAt(i);
 }
 
 /** The trips of some patterns. @param {Tree} tree @param {string[]} pids */
@@ -69,6 +82,22 @@ export function renderBoard(host, ctx) {
     + `<div class="imp-newset" data-drop="new">${esc(t('impBoardNew'))}</div>`;
   wire(board, ctx);
   host.replaceChildren(board);
+  // drawn again while a block is being dragged (stop names arrived): the drag goes on, so its targets light up again
+  if (drag?.tree === ctx.draft.tree) light(board, drag);
+}
+
+/**
+ * Light up where the dragged block may go, and dim the block itself.
+ * @param {HTMLElement} board @param {NonNullable<typeof drag>} d
+ */
+function light(board, d) {
+  board.classList.add('imp-board-drag');
+  board.querySelector(`.imp-blk[data-block="${d.blockId}"]`)?.classList.add('imp-dragging');
+  for (const g of /** @type {NodeListOf<HTMLElement>} */ (board.querySelectorAll('.imp-gap'))) {
+    g.classList.toggle('imp-live', d.gaps.has(gapKey(Number(g.dataset.set), pathOf(g.dataset.path), Number(g.dataset.index))));
+  }
+  for (const m of /** @type {NodeListOf<HTMLElement>} */ (board.querySelectorAll('.imp-merge'))) m.classList.toggle('imp-live', d.sets.has(Number(m.dataset.set)));
+  board.querySelector('.imp-newset')?.classList.add('imp-live');
 }
 
 /** @param {BoardContext} ctx @param {TreeSet} set */
@@ -76,10 +105,10 @@ function setHtml(ctx, set) {
   const { draft } = ctx;
   const tree = draft.tree;
   const fork = hasFork(set.layout);
-  const broken = fork ? 0 : setRows(tree, set).broken.reduce((n, p) => n + (tree.pats.get(p)?.trips ?? 0), 0);
+  const broken = fork ? 0 : tripsOf(tree, setRows(tree, set).broken);
   const state = fork ? `<span class="imp-red">${esc(t('impBoardFork'))}</span>`
     : broken ? `<span class="imp-red">${esc(t('impBoardBroken', broken))}</span>`
-      : hasWarnBlock(tree, set) ? `<span class="imp-amber">${esc(t('impBoardGuess'))}</span>`
+      : hasWarnBlock(tree, set) ? `<span class="imp-amber">${esc(t('impBoardGuess'))}</span> <button class="imp-order-ok" data-set="${set.id}">${esc(t('impBoardOrderOk'))}</button>`
         : `<span class="imp-ok">${esc(t('impBoardSettled'))}</span>`;
   const cals = setCalendars(draft, set).map((c) => c.name || t('impCalUnnamed')).join(' + ');
   const issue = ctx.issueOf(set);
@@ -124,18 +153,25 @@ function blockHtml(ctx, set, id) {
   if (!b) return '';
   const black = !b.warn && set.pids.every((p) => b.pids.includes(p));
   const colour = black ? 'var(--text)' : colourOf(tree, b.pids);
+  const ink = black ? 'var(--bg-panel)' : textOn(colour);
   const badge = `<span class="imp-trips">${esc(t('impBoardTrips', tripsOf(tree, b.pids)))}</span>`;
   const stop = (/** @type {string} */ key, first = false) => `<div class="imp-stop"><span class="imp-sdot"></span><span class="imp-sname">${esc(ctx.stopName(key))}</span>${first ? badge : ''}</div>`;
   const k = b.keys;
   const stops = k.length > SHORT && !opened.get(tree)?.has(id)
     ? `${stop(k[0], true)}${stop(k[1])}<div class="imp-stop imp-more" data-open="${id}"><span class="imp-sdot"></span><span>${esc(t('impBoardMore', k.length - 4))}</span></div>${stop(k[k.length - 2])}${stop(k[k.length - 1])}`
     : k.map((key, i) => stop(key, i === 0)).join('');
-  return `<div class="imp-blk${black ? ' imp-black' : ''}${b.warn ? ' imp-warn' : ''}" draggable="true" data-set="${set.id}" data-block="${id}" style="--c: ${colour}" title="${esc(t('impBoardDrag'))}">${stops}</div>`;
+  return `<div class="imp-blk${black ? ' imp-black' : ''}${b.warn ? ' imp-warn' : ''}" draggable="true" data-set="${set.id}" data-block="${id}" style="--c: ${colour}; --ink: ${ink}" title="${esc(t('impBoardDrag'))}">${stops}</div>`;
 }
 
-/** A name for a new set from another: its name with the next free number ("Outbound 2"). @param {Tree} tree @param {number} fromId */
-function newName(tree, fromId) {
-  const base = (tree.sets.find((s) => s.id === fromId)?.name ?? t('impSetDefault')).replace(/ \d+$/, '');
+/**
+ * A name for a new set from another: its name with the next free number ("Outbound 2"), or its own name when every one
+ * of its trips moves (the set goes). @param {Tree} tree @param {number} fromId @param {number} blockId
+ */
+function newName(tree, fromId, blockId) {
+  const from = tree.sets.find((s) => s.id === fromId);
+  const moving = tree.blocks.get(blockId)?.pids ?? [];
+  if (from && from.pids.every((p) => moving.includes(p))) return from.name;
+  const base = (from?.name ?? t('impSetDefault')).replace(/ \d+$/, '');
   const taken = new Set(tree.sets.map((s) => s.name));
   let n = 2;
   while (taken.has(`${base} ${n}`)) n++;
@@ -162,16 +198,7 @@ function wire(board, ctx) {
     drag = d;
     if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(blockId)); }
     // after the browser has taken its picture of the block: changing the page under it at once would end the drag
-    setTimeout(() => {
-      if (drag !== d) return;
-      el.classList.add('imp-dragging');
-      board.classList.add('imp-board-drag');
-      for (const g of /** @type {NodeListOf<HTMLElement>} */ (board.querySelectorAll('.imp-gap'))) {
-        g.classList.toggle('imp-live', d.gaps.has(gapKey(Number(g.dataset.set), pathOf(g.dataset.path), Number(g.dataset.index))));
-      }
-      for (const m of /** @type {NodeListOf<HTMLElement>} */ (board.querySelectorAll('.imp-merge'))) m.classList.toggle('imp-live', d.sets.has(Number(m.dataset.set)));
-      board.querySelector('.imp-newset')?.classList.add('imp-live');
-    });
+    setTimeout(() => { if (drag === d && board.isConnected) light(board, d); });
   });
   board.addEventListener('dragover', (e) => {
     if (drag?.tree !== tree) return;
@@ -199,7 +226,7 @@ function wire(board, ctx) {
       const path = pathOf(target.dataset.path), index = Number(target.dataset.index);
       done = to === d.setId ? tryMove(tree, d.setId, d.blockId, path, index, true) : moveToSet(tree, d.setId, d.blockId, to, path, index);
     } else if (target.dataset.drop === 'merge') done = moveToSet(tree, d.setId, d.blockId, to, null);
-    else if (target.dataset.drop === 'new') done = !!newSetFrom(tree, d.setId, d.blockId, newName(tree, d.setId));
+    else if (target.dataset.drop === 'new') done = !!newSetFrom(tree, d.setId, d.blockId, newName(tree, d.setId, d.blockId));
     if (done) ctx.changed(); else { clear(); ctx.redraw(); }
   });
   board.addEventListener('dragend', () => {
@@ -218,6 +245,8 @@ function wire(board, ctx) {
       return;
     }
     const stack = /** @type {HTMLButtonElement | null} */ (el.closest('.imp-stack'));
-    if (stack && !stack.disabled && stackFork(tree, Number(stack.dataset.set), pathOf(stack.dataset.path), Number(stack.dataset.index), true)) ctx.changed();
+    if (stack && !stack.disabled && stackFork(tree, Number(stack.dataset.set), pathOf(stack.dataset.path), Number(stack.dataset.index), true)) { ctx.changed(); return; }
+    const ok = /** @type {HTMLElement | null} */ (el.closest('.imp-order-ok'));
+    if (ok && orderChecked(tree, Number(ok.dataset.set))) ctx.changed();
   });
 }

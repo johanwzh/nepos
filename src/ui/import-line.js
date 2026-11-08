@@ -25,9 +25,10 @@ const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').
 
 /**
  * @typedef {{ id: string, check: { draft: LineDraft, issues: Issue[], status: string },
- *   issueText: (i: Issue) => string, orgFor: (incomingId: string) => { name: string } | null, leftOut: boolean,
+ *   issueText: (i: Issue) => string, orgFor: (incomingId: string) => { name: string } | null, leftOut: boolean, rebuilt: boolean,
  *   transform: Transform, setTransform: (transform: Transform) => void, changed: () => void, redraw: () => void }} LineViewContext
- *   transform: the line's choice; changed: the user arranged its table sets; redraw: only the view changed
+ *   rebuilt: the user's arranging was lost (a saved calendar changed elsewhere); transform: the line's choice; changed: the
+ *   user arranged its table sets; redraw: only the view changed
  */
 
 /** @type {readonly Transform[]} */
@@ -83,6 +84,7 @@ export function renderImportLine(host, ctx) {
       <div class="imp-line-head"><span class="lt-mode">${modeIconSvg(line.mode, line.submode)}</span><b>${esc(line.publicCode)}</b><span>${esc(line.name)}</span>
         <span class="imp-status"><span class="imp-dot imp-${ctx.leftOut ? 'out' : esc(status)}" aria-hidden="true"></span>${esc(ctx.leftOut ? t('impLeftOut') : t(`impLineStatus_${status}`))}</span></div>
       <p class="imp-hint">${esc(t('impLineSummary'))}</p>
+      ${ctx.rebuilt ? `<p class="imp-rebuilt">${esc(t('impRebuilt'))}</p>` : ''}
       <h3>${esc(t('impLineSection'))}</h3>
       ${lineSection(ctx)}
       <h3>${esc(t('impSetsSection'))}</h3>

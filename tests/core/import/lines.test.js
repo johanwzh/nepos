@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readShared, readLine } from '../../../src/core/import/read.js';
-import { draftLine, setGrid, setCalendars, dayMismatches, ownDates, weekdaysFromDates, columnCounts, cellTime } from '../../../src/core/import/lines.js';
+import { draftLine, setGrid, setCalendars, dayMismatches, ownDates, weekdaysFromDates, columnCounts, cellTime, relabelSets, ENGLISH_LABELS } from '../../../src/core/import/lines.js';
 import { isSettled } from '../../../src/core/import/tree.js';
 import { tripDays, calendarDays } from '../../../src/core/calendars.js';
 import { journeyStops } from '../../../src/core/netex/journeys.js';
@@ -180,6 +180,15 @@ describe('a trip that runs on no day', () => {
     const draft = draftLine(ld, { calendars: [WINTER] });
     expect(draft.noCalendar).toEqual([]);
     expect(draft.noDays).toEqual(['T:1']);
+  });
+});
+
+describe('table set names in another language', () => {
+  it('swap the label at the start of each name, keeping a number and the rest', () => {
+    const no = { outbound: 'Tur', inbound: 'Retur', clockwise: 'Med klokka', anticlockwise: 'Mot klokka', route: 'Rute', set: 'Tabellsett' };
+    const tree = /** @type {any} */ ({ sets: ['Outbound', 'Outbound 2', 'Inbound · Winter + Spring', 'Route 3 · schoolBus', 'Something else'].map((name) => ({ name })) });
+    relabelSets(tree, ENGLISH_LABELS, no);
+    expect(tree.sets.map((/** @type {any} */ s) => s.name)).toEqual(['Tur', 'Tur 2', 'Retur · Winter + Spring', 'Rute 3 · schoolBus', 'Something else']);
   });
 });
 

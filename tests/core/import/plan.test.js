@@ -112,11 +112,13 @@ describe('what Import writes', () => {
     const branches = draftLine(readLine(readShared([BRANCHES_SHARED]), BRANCHES_LINE, 'b.xml'), { calendars: [cal] });
     for (const s of branches.tree.sets) stackBranches(branches.tree, s);
     const simple = draftLine(batch().ld, { calendars: [cal] });
-    const columns = (/** @type {any} */ transform) => planImport({ drafts: [branches, simple], transform, newCalendars: [cal], calendars: [], companies: [],
+    // the line whose choice shows comes second: a plan that asked once, for the first line, would give it 'merge' (18)
+    const columns = (/** @type {any} */ transform) => planImport({ drafts: [simple, branches], transform, newCalendars: [cal], calendars: [], companies: [],
       attach: [], networks: [], brandings: [], delivery: { name: 'Test', codespace: 'TST' }, uuid: () => 'uuid-1' })
       .lines.map((l) => { const rs = parseERN(l.text); return rs.periods.map((/** @type {any} */ p) => rs.grids[`${p.id}:${p.setId}`].cols.length); });
-    expect(columns('as-is')).toEqual([[24, 8], [2, 1]]);
-    expect(columns((/** @type {any} */ d) => (d === branches ? 'join' : 'merge'))).toEqual([[12, 8], [2, 1]]);
+    expect(columns('as-is')).toEqual([[2, 1], [24, 8]]);
+    expect(columns('merge')).toEqual([[2, 1], [18, 8]]);
+    expect(columns((/** @type {any} */ d) => (d === branches ? 'join' : 'merge'))).toEqual([[2, 1], [12, 8]]);
   });
 
   it('finds the Nepos organisation of an incoming one: the batch\'s choice first, then what the project knows', () => {

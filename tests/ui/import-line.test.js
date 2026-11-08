@@ -15,7 +15,10 @@ import { initRouteList } from '../../src/ui/route-list.js';
 import { initGrid } from '../../src/ui/grid.js';
 import { initRouteEditor } from '../../src/ui/route-editor.js';
 import { initImportPage, openImportLine } from '../../src/ui/import-page.js';
-import { imp, resetImport, attachOrg, transformOf, calendarsChangeAsks } from '../../src/ui/import-state.js';
+import { imp, resetImport, attachOrg, transformOf, calendarsChangeAsks, draftOf, changeCalendars } from '../../src/ui/import-state.js';
+import { colourAt, textOn } from '../../src/ui/import-board.js';
+import { flatten } from '../../src/core/import/tree.js';
+import { setLang } from '../../src/i18n/strings.js';
 import { resetListStates } from '../../src/ui/list-view.js';
 import { setQuayLookup, clearQuays } from '../../src/ui/quays.js';
 import { createMemoryFs } from '../../src/project/fs.js';
@@ -255,6 +258,116 @@ describe('the Line transformer', () => {
     expect(check.textContent).toContain('32 av 32 turer har turnummer (101 – 410).');
     expect(check.textContent).toMatch(/3 av \d+ stopp-par har en tegnet rute fra datasettet/);
     expect(check.textContent).toMatch(/\d+ stopp-par uten: rut dem i Ruting etter import\./);
+  });
+
+  it('a redraw during a drag (stop names arriving) keeps the gaps lit, and the drop lands', async () => {
+    await openBranches();
+    const B = block('B');
+    fire(B, 'dragstart');
+    await settle();
+    refreshAll();
+    await settle();
+    const gap = /** @type {HTMLElement} */ (block('A').nextElementSibling);
+    expect(gap.classList.contains('imp-live')).toBe(true);
+    expect(block('B').classList.contains('imp-dragging')).toBe(true);
+    fire(gap, 'dragover');
+    fire(gap, 'drop');
+    fire(B, 'dragend');
+    await settle();
+    const fork = /** @type {HTMLElement} */ (setBox('Tur').querySelector('.imp-fork'));
+    expect(columnStops(fork.children[0])).toEqual([placeName(DRAWING.A), placeName(DRAWING.B), placeName(DRAWING.C)]);
+  });
+
+  it('keeps a set\'s name when all its trips go to a new set', async () => {
+    await openBranches();
+    await drag(/** @type {HTMLElement} */ (all('.imp-blk.imp-black', setBox('Tur'))[0]), q('.imp-newset'));
+    expect(setNames()).toEqual(['Retur', 'Tur']);
+  });
+
+  it('a guessed order can be taken as right: the mark goes, and so does the line\'s amber', async () => {
+    await openBranches();
+    await stackAll('Tur');
+    await stackAll('Retur');
+    // as the merge marks an order it had to guess
+    const draft = /** @type {NonNullable<ReturnType<typeof draftOf>>} */ (draftOf(LINE));
+    for (const b of flatten(draft.tree.sets[1].layout)) /** @type {any} */ (draft.tree.blocks.get(b)).warn = true;
+    refreshAll();
+    await settle();
+    expect(setBox('Retur').querySelector('.imp-ts-state .imp-amber')?.textContent).toBe('Nepos har gjettet en del av rekkefølgen: sjekk den');
+    expect(all('.imp-guessed', setBox('Retur'))).toHaveLength(1);
+    expect(text('.imp-line-head .imp-status')).toBe('Klar, å se på');
+    /** @type {HTMLButtonElement} */ (setBox('Retur').querySelector('.imp-order-ok')).click();
+    await settle();
+    expect(setBox('Retur').querySelector('.imp-guessed')).toBeNull();
+    expect(setBox('Retur').querySelector('.imp-ts-state')?.textContent).toBe('✓ Radrekkefølgen er klar');
+    expect(text('.imp-line-head .imp-status')).toBe('Klar');
+    expect(imp.batch?.arranged.has(LINE)).toBe(true);
+  });
+
+  it('switching the language keeps the arranged table sets, named in the new language', async () => {
+    await openBranches();
+    await drag(block('B'), q('.imp-newset'));
+    try {
+      app.settings.lang = 'en';
+      setLang('en');
+      refreshAll();
+      await settle();
+      expect(setNames()).toEqual(['Outbound', 'Inbound', 'Outbound 2']);
+      expect(imp.batch?.arranged.has(LINE)).toBe(true);
+    } finally {
+      app.settings.lang = 'no';
+      setLang('no');
+      refreshAll();
+      await settle();
+    }
+    expect(setNames()).toEqual(['Tur', 'Retur', 'Tur 2']);
+  });
+
+  it('a saved calendar changed elsewhere builds an arranged line again, and the transformer says so', async () => {
+    await openBranches();
+    const saved = { id: 'cal-saved', name: 'Januar', ranges: /** @type {[string, string][]} */ ([['20260105', '20260201']]) };
+    app.calendars = [saved];
+    changeCalendars((b) => { b.newCals = []; b.savedCals = [saved.id]; });
+    refreshAll();
+    await settle();
+    await drag(block('B'), q('.imp-newset'));
+    expect(q('.imp-rebuilt')).toBeNull();
+    // the calendar is changed on the Calendars page
+    app.calendars = [{ ...saved, ranges: [['20260105', '20260125']] }];
+    refreshAll();
+    await settle();
+    expect(setNames()).toEqual(['Tur', 'Retur']);
+    expect(text('.imp-rebuilt')).toContain('Ordne dem igjen');
+    expect(imp.batch?.arranged.has(LINE)).toBe(false);
+    // arranging again: the note goes
+    await stackAll('Tur');
+    expect(q('.imp-rebuilt')).toBeNull();
+  });
+
+  it('the transformer and the Calendars step keep where they are scrolled to when the batch is drawn again', async () => {
+    await openBranches();
+    const view = /** @type {HTMLElement} */ (document.getElementById('imp-view'));
+    let top = 0;
+    Object.defineProperty(view, 'scrollTop', { get: () => top, set: (v) => { top = v; }, configurable: true });
+    top = 300;
+    refreshAll();
+    await settle();
+    expect(top).toBe(300);
+    /** @type {HTMLElement} */ (q('#imp-nav [data-step="calendars"]')).click();
+    await settle();
+    expect(top).toBe(0); // another view starts at the top
+    top = 300;
+    refreshAll();
+    await settle();
+    expect(top).toBe(300);
+  });
+
+  it('gives each group of trips its own colour beyond the palette, with dark badge text on a light colour', () => {
+    const colours = Array.from({ length: 30 }, (_, i) => colourAt(i));
+    expect(new Set(colours).size).toBe(30);
+    expect(textOn('#eab308')).toBe('#111');
+    expect(textOn('#2563eb')).toBe('#fff');
+    expect(textOn(colourAt(20))).toBe('#fff');
   });
 
   it('the navigation pane jumps to the table set with a fork', async () => {

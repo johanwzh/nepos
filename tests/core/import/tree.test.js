@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { build, common, topo, newTree, addSet, findBlock, tryMove, moveToSet, newSetFrom, validGaps, setRows, isSettled, hasFork, flatten, hasWarnBlock, stackFork } from '../../../src/core/import/tree.js';
+import { build, common, topo, newTree, addSet, findBlock, tryMove, moveToSet, newSetFrom, validGaps, setRows, isSettled, hasFork, flatten, hasWarnBlock, stackFork, orderChecked } from '../../../src/core/import/tree.js';
 
 const fx = JSON.parse(readFileSync(new URL('../../fixtures/import/pattern-lines.json', import.meta.url), 'utf8'));
 
@@ -189,6 +189,19 @@ describe('moving trips between table sets', () => {
     expect(stackFork(tree, set.id, [], 0, false)).toBe(false);
     expect(stackFork(tree, set.id, [], 0, true)).toBe(false);
     expect(JSON.stringify(set.layout)).toBe(before);
+  });
+
+  it('takes a guessed order as checked: its blocks are no longer marked, in that set only', () => {
+    const tree = newTree();
+    for (const [k, v] of Object.entries({ a: ['p', 'x', 'y'], b: ['q', 'y', 'x'], c: ['r'] })) tree.pats.set(k, { keys: v, own: '|', trips: 1 });
+    const s1 = addSet(tree, { name: 'one' }, ['a', 'b', 'c']);
+    for (const [k, v] of Object.entries({ d: ['p', 'x', 'y'], e: ['q', 'y', 'x'], f: ['r'] })) tree.pats.set(k, { keys: v, own: '|', trips: 1 });
+    const s2 = addSet(tree, { name: 'two' }, ['d', 'e', 'f']);
+    expect(hasWarnBlock(tree, s1) && hasWarnBlock(tree, s2)).toBe(true);
+    expect(orderChecked(tree, s1.id)).toBe(true);
+    expect(hasWarnBlock(tree, s1)).toBe(false);
+    expect(hasWarnBlock(tree, s2)).toBe(true);
+    expect(orderChecked(tree, s1.id)).toBe(false); // nothing left to check
   });
 
   it('offers the gaps in the block\'s own set that keep its trips\' stop order', () => {

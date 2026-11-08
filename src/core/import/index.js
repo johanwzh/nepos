@@ -24,7 +24,7 @@
  *    (`ImportTrip`, with problems), `instances` (a trip once per calendar group it runs in), and `tree`: the initial table
  *    sets (direction or Route × calendar group × own submode/operator), each a `TreeSet` with a layout of blocks.
  *    Tree operations for the screen (tree.js): `validGaps`, `tryMove` (stack within a set), `stackFork` (stack one fork's
- *    branches in the order shown), `moveToSet` (stack at a gap of another set, or merge into it with gapPath null),
+ *    branches in the order shown), `orderChecked` (the user takes a guessed order as right), `moveToSet` (stack at a gap of another set, or merge into it with gapPath null),
  *    `newSetFrom` (the dashed box), `isSettled`, `setRows`, `hasWarnBlock`. Blocks: { keys, pids, tone (0 = all patterns,
  *    black), warn }; `tree.pats.get(pid).trips` for badges; stop names via the draft's trips' calls (`call.key` →
  *    `call.name`). A set's calendars follow its trips: `setCalendars(draft, set)`.
@@ -51,7 +51,7 @@ export { listLines, isSharedFile } from './dataset.js';
 export { readShared, readLine, lookup } from './read.js';
 export { dayTypeDates, tripDays, datedIndex } from './days.js';
 export { suggestCalendars, suggestFromPeriods, linePeriods, calendarCoverage } from './calendars.js';
-export { validGaps, tryMove, stackFork, moveToSet, newSetFrom, isSettled, setRows, hasFork, hasWarnBlock, flatten, findBlock, fitsSet } from './tree.js';
+export { validGaps, tryMove, stackFork, orderChecked, moveToSet, newSetFrom, isSettled, setRows, hasFork, hasWarnBlock, flatten, findBlock, fitsSet } from './tree.js';
 export { lineFacts } from './facts.js';
 export { draftLine, importTrips, setGrid, setCalendars, setInstances, columnCounts, dayMismatches, ENGLISH_LABELS } from './lines.js';
 export { toRouteState, stackBranches, importedLinks } from './route-state.js';

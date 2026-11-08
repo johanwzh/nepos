@@ -235,6 +235,21 @@ export function draftLine(ld, { calendars, labels = ENGLISH_LABELS, orgName = (i
     noCalendar: cov.none.filter((id) => byId.get(id)?.dates.length), noDays: trips.filter((t) => !t.dates.length).map((t) => t.id), otherMode, cancelled, replaced };
 }
 
+/**
+ * Name the sets with other labels (another language), keeping the rest of each name and a number after the label
+ * ("Outbound 2" → "Tur 2"); names that do not start with a label stay. The tree is changed in place.
+ * @param {import('./tree.js').Tree} tree @param {SetLabels} from @param {SetLabels} to
+ */
+export function relabelSets(tree, from, to) {
+  const keys = /** @type {(keyof SetLabels)[]} */ (Object.keys(from));
+  for (const set of tree.sets) {
+    const [head, ...rest] = set.name.split(' · ');
+    const m = /^(.*?)( \d+)?$/.exec(head);
+    const k = m ? keys.find((x) => from[x] === m[1]) : undefined;
+    if (m && k) set.name = [`${to[k]}${m[2] ?? ''}`, ...rest].join(' · ');
+  }
+}
+
 /** A set's name from its Route when the Route has no direction. @param {import('./read.js').LineData} ld @param {string} dirKey @param {SetLabels} labels */
 function groupsRouteName(ld, dirKey, labels) {
   const routes = [...ld.routes.keys()].filter((r) => !ld.routes.get(r)?.direction);

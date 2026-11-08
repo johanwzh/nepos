@@ -415,6 +415,19 @@ export function isSettled(tree, set) {
   return !hasFork(set.layout) && !setRows(tree, set).broken.length;
 }
 
+/**
+ * The user has checked a set's guessed order (as it is now, after any moves): its blocks are no longer marked. Returns
+ * whether there was anything to check. @param {Tree} tree @param {number} setId
+ */
+export function orderChecked(tree, setId) {
+  let any = false;
+  for (const id of flatten(setOf(tree, setId).layout)) {
+    const b = tree.blocks.get(id);
+    if (b?.warn) { b.warn = false; any = true; }
+  }
+  return any;
+}
+
 /** Whether a set's merge needed the fallback order (patterns that disagree, a loop). @param {Tree} tree @param {TreeSet} set */
 export function hasWarnBlock(tree, set) {
   return flatten(set.layout).some((b) => tree.blocks.get(b)?.warn);

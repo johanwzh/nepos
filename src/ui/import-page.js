@@ -289,12 +289,17 @@ function renderBatch(body) {
   }
   const view = q(body, '#imp-view');
   const kind = b.view.kind;
-  // the list and a line's transformer keep their view (and where it is scrolled to) while they are open
+  // another view starts at the top; the same view keeps where it is scrolled to (the list and a line's transformer also
+  // keep their content: they draw over it)
   const lineId = b.view.kind === 'line' ? b.view.id : '';
-  if (view.dataset.kind !== kind || (kind !== 'list' && kind !== 'line') || (view.dataset.line ?? '') !== lineId) {
+  const other = view.dataset.kind !== kind || (view.dataset.line ?? '') !== lineId;
+  if (other || (kind !== 'list' && kind !== 'line')) {
+    // cleared and drawn again in one go, without a layout in between: the browser keeps the scroll position
     view.innerHTML = '';
     view.dataset.kind = kind;
     view.dataset.line = lineId;
+  }
+  if (other) {
     view.scrollTop = 0;
     view.scrollLeft = 0;
   }
@@ -310,7 +315,7 @@ function renderBatch(body) {
     const check = lineCheck(id);
     if (check) {
       renderImportLine(view, {
-        id, check, issueText: (i) => issueText(i, check.draft), orgFor, leftOut: b.leftOut.has(id), transform: transformOf(id),
+        id, check, issueText: (i) => issueText(i, check.draft), orgFor, leftOut: b.leftOut.has(id), rebuilt: b.rebuilt.has(id), transform: transformOf(id),
         setTransform: (tf) => { setTransform(id, tf); render(); },
         changed: () => { markArranged(id); render(); },
         redraw: render,

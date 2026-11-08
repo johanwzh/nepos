@@ -3,6 +3,7 @@
 // or edit Resources and come back; the project's organisations and calendars are read live, never copied.
 import { app } from './state.js';
 import { t } from '../i18n/strings.js';
+import { relabelSets } from '../core/import/lines.js';
 import { openZip, listLines, readBatch, draftLine, importTrips, lineIssues, statusOf, calendarCoverage, calendarIssues, suggestCalendars,
   incomingOrgs, lineNetwork, matchNetwork } from '../core/import/index.js';
 import { resolveOrg, planImport } from '../core/import/plan.js';
@@ -25,11 +26,13 @@ import { allNetworks } from './networks.js';
  * @typedef {{ shared: import('../core/import/read.js').Scope, lines: import('../core/import/read.js').LineData[],
  *   tripDates: Map<string, { key: string, dates: string[] }[]>, newCals: Calendar[], savedCals: string[], attach: Attachment[],
  *   leftOut: Set<string>, transform: import('../core/import/lines.js').Transform, transforms: Map<string, import('../core/import/lines.js').Transform>,
- *   view: BatchView, calendar: string | null, drafts: Map<string, { key: string, draft: LineDraft }>, arranged: Set<string>, written: Set<string> }} Batch
+ *   view: BatchView, calendar: string | null, drafts: Map<string, { key: string, labels: import('../core/import/lines.js').SetLabels, draft: LineDraft }>,
+ *   arranged: Set<string>, rebuilt: Set<string>, written: Set<string> }} Batch
  *   tripDates: per line, its trips' dates (for the calendar step); newCals: the batch's own calendars (suggested or made
  *   here); savedCals: project calendars picked for the batch; transform: the batch's default, transforms: a line's own choice
  *   (made in its transformer); calendar: the new calendar open in the step's editor;
  *   arranged: lines whose table sets the user has changed (a change of calendars rebuilds them, so it asks first);
+ *   rebuilt: arranged lines built again because a saved calendar changed elsewhere (their transformer says so);
  *   written: lines an Import has written already (it failed later on): done, never written again
  */
 
@@ -111,7 +114,7 @@ export async function startBatch() {
       if (same) { if (!savedCals.includes(same.id)) savedCals.push(same.id); } else newCals.push(s);
     }
     imp.batch = { shared, lines, tripDates, newCals, savedCals, attach: [], leftOut: new Set(), transform: 'merge', transforms: new Map(),
-      view: { kind: 'list' }, calendar: null, drafts: new Map(), arranged: new Set(), written: new Set() };
+      view: { kind: 'list' }, calendar: null, drafts: new Map(), arranged: new Set(), rebuilt: new Set(), written: new Set() };
     imp.batch.calendar = imp.batch.newCals[0]?.id ?? null;
     imp.stage = 'batch';
     // Nepos's stop data names the rows and places the links; the batch's own stops are looked up in the background
@@ -173,6 +176,7 @@ export function changeCalendars(fn) {
   if (!imp.batch) return;
   fn(imp.batch);
   imp.batch.arranged.clear();
+  imp.batch.rebuilt.clear();
 }
 
 /** Does a change of calendars throw away arranging the user did? */
@@ -186,7 +190,8 @@ function labels() {
 }
 
 /**
- * A line's draft for the chosen calendars, rebuilt only when they (or the language) change.
+ * A line's draft for the chosen calendars, built again only when they change (they include saved calendars, read live,
+ * so an edit on the Calendars page counts). Another language only renames the table sets, keeping the user's arranging.
  * @param {string} id the incoming line ID
  * @returns {LineDraft | null}
  */
@@ -195,11 +200,17 @@ export function draftOf(id) {
   const ld = b?.lines.find((x) => x.line.id === id);
   if (!b || !ld) return null;
   const cals = chosenCalendars();
-  const key = JSON.stringify([cals, app.settings.lang]);
+  const key = JSON.stringify(cals);
+  const names = labels();
   const hit = b.drafts.get(id);
-  if (hit?.key === key) return hit.draft;
-  const draft = draftLine(ld, { calendars: cals, labels: labels(), orgName: (x) => orgFor(x)?.name ?? x });
-  b.drafts.set(id, { key, draft });
+  if (hit?.key === key) {
+    if (JSON.stringify(hit.labels) !== JSON.stringify(names)) { relabelSets(hit.draft.tree, hit.labels, names); hit.labels = names; }
+    return hit.draft;
+  }
+  // built again although the user had arranged it (not through the Calendars step, which asks first): say so
+  if (hit && b.arranged.delete(id)) b.rebuilt.add(id);
+  const draft = draftLine(ld, { calendars: cals, labels: names, orgName: (x) => orgFor(x)?.name ?? x });
+  b.drafts.set(id, { key, labels: names, draft });
   return draft;
 }
 
@@ -214,6 +225,7 @@ export function setTransform(id, transform) {
 /** The user arranged a line's table sets: a change of calendars, which rebuilds them, asks first. @param {string} id */
 export function markArranged(id) {
   imp.batch?.arranged.add(id);
+  imp.batch?.rebuilt.delete(id);
 }
 
 /** The Nepos organisation of an incoming one: the batch's choice, else what the project knows (read live). @param {string} incomingId */
