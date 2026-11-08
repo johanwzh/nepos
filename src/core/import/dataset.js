@@ -21,8 +21,11 @@ export function submodeOf(el) {
   return sub?.kids[0]?.text.trim() ?? sub?.text.trim() ?? '';
 }
 
-/** How much of a line file is decoded to find its <Line>: it comes early, after the routes at most. */
-const HEAD_BYTES = 1 << 20;
+/**
+ * How much of a line file is decoded, in turn, to find its <Line>: it comes early, after the routes at most (in the
+ * largest dataset within 64 kB in nine files of ten, and always within 1 MB). The whole file only when it is not there.
+ */
+const HEADS = [1 << 16, 1 << 20];
 
 /**
  * @param {import('./zip.js').ImportSource} source
@@ -40,8 +43,8 @@ export async function listLines(source, { onFile } = {}) {
     const file = lineFiles[n];
     const bytes = await source.read(file);
     const names = ['Line', 'FlexibleLine'];
-    let el = firstElement(textOf(bytes.subarray(0, HEAD_BYTES)), names);
-    if (!el && bytes.length > HEAD_BYTES) el = firstElement(textOf(bytes), names);
+    let el = null;
+    for (const size of [...HEADS.filter((h) => h < bytes.length), bytes.length]) if ((el = firstElement(textOf(bytes.subarray(0, size)), names))) break;
     onFile?.(n + 1, lineFiles.length);
     if (!el?.attrs.id) continue;
     lines.push({
