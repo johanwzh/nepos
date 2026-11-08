@@ -38,9 +38,9 @@ export function stackBranches(tree, set) {
 /**
  * @typedef {{ transform?: import('./lines.js').Transform, orgId?: (incomingId: string) => string, orgName?: (id: string) => string,
  *   network?: import('../networks.js').Network | null, brandingId?: string, stopName?: (quay: string) => string | undefined,
- *   quayPosition?: (quay: string) => [number, number] | undefined }} RouteStateContext
+ *   quayPosition?: (quay: string) => [number, number] | undefined, setName?: (set: import('./tree.js').TreeSet) => string }} RouteStateContext
  *   orgId: the Nepos role ID an incoming organisation is attached to ('' when none: the incoming ID is kept and the export
- *   check will stop it)
+ *   check will stop it); setName: the name a table set is written with (default: the draft's)
  */
 
 /**
@@ -69,7 +69,7 @@ export function toRouteState(draft, ctx = {}) {
   for (const set of draft.tree.sets) {
     if (!isSettled(draft.tree, set)) { unsettled.push(set.id); continue; }
     const { grid, columns } = setGrid(draft, set, transform, { stopName });
-    const ts = { id: rs.nextId++, name: set.name, uid: null, direction: set.direction, numbering: null, submode: set.submode, operator: mapped(set.operator) };
+    const ts = { id: rs.nextId++, name: ctx.setName?.(set) ?? set.name, uid: null, direction: set.direction, numbering: null, submode: set.submode, operator: mapped(set.operator) };
     const per = { id: rs.nextId++, setId: ts.id, calendarIds: setCalendars(draft, set).map((c) => c.id) };
     rs.tableSets.push(ts);
     rs.periods.push(per);

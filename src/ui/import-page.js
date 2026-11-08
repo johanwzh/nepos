@@ -6,7 +6,8 @@ import { $, onRefresh, refreshAll, runAction, currentPage, setPage, addLeaveGuar
 import { t } from '../i18n/strings.js';
 import { IMPORT } from './features.js';
 import { imp, resetImport, batchOpen, openDataset, startBatch, discardBatch, chosenCalendars, importedLines, calendarStep, changeCalendars,
-  calendarsChangeAsks, lineCheck, newRound, orgStep, orgFor, attachOrg, canImport, importPlan, tripDays } from './import-state.js';
+  calendarsChangeAsks, lineCheck, newRound, orgStep, orgFor, attachOrg, canImport, importPlan, tripDays, filesUnreadable } from './import-state.js';
+import { setName as setNameOf } from '../core/import/plan.js';
 import { renderImportLine } from './import-line.js';
 import { lineNetwork } from '../core/import/orgs.js';
 import { createListView } from './list-view.js';
@@ -47,7 +48,7 @@ let batchView = null;
  * An issue as the user reads it. @param {Issue} i @param {import('../core/import/lines.js').LineDraft | null} [draft]
  */
 export function issueText(i, draft = null) {
-  const setName = (/** @type {number} */ id) => draft?.tree.sets.find((s) => s.id === id)?.name ?? '';
+  const setName = (/** @type {number} */ id) => { const s = draft?.tree.sets.find((x) => x.id === id); return s ? setNameOf(s, orgFor) : ''; };
   const calName = (/** @type {string} */ id) => chosenCalendars().find((c) => c.id === id)?.name || t('impCalUnnamed');
   const list = (/** @type {string[]} */ xs, n = 4) => `${xs.slice(0, n).join(', ')}${xs.length > n ? ` …` : ''}`;
   switch (i.code) {
@@ -107,11 +108,13 @@ function openView(kind) {
 // ─── The screens ────────────────────────────────────────────────────────────
 
 function render() {
-  if (!IMPORT || currentPage() !== 'import') return;
+  if (!IMPORT) return;
+  // the import belonged to a project that is no longer open (the leave guard asked before it went)
+  if (imp.fs && imp.fs !== app.fs) { resetImport(); notice = ''; }
+  if (currentPage() !== 'import') return;
   const body = $('import-body');
   if (!body) return;
   if (!app.meta) { body.innerHTML = ''; return; }
-  if (imp.fs && imp.fs !== app.fs) resetImport(); // the import belonged to another project
   newRound();
   if (imp.stage === 'pick' || imp.stage === 'reading') renderPick(body);
   else if (imp.stage === 'choose' || imp.stage === 'starting') renderChoose(body);
@@ -186,6 +189,7 @@ function renderChoose(body) {
   const ticked = list.lines.filter((l) => !l.flexible && imp.ticked.has(l.file)).length;
   q(body, '.imp-foot-state').textContent = starting ? t('impStarting') : ticked ? t('impTicked', ticked) : t('impTickHint');
   q(body, '#imp-forget').textContent = t('impForget');
+  /** @type {HTMLButtonElement} */ (q(body, '#imp-forget')).disabled = starting;
   q(body, '#imp-start').textContent = t('impStart');
   const go = /** @type {HTMLButtonElement} */ (q(body, '#imp-start'));
   go.disabled = !ticked || starting;
@@ -322,7 +326,8 @@ function renderFoot(body) {
   const b = /** @type {import('./import-state.js').Batch} */ (imp.batch);
   const n = importedLines().length;
   const ok = canImport();
-  q(body, '.imp-foot-state').textContent = !n ? t('impNoneToImport') : ok ? t('impWillImport', n, b.lines.length) : t('impBlocked', n, b.lines.length);
+  q(body, '.imp-foot-state').textContent = !n ? t(b.written.size ? 'impNothingLeft' : 'impNoneToImport') : filesUnreadable() ? t('impBlockedFile')
+    : ok ? t('impWillImport', n, b.lines.length) : t('impBlocked', n, b.lines.length);
   q(body, '#imp-discard').textContent = t('impDiscard');
   q(body, '#imp-import').textContent = t('impImport');
   const go = /** @type {HTMLButtonElement} */ (q(body, '#imp-import'));
@@ -349,22 +354,27 @@ function onBatchClick(e) {
     const sel = batchView && imp.batch.view.kind === 'list' ? batchView.selected() : [];
     const ids = sel.includes(id) ? sel : [id];
     const out = sw.getAttribute('aria-checked') === 'true';
-    for (const x of ids) { if (out) imp.batch.leftOut.add(x); else imp.batch.leftOut.delete(x); }
+    for (const x of ids) {
+      if (imp.batch.written.has(x)) continue; // written by an Import that failed later on: done
+      if (out) imp.batch.leftOut.add(x); else imp.batch.leftOut.delete(x);
+    }
     render();
   }
 }
 
-/** @typedef {{ id: string, ld: import('../core/import/read.js').LineData, check: NonNullable<ReturnType<typeof lineCheck>>, out: boolean }} BatchRow */
+/** @typedef {{ id: string, ld: import('../core/import/read.js').LineData, check: NonNullable<ReturnType<typeof lineCheck>>, out: boolean, done: boolean }} BatchRow
+ *  done: written by an Import that failed later on */
 
 /** @returns {BatchRow[]} */
 function batchRows() {
   const b = imp.batch;
   if (!b) return [];
-  return b.lines.map((ld) => ({ id: ld.line.id, ld, check: /** @type {any} */ (lineCheck(ld.line.id)), out: b.leftOut.has(ld.line.id) }));
+  return b.lines.map((ld) => ({ id: ld.line.id, ld, check: /** @type {any} */ (lineCheck(ld.line.id)), out: b.leftOut.has(ld.line.id), done: b.written.has(ld.line.id) }));
 }
 
 /** @param {BatchRow} r */
 function statusText(r) {
+  if (r.done) return t('impWasImported');
   if (r.out) return t('impLeftOut');
   const reds = r.check.issues.filter((i) => i.level === 'red').length, ambers = r.check.issues.length - reds;
   return r.check.status === 'red' ? t('impStatusRed', reds) : r.check.status === 'amber' ? t('impStatusAmber', ambers) : t('impStatusGreen');
@@ -387,12 +397,12 @@ function makeBatchView(host) {
       { key: 'sets', label: () => t('impColSets'), width: '72px', sort: (/** @type {BatchRow} */ r) => r.check.draft.tree.sets.length, cell: (/** @type {BatchRow} */ r) => String(r.check.draft.tree.sets.length) },
       { key: 'trips', label: () => t('impColTrips'), width: '56px', sort: (/** @type {BatchRow} */ r) => r.check.draft.trips.length, cell: (/** @type {BatchRow} */ r) => String(r.check.draft.trips.length) },
       { key: 'import', label: () => t('impColImport'), width: '64px', sort: (/** @type {BatchRow} */ r) => (r.out ? 0 : 1),
-        cell: (/** @type {BatchRow} */ r) => `<button class="lv-switch imp-switch" role="switch" aria-checked="${!r.out}" data-id="${esc(r.id)}" title="${esc(t(r.out ? 'impOut' : 'impIn'))}"></button>`,
+        cell: (/** @type {BatchRow} */ r) => `<button class="lv-switch imp-switch" role="switch" aria-checked="${r.done || !r.out}" data-id="${esc(r.id)}" title="${esc(t(r.done ? 'impWasImported' : r.out ? 'impOut' : 'impIn'))}"${r.done ? ' disabled' : ''}></button>`,
         text: (/** @type {BatchRow} */ r) => t(r.out ? 'impOut' : 'impIn') },
       { key: 'status', label: () => t('ltCol_status'), width: '160px', sort: (/** @type {BatchRow} */ r) => (r.out ? 3 : r.check.status === 'red' ? 0 : r.check.status === 'amber' ? 1 : 2),
-        cell: (/** @type {BatchRow} */ r) => `<span class="imp-status">${dot(r.out ? 'out' : r.check.status)}${esc(statusText(r))}</span>`, text: statusText },
+        cell: (/** @type {BatchRow} */ r) => `<span class="imp-status">${dot(r.done ? 'green' : r.out ? 'out' : r.check.status)}${esc(statusText(r))}</span>`, text: statusText },
     ],
-    rowClass: (/** @type {BatchRow} */ r) => (r.out ? 'imp-off' : ''),
+    rowClass: (/** @type {BatchRow} */ r) => (r.out || r.done ? 'imp-off' : ''),
     renderFinders: (box, state, changed) => {
       box.innerHTML = `<input id="imp-bsearch" type="search" autocomplete="off" placeholder="${esc(t('ltSearch'))}">`;
       const input = /** @type {HTMLInputElement} */ (box.querySelector('#imp-bsearch'));
@@ -428,7 +438,7 @@ function renderNav(nav) {
   const rows = batchRows();
   const groups = /** @type {const} */ ([['red', 'impNavRed'], ['amber', 'impNavAmber'], ['green', 'impNavGreen']]);
   for (const [status, key] of groups) {
-    const these = rows.filter((r) => !r.out && r.check.status === status);
+    const these = rows.filter((r) => !r.out && !r.done && r.check.status === status);
     if (!these.length) continue;
     html += `<div class="imp-nav-h">${esc(t(key, these.length))}</div>`;
     for (const r of these) {
@@ -441,7 +451,12 @@ function renderNav(nav) {
       }).join('');
     }
   }
-  const out = rows.filter((r) => r.out);
+  const done = rows.filter((r) => r.done);
+  if (done.length) {
+    html += `<div class="imp-nav-h">${esc(t('impNavDone', done.length))}</div>`;
+    for (const r of done) html += item(`data-line="${esc(r.id)}"`, 'green', `${r.ld.line.publicCode} ${r.ld.line.name}`.trim(), at.kind === 'line' && at.id === r.id);
+  }
+  const out = rows.filter((r) => r.out && !r.done);
   if (out.length) {
     html += `<div class="imp-nav-h">${esc(t('impNavOut', out.length))}</div>`;
     for (const r of out) html += item(`data-line="${esc(r.id)}"`, 'out', `${r.ld.line.publicCode} ${r.ld.line.name}`.trim(), at.kind === 'line' && at.id === r.id);
@@ -549,8 +564,14 @@ function renderCalendarEditor(host, cal) {
   name.addEventListener('keydown', (e) => e.stopPropagation());
   // the name is taken when the field is left (the line drafts are named after the calendars)
   name.addEventListener('change', () => editCalendars(() => { cal.name = name.value.trim(); }));
-  q(host, '.ce-prev').addEventListener('click', () => { calMonth = addMonths(start, -3); render(); });
-  q(host, '.ce-next').addEventListener('click', () => { calMonth = addMonths(start, 3); render(); });
+  // a click on a day keeps the focus in the field (no change event): a name being typed is taken first
+  const typed = () => { cal.name = name.value.trim(); };
+  const move = (/** @type {number} */ n) => {
+    calMonth = addMonths(start, n);
+    if (name.value.trim() !== cal.name) editCalendars(typed); else render();
+  };
+  q(host, '.ce-prev').addEventListener('click', () => move(-3));
+  q(host, '.ce-next').addEventListener('click', () => move(3));
   host.querySelector('.imp-cal-merge')?.addEventListener('change', (e) => {
     const into = others.find((c) => c.id === /** @type {HTMLSelectElement} */ (e.target).value);
     if (!into) return;
@@ -567,7 +588,7 @@ function renderCalendarEditor(host, cal) {
   const marks = new Map([...trips].map((d) => [d, covered.has(d) ? 'imp-day-other' : 'imp-day-trips']));
   renderMonthsView(/** @type {HTMLElement} */ (host.querySelector('.cal-year-view')), {
     start, count: 12, active: new Set(calendarDays(cal)), today: '', lang: app.settings.lang === 'en' ? 'en' : 'no', marks,
-    onChange: (days, on) => editCalendars(() => { cal.ranges = setDays(cal, days, on).ranges; }),
+    onChange: (days, on) => editCalendars(() => { typed(); cal.ranges = setDays(cal, days, on).ranges; }),
   });
 }
 
@@ -627,13 +648,13 @@ async function runImport(trigger) {
     if (plan.companies) { await writeOrgs(fs, plan.companies); app.orgs = plan.companies; }
     for (const l of plan.lines) {
       await writeRoute(fs, l.code, l.text);
-      if (l.links) { await writeLineLinks(fs, l.code, l.links); app.lineLinks = new Map(app.lineLinks).set(l.code, l.links); }
+      // written: the line is in the project, and a second try must not write it again
       const { status, issues } = checkRouteFile(l.text);
       app.routes = [...app.routes, { code: l.code, text: l.text, status, issues }].sort((x, y) => compareRouteCodes(x.code, y.code));
-      // written: a second try must not write it again
-      b.leftOut.add(l.id);
+      b.written.add(l.id);
       imp.imported.add(l.id);
       done.push(l.id);
+      if (l.links) { await writeLineLinks(fs, l.code, l.links); app.lineLinks = new Map(app.lineLinks).set(l.code, l.links); }
     }
   }, trigger);
   if (ok) {
@@ -648,6 +669,20 @@ async function runImport(trigger) {
 
 let wired = false;
 
+function quaysLoaded() {
+  if (imp.batch) render();
+}
+
+/**
+ * Opening or closing a project throws the batch away: ask first. Only ask: the user may still cancel (a folder picker),
+ * and the batch goes when the project really changes (render()). Not for an export, which leaves the project open.
+ * @param {string} [reason]
+ */
+async function leaveGuard(reason) {
+  if (reason || !batchOpen()) return true;
+  return confirm(t('impLeaveProject'));
+}
+
 export function initImportPage() {
   const tab = /** @type {HTMLElement | null} */ (document.querySelector('.tab[data-page="import"]'));
   if (tab) tab.hidden = !IMPORT;
@@ -655,14 +690,8 @@ export function initImportPage() {
   const body = $('import-body');
   if (body) delete body.dataset.stage; // the markup was loaded again (tests)
   onRefresh(render);
-  onQuaysLoaded(() => { if (imp.batch) render(); });
-  // Opening or closing a project throws the batch away: ask first
-  addLeaveGuard(async (reason) => {
-    if (reason || !batchOpen()) return true;
-    if (!confirm(t('impLeaveProject'))) return false;
-    resetImport();
-    return true;
-  });
+  onQuaysLoaded(quaysLoaded);
+  addLeaveGuard(leaveGuard);
   if (wired) return;
   wired = true;
   window.addEventListener('beforeunload', (e) => { if (batchOpen()) { e.preventDefault(); e.returnValue = ''; } });

@@ -88,6 +88,23 @@ describe('what Import writes', () => {
     expect(new Set(out.lines.map((l) => l.code)).size).toBe(2);
   });
 
+  it('a table set of trips with their own operator is named after the Nepos organisation, also when it was found after the draft', () => {
+    const shared = SIMPLE_SHARED.replace('<Operator id="TST:Operator:1"', '<Operator id="TST:Operator:2" version="1"><Name>Annen Buss</Name></Operator><Operator id="TST:Operator:1"');
+    const line = SIMPLE_LINE.replace(/(<ServiceJourney id="TST:ServiceJourney:3"[^]*?<JourneyPatternRef ref="TST:JourneyPattern:2"\/>)/, '$1<OperatorRef ref="TST:Operator:2"/>');
+    const ld = readLine(readShared([shared]), line, 'line.xml');
+    const { newCalendars } = batch();
+    // drafted while the operator is unknown: the set is named with its incoming ID
+    const draft = draftLine(ld, { calendars: newCalendars });
+    expect(draft.tree.sets.map((s) => s.name)).toEqual(['Outbound', 'Inbound · TST:Operator:2']);
+    const fjord = register[2];
+    const out = planImport({ drafts: [draft], newCalendars, calendars: [], companies: [], networks: [], brandings: [],
+      attach: [{ incomingId: 'TST:Authority:1', role: 'authority', company: AUTH }, { incomingId: 'TST:Operator:1', role: 'operator', company: BUS },
+        { incomingId: 'TST:Operator:2', role: 'operator', company: fjord }],
+      delivery: { name: 'Test', codespace: 'TST' }, uuid: () => 'uuid-1' });
+    const rs = parseERN(out.lines[0].text);
+    expect(rs.tableSets.map((/** @type {any} */ s) => [s.name, s.operator])).toEqual([['Outbound', ''], ['Inbound · Fjord AS', fjord.operator?.id]]);
+  });
+
   it('finds the Nepos organisation of an incoming one: the batch\'s choice first, then what the project knows', () => {
     const companies = [{ ...BUS, operator: { ...(/** @type {any} */ (BUS.operator)), alias: '', incoming: ['TST:Operator:1'] } }];
     expect(resolveOrg(companies, [], 'TST:Operator:1')).toEqual({ roleId: BUS.operator?.id, name: 'Eksempel Buss AS', role: 'operator', attached: false });

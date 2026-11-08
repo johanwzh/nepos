@@ -8,7 +8,7 @@ import { openZip, listLines, readBatch, draftLine, importTrips, lineIssues, stat
 import { resolveOrg, planImport } from '../core/import/plan.js';
 import { lookup } from '../core/import/read.js';
 import { NSR_QUAY_PATTERN } from '../core/quays.js';
-import { normalizeRanges } from '../core/calendars.js';
+import { normalizeRanges, calendarDays } from '../core/calendars.js';
 import { quayInfo, loadQuays } from './quays.js';
 import { routeSummary } from './route-summary.js';
 import { allNetworks } from './networks.js';
@@ -25,10 +25,11 @@ import { allNetworks } from './networks.js';
  * @typedef {{ shared: import('../core/import/read.js').Scope, lines: import('../core/import/read.js').LineData[],
  *   tripDates: Map<string, { key: string, dates: string[] }[]>, newCals: Calendar[], savedCals: string[], attach: Attachment[],
  *   leftOut: Set<string>, transform: import('../core/import/lines.js').Transform, view: BatchView, calendar: string | null,
- *   drafts: Map<string, { key: string, draft: LineDraft }>, arranged: Set<string> }} Batch
+ *   drafts: Map<string, { key: string, draft: LineDraft }>, arranged: Set<string>, written: Set<string> }} Batch
  *   tripDates: per line, its trips' dates (for the calendar step); newCals: the batch's own calendars (suggested or made
  *   here); savedCals: project calendars picked for the batch; calendar: the new calendar open in the step's editor;
- *   arranged: lines whose table sets the user has changed (a change of calendars rebuilds them, so it asks first)
+ *   arranged: lines whose table sets the user has changed (a change of calendars rebuilds them, so it asks first);
+ *   written: lines an Import has written already (it failed later on): done, never written again
  */
 
 export const imp = {
@@ -59,8 +60,8 @@ export function resetImport() {
     imported: new Set(), fs: null, batch: null });
 }
 
-/** Is a batch open (the page warns before it is closed)? */
-export const batchOpen = () => !!imp.batch;
+/** Is a batch open in the project that is open (the page warns before it is closed)? */
+export const batchOpen = () => !!imp.batch && imp.fs === app.fs;
 
 /**
  * Read a picked zip's line list, file by file (only each file's Line; no file's text is kept).
@@ -89,15 +90,27 @@ export async function startBatch() {
   const files = imp.list.lines.filter((l) => !l.flexible && imp.ticked.has(l.file)).map((l) => l.file);
   if (!files.length) return;
   imp.stage = 'starting';
+  const source = imp.source;
+  // the dataset was closed (or another opened) while the lines were read
+  const gone = () => imp.source !== source || imp.stage !== 'starting';
   try {
-    const { shared, lines } = await readBatch(imp.source, imp.list, files);
+    const { shared, lines } = await readBatch(source, imp.list, files);
+    if (gone()) return;
     /** @type {Map<string, { key: string, dates: string[] }[]>} */
     const tripDates = new Map();
     for (const ld of lines) {
       tripDates.set(ld.line.id, importTrips(ld).trips.filter((x) => x.mode === ld.line.mode && x.dates.length).map((x) => ({ key: `${ld.line.id}|${x.id}`, dates: x.dates })));
     }
-    imp.batch = { shared, lines, tripDates, newCals: suggestCalendars(lines), savedCals: [], attach: [], leftOut: new Set(), transform: 'merge',
-      view: { kind: 'list' }, calendar: null, drafts: new Map(), arranged: new Set() };
+    // A suggestion the project has already (an earlier batch wrote it) is that saved calendar, not a copy of it
+    const daysOf = (/** @type {Calendar} */ c) => calendarDays(c).join();
+    /** @type {Calendar[]} */ const newCals = [];
+    /** @type {string[]} */ const savedCals = [];
+    for (const s of suggestCalendars(lines)) {
+      const same = app.calendars.find((c) => daysOf(c) === daysOf(s));
+      if (same) { if (!savedCals.includes(same.id)) savedCals.push(same.id); } else newCals.push(s);
+    }
+    imp.batch = { shared, lines, tripDates, newCals, savedCals, attach: [], leftOut: new Set(), transform: 'merge',
+      view: { kind: 'list' }, calendar: null, drafts: new Map(), arranged: new Set(), written: new Set() };
     imp.batch.calendar = imp.batch.newCals[0]?.id ?? null;
     imp.stage = 'batch';
     // Nepos's stop data names the rows and places the links; the batch's own stops are looked up in the background
@@ -109,6 +122,7 @@ export async function startBatch() {
     }
     void loadQuays([...quays]);
   } catch (e) {
+    if (gone()) return;
     imp.stage = 'choose';
     imp.problem = `error:${/** @type {Error} */ (e).message}`;
   }
@@ -131,8 +145,11 @@ export function chosenCalendars() {
   return [...b.newCals, ...saved].sort((a, c) => first(a).localeCompare(first(c)));
 }
 
-/** The lines that count: those not left out. */
-export const importedLines = () => (imp.batch ? imp.batch.lines.filter((ld) => !imp.batch?.leftOut.has(ld.line.id)) : []);
+/** The lines that count: those not left out, and not written by an Import that failed later on. */
+export const importedLines = () => (imp.batch ? imp.batch.lines.filter((ld) => !imp.batch?.leftOut.has(ld.line.id) && !imp.batch?.written.has(ld.line.id)) : []);
+
+/** The organisation or calendar file could not be read: Import would write over it, so it waits. */
+export const filesUnreadable = () => !!(app.orgsError || app.calendarsError);
 
 /** Where the counted lines' trips fall in the chosen calendars. */
 export function coverage() {
@@ -271,7 +288,7 @@ export function attachOrg(incomingId, role, company) {
 /** Can the batch be imported: at least one line, every counted line green or amber, and both steps not red? */
 export function canImport() {
   const lines = importedLines();
-  if (!lines.length || calendarStep().status === 'red' || orgStep().status === 'red') return false;
+  if (!lines.length || filesUnreadable() || calendarStep().status === 'red' || orgStep().status === 'red') return false;
   return lines.every((ld) => lineCheck(ld.line.id)?.status !== 'red');
 }
 

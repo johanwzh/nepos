@@ -5,13 +5,13 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { loadAppMarkup, flush } from './dom-setup.js';
 import { app } from '../../src/ui/state.js';
-import { initShell, setPage, currentPage, refreshAll } from '../../src/ui/shell.js';
+import { initShell, setPage, currentPage, refreshAll, beforeLeave } from '../../src/ui/shell.js';
 import { initProjectUi, openFs, closeProject } from '../../src/ui/project-ui.js';
 import { initRouteList } from '../../src/ui/route-list.js';
 import { initGrid } from '../../src/ui/grid.js';
 import { initRouteEditor } from '../../src/ui/route-editor.js';
 import { initImportPage } from '../../src/ui/import-page.js';
-import { imp, resetImport } from '../../src/ui/import-state.js';
+import { imp, resetImport, startBatch } from '../../src/ui/import-state.js';
 import { resetListStates } from '../../src/ui/list-view.js';
 import { setQuayLookup, clearQuays } from '../../src/ui/quays.js';
 import { createMemoryFs, readText } from '../../src/project/fs.js';
@@ -264,6 +264,114 @@ describe('the Import tab', () => {
     window.dispatchEvent(again);
     expect(again.defaultPrevented).toBe(false);
     expect(await fs.list('data/routes')).toEqual([]);
+  });
+
+  it('will not import while the organisation or calendar file cannot be read (it would be written over)', async () => {
+    await startWithLine();
+    /** @type {HTMLElement} */ (q('[data-go="orgs"]')).click();
+    await settle();
+    await pickOrg(0, 'Eksempel fylkeskommune');
+    await pickOrg(1, 'Eksempel Buss AS');
+    expect(button('#imp-import').disabled).toBe(false);
+    for (const key of /** @type {const} */ (['orgsError', 'calendarsError'])) {
+      app[key] = 'unreadable';
+      refreshAll();
+      expect(button('#imp-import').disabled).toBe(true);
+      expect(text('.imp-foot-state')).toBe('Importen venter: organisasjons- eller kalenderfilen kan ikke leses. Se Prosjektkontroll.');
+      app[key] = null;
+      refreshAll();
+      expect(button('#imp-import').disabled).toBe(false);
+    }
+  });
+
+  it('a failed Import never writes a line twice: a line written before the failure is done, also when tried again', async () => {
+    await startWithLine();
+    /** @type {HTMLElement} */ (q('[data-go="orgs"]')).click();
+    await settle();
+    await pickOrg(0, 'Eksempel fylkeskommune');
+    await pickOrg(1, 'Eksempel Buss AS');
+    const write = fs.writeBytes.bind(fs);
+    let fail = true;
+    fs.writeBytes = async (/** @type {string} */ path, /** @type {Uint8Array} */ bytes) => {
+      if (fail && path.startsWith('data/links/')) { fail = false; throw new Error('disk full'); }
+      return write(path, bytes);
+    };
+    button('#imp-import').click();
+    await settle();
+    expect(/** @type {HTMLElement} */ (document.getElementById('msg-text')).textContent).toContain('disk full');
+    expect(await fs.list('data/routes')).toHaveLength(1);
+    expect(imp.batch).not.toBeNull();
+    /** @type {HTMLElement} */ (q('[data-go="list"]')).click();
+    await settle();
+    // the written line is done: it says so, and cannot be switched back
+    expect(text('#imp-batch .lv-c-status')).toBe('Importert');
+    expect(/** @type {HTMLButtonElement} */ (q('#imp-batch .imp-switch')).disabled).toBe(true);
+    expect(button('#imp-import').disabled).toBe(true);
+    /** @type {HTMLButtonElement} */ (q('#imp-batch .imp-switch')).click();
+    await settle();
+    expect(button('#imp-import').disabled).toBe(true);
+    expect(await fs.list('data/routes')).toHaveLength(1);
+    expect(app.routes.filter((r) => r.text.includes('Alfa – Gamma'))).toHaveLength(1);
+  });
+
+  it('a second batch from the same dataset uses the calendar the first one wrote, not a copy of it', async () => {
+    await startWithLine();
+    /** @type {HTMLElement} */ (q('[data-go="orgs"]')).click();
+    await settle();
+    await pickOrg(0, 'Eksempel fylkeskommune');
+    await pickOrg(1, 'Eksempel Buss AS');
+    button('#imp-import').click();
+    await settle();
+    const box = /** @type {HTMLInputElement} */ (all('.lv-row')[0].querySelector('.imp-tick'));
+    box.checked = true;
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+    button('#imp-start').click();
+    await settle();
+    /** @type {HTMLElement} */ (q('[data-go="calendars"]')).click();
+    await settle();
+    expect(all('.imp-cal-row').map((r) => [r.querySelector('b')?.textContent, r.classList.contains('new')])).toEqual([['05.01.2026–01.02.2026', false]]);
+    expect(/** @type {HTMLInputElement} */ (all('[data-saved]').find((b) => b.closest('label')?.textContent?.includes('05.01.2026–01.02.2026')))?.checked).toBe(true);
+  });
+
+  it('a calendar name being typed is kept when a day is clicked', async () => {
+    await startWithLine();
+    /** @type {HTMLElement} */ (q('[data-go="calendars"]')).click();
+    await settle();
+    const name = /** @type {HTMLInputElement} */ (q('.imp-cal-name'));
+    name.value = 'Vinter';
+    const day = /** @type {HTMLElement} */ (q('.yv-day[data-date="20260203"]'));
+    day.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    await settle();
+    expect(/** @type {HTMLInputElement} */ (q('.imp-cal-name')).value).toBe('Vinter');
+    expect(all('.imp-cal-row').map((r) => r.querySelector('b')?.textContent)).toEqual(['Vinter']);
+    expect(q('.imp-cal-row span')?.textContent).toBe('05.01.2026 – 03.02.2026');
+  });
+
+  it('closing the dataset while the lines are being read leaves nothing behind', async () => {
+    await pick(simpleZip());
+    /** @type {HTMLButtonElement} */ (document.getElementById('imp-tick-all')).click();
+    button('#imp-start').click();
+    expect(button('#imp-forget').disabled).toBe(true);
+    const pending = startBatch();
+    resetImport();
+    await pending;
+    await settle();
+    expect(imp.batch).toBeNull();
+    expect(imp.stage).toBe('pick');
+  });
+
+  it('leaving the project asks once, even when the page was set up again, and keeps the batch until the project really changes', async () => {
+    initImportPage();
+    await startWithLine();
+    expect(await beforeLeave()).toBe(true);
+    expect(window.confirm).toHaveBeenCalledTimes(1);
+    // the user then cancelled the folder picker: the project and the batch are as they were
+    refreshAll();
+    expect(imp.batch).not.toBeNull();
+    const leave = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(leave);
+    expect(leave.defaultPrevented).toBe(true);
   });
 
   it('closing the project with an import open asks first; No keeps both', async () => {

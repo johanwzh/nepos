@@ -9,6 +9,7 @@ import { isSettled } from '../core/import/tree.js';
 import { columnCounts, setCalendars, setInstances } from '../core/import/lines.js';
 import { lineNetwork } from '../core/import/orgs.js';
 import { brandingFor, networkFor } from './import-state.js';
+import { setName } from '../core/import/plan.js';
 
 /** @param {any} s */
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -43,7 +44,7 @@ export function renderImportLine(host, ctx) {
     const cals = setCalendars(draft, set).map((c) => c.name || t('impCalUnnamed')).join(' + ');
     const counts = isSettled(draft.tree, set) ? columnCounts(draft, set) : null;
     const cols = counts ? esc(t('impSetColumns', counts['as-is'], counts.merge)) : `<span class="imp-missing">${esc(t('impSetFork'))}</span>`;
-    return `<tr><td><b>${esc(set.name)}</b></td><td>${esc(cals)}</td><td>${set.pids.length}</td><td>${setInstances(draft, set).length}</td><td>${cols}</td></tr>`;
+    return `<tr><td><b>${esc(setName(set, ctx.orgFor))}</b></td><td>${esc(cals)}</td><td>${set.pids.length}</td><td>${setInstances(draft, set).length}</td><td>${cols}</td></tr>`;
   }).join('');
   const issueList = issues.length
     ? `<ul class="imp-issues">${issues.map((i, n) => `<li class="imp-${i.level}" data-issue="${n}"><span class="imp-dot imp-${i.level}" aria-hidden="true"></span>${esc(ctx.issueText(i))}</li>`).join('')}</ul>`

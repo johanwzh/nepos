@@ -54,6 +54,16 @@ export function companiesWith(companies, attach) {
   return copy;
 }
 
+/**
+ * A table set's name with its own operator's Nepos name: a draft made while the operator was not yet found names the set
+ * with the incoming ID (the last part of the name).
+ * @param {import('./tree.js').TreeSet} set @param {(incomingId: string) => { name: string } | null} orgOf
+ */
+export function setName(set, orgOf) {
+  const name = set.operator ? orgOf(set.operator)?.name : '';
+  return name && set.name.endsWith(` · ${set.operator}`) ? `${set.name.slice(0, -set.operator.length)}${name}` : set.name;
+}
+
 /** A network's short code from its incoming ID: the last part, unless that is a UUID. @param {string} id */
 const codeFromId = (id) => {
   const last = id.split(':').pop() ?? '';
@@ -90,7 +100,8 @@ export function planImport(input) {
     }
     const incomingBrand = draft.line.branding ? lookup(draft.ld.scope, 'brandings', draft.line.branding) : null;
     const brand = draft.line.branding ? brandings.find((b) => b.id === draft.line.branding || (!!incomingBrand?.name && b.name.trim() === incomingBrand.name.trim())) : null;
-    const { rs, links, unsettled } = toRouteState(draft, { transform, orgId: (id) => orgOf(id)?.roleId ?? '', orgName: nameOf, network, brandingId: brand?.id ?? '', stopName, quayPosition });
+    const { rs, links, unsettled } = toRouteState(draft, { transform, orgId: (id) => orgOf(id)?.roleId ?? '', orgName: nameOf, network, brandingId: brand?.id ?? '',
+      stopName, quayPosition, setName: (set) => setName(set, orgOf) });
     for (const set of draft.tree.sets) if (isSettled(draft.tree, set)) for (const c of setCalendars(draft, set)) usedCalendars.add(c.id);
     const code = uuid();
     lines.push({ id: draft.line.id, code, text: serializeERN(rs, code, { delivery, orgs: orgNameList(companies) }),
