@@ -1,7 +1,7 @@
 // The line list of a NeTEx dataset in the Norwegian layout: files whose name starts with `_` are shared data, every other
-// XML file is a line file. Only each line file's <Line> (or <FlexibleLine>) is parsed, and its ServiceJourneys counted, so
-// even the largest datasets list quickly. Pure.
-import { firstElement, countElements, kidText, kidRef, kid } from './xml.js';
+// XML file is a line file. Only each line file's <Line> (or <FlexibleLine>) is parsed, from the start of the file, and its
+// ServiceJourneys counted in the bytes, so even the largest datasets list quickly and keep no file's text. Pure.
+import { firstElement, countElementBytes, kidText, kidRef, kid } from './xml.js';
 import { textOf } from './zip.js';
 
 /**
@@ -21,25 +21,33 @@ export function submodeOf(el) {
   return sub?.kids[0]?.text.trim() ?? sub?.text.trim() ?? '';
 }
 
+/** How much of a line file is decoded to find its <Line>: it comes early, after the routes at most. */
+const HEAD_BYTES = 1 << 20;
+
 /**
  * @param {import('./zip.js').ImportSource} source
+ * @param {{ onFile?: (done: number, total: number) => void }} [opts] onFile: after each line file
  * @returns {Promise<DatasetList>}
  */
-export async function listLines(source) {
+export async function listLines(source, { onFile } = {}) {
   const xml = source.names.filter((n) => n.toLowerCase().endsWith('.xml')).sort();
   const shared = xml.filter(isSharedFile);
   const lineFiles = xml.filter((n) => !isSharedFile(n));
   /** @type {LineHeader[]} */
   const lines = [];
   if (!xml.length) return { problem: 'not-netex', codespace: '', shared, lineFiles, lines };
-  for (const file of lineFiles) {
-    const text = textOf(await source.read(file));
-    const el = firstElement(text, ['Line', 'FlexibleLine']);
+  for (let n = 0; n < lineFiles.length; n++) {
+    const file = lineFiles[n];
+    const bytes = await source.read(file);
+    const names = ['Line', 'FlexibleLine'];
+    let el = firstElement(textOf(bytes.subarray(0, HEAD_BYTES)), names);
+    if (!el && bytes.length > HEAD_BYTES) el = firstElement(textOf(bytes), names);
+    onFile?.(n + 1, lineFiles.length);
     if (!el?.attrs.id) continue;
     lines.push({
       file, id: el.attrs.id, name: kidText(el, 'Name'), publicCode: kidText(el, 'PublicCode'), privateCode: kidText(el, 'PrivateCode'),
       mode: kidText(el, 'TransportMode'), submode: submodeOf(el), operator: kidRef(el, 'OperatorRef'), network: kidRef(el, 'RepresentedByGroupRef'),
-      trips: countElements(text, 'ServiceJourney'), flexible: el.name === 'FlexibleLine',
+      trips: countElementBytes(bytes, 'ServiceJourney'), flexible: el.name === 'FlexibleLine',
     });
   }
   lines.sort((a, b) => a.id.localeCompare(b.id, 'nb', { numeric: true }));
