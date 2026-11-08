@@ -21,3 +21,9 @@ describe('dialog colours', () => {
     expect(rule('.n2-dialog :is(input, select, textarea)')).toContain('color: var(--text);');
   });
 });
+
+describe('the organisation list inside a dialog', () => {
+  it('its section headers and second lines are in the normal text colour too', () => {
+    expect(rule('.n2-dialog .org-pick-pop :is(.org-pick-section, .org-pick-row small)')).toContain('color: var(--text);');
+  });
+});

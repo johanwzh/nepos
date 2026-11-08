@@ -46,11 +46,15 @@ export function createOrgPicker({ role, currentId, currentName, projectCompanies
     pop.style.top = `${top}px`;
     pop.style.left = `${Math.max(4, Math.min(b.left, window.innerWidth - w - 4))}px`;
   };
+  /** @type {HTMLDialogElement | null} the dialog the list sits in, if any: the list goes when it closes */
+  let dialog = null;
   const close = () => {
     pop?.remove(); pop = null;
     document.removeEventListener('mousedown', outside, true);
     window.removeEventListener('resize', place);
     window.removeEventListener('scroll', place, true);
+    dialog?.removeEventListener('close', close);
+    dialog = null;
   };
   const outside = (/** @type {MouseEvent} */ e) => { if (!root.contains(/** @type {Node} */ (e.target)) && !pop?.contains(/** @type {Node} */ (e.target))) close(); };
   const pick = (/** @type {Company} */ c) => { close(); onPick(c); };
@@ -95,7 +99,9 @@ export function createOrgPicker({ role, currentId, currentName, projectCompanies
     pop.append(input, list);
     pop.style.position = 'fixed';
     // In a modal dialog the list must be inside it: what sits outside is behind it and cannot be clicked
-    (root.closest('dialog') ?? document.body).appendChild(pop);
+    dialog = root.closest('dialog');
+    (dialog ?? document.body).appendChild(pop);
+    dialog?.addEventListener('close', close);
     input.addEventListener('input', () => { active = 0; render(input.value); });
     input.addEventListener('keydown', (e) => {
       e.stopPropagation(); // the grid must not act on these keys

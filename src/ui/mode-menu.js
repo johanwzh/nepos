@@ -57,12 +57,16 @@ export function openModeMenu(anchor, { mode, submode, lang, onPick, submodes, no
   // Escape closes the menu only: inside a dialog, the browser would close that too unless the key is cancelled
   const onKey = (/** @type {KeyboardEvent} */ e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); } };
   const onDown = (/** @type {MouseEvent} */ e) => { if (!menu.contains(/** @type {Node} */ (e.target)) && e.target !== anchor) close(); };
+  // A menu in a dialog goes with it: the keyboard can close the dialog without a click outside the menu
+  const dialog = anchor.closest('dialog');
   function close() {
     menu.remove();
     document.removeEventListener('keydown', onKey, true);
     document.removeEventListener('mousedown', onDown, true);
+    dialog?.removeEventListener('close', close);
     closeOpen = null;
   }
+  dialog?.addEventListener('close', close);
   closeOpen = close;
   document.addEventListener('keydown', onKey, true);
   document.addEventListener('mousedown', onDown, true);

@@ -206,3 +206,35 @@ describe('the problem list', () => {
     }
   });
 });
+
+describe('closing and read-only', () => {
+  it('a menu or list left open does not stay in the dialog when it closes (the keyboard can close it without a click outside)', () => {
+    // jsdom's stand-in for close() fires no close event; a browser does
+    const closeDialog = () => { dlg().close(); dlg().dispatchEvent(new Event('close')); };
+    openEdit();
+    el('tse-sub').click();
+    expect(dlg().querySelector('.mode-menu')).not.toBeNull();
+    closeDialog();
+    expect(document.querySelector('.mode-menu')).toBeNull();
+    openEdit();
+    /** @type {HTMLElement} */ (el('tse-op').querySelector('.org-pick-btn')).click();
+    expect(dlg().querySelector('.org-pick-pop')).not.toBeNull();
+    closeDialog();
+    expect(document.querySelector('.org-pick-pop')).toBeNull();
+    openEdit();
+    expect(document.querySelector('.mode-menu, .org-pick-pop')).toBeNull();
+  });
+
+  it('a problem on a read-only line does not open the dialog (it could not be saved)', () => {
+    /** @type {any} */ (app.routes.find((r) => r.code === '10')).status = 'damaged';
+    goToProblem({ level: 'error', code: 'set-submode', route: '10', detail: 'x', where: { tableSet: set0().name, period: '', setId: set0().id } });
+    expect(dlg().open).toBe(false);
+  });
+
+  it('the tab\'s tooltip leaves out an operator that is the line\'s own', () => {
+    app.routeState.sek = [{ orgId: 'NOG:Operator:bbbbbbbbbb2', isAuthority: false, isOperator: true, name: 'Eksempel Buss AS' }];
+    set0().operator = 'NOG:Operator:bbbbbbbbbb2';
+    refreshAll();
+    expect(tabs()[0].getAttribute('title')).toBeNull();
+  });
+});

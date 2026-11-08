@@ -27,7 +27,8 @@ const orgName = (id, fallback) => findRole(app.orgRegister?.companies ?? [], id)
 /** What a table set that differs from its line has of its own, as words: its submode and its operator. @param {any} rs @param {any} set */
 function ownWords(rs, set) {
   const sub = set.submode && set.submode !== rs.submode ? submodeLabel(set.submode, langOf()) : '';
-  return [sub, set.operator ? orgName(set.operator) : ''].filter(Boolean).join(' · ');
+  const lineOperator = (rs.sek ?? []).find((/** @type {any} */ s) => s.isOperator)?.orgId;
+  return [sub, set.operator && set.operator !== lineOperator ? orgName(set.operator) : ''].filter(Boolean).join(' · ');
 }
 
 export function renderTableSetTabs() {
@@ -205,6 +206,7 @@ function openOwnSubmodeMenu() {
 
 /** The edit dialog: the set's name, direction, own submode and operator, and trip numbers. @param {number} setId */
 export function openEditDialog(setId) {
+  if (isRouteReadOnly()) return; // a damaged line cannot be saved; a problem in the list leads here too
   const rs = app.routeState;
   const set = rs?.tableSets.find((/** @type {any} */ x) => x.id === setId);
   if (!set) return;

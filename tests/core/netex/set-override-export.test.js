@@ -98,3 +98,12 @@ describe('both together, with the other trip elements', () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 });
+
+describe('an operator nothing refers to', () => {
+  it('is not written for a table set with no trips', () => {
+    const text = ern(['#TRA;Rute']) + `#TRA;Tom;;;;;;;;;${OP2}\r\n#UID;${uid(8)}\r\n#PER;;;;;;\r\n#KAL;h1\r\n#TAB;0;;;;\r\n`;
+    const { shared } = build(text);
+    expect(shared).not.toContain('TST:Operator:ddddddddd4');
+    expect(shared).toContain('TST:Operator:bbbbbbbbbb2');
+  });
+});
