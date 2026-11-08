@@ -173,6 +173,28 @@ describe('the organisation editor', () => {
     const saved = JSON.parse(/** @type {string} */ (await readText(fs, 'data/orgs.json')));
     expect(saved.companies.find((/** @type {any} */ c) => c.operator?.id === 'NOG:Operator:bbbbbbbbbb2').operator.alias).toBe('TST:Operator:buss');
   });
+
+  it('shows the incoming IDs an import gave an organisation; one removed is gone when saved, the alias kept', async () => {
+    const bus = /** @type {any} */ (app.orgs.find((c) => c.operator?.id === 'NOG:Operator:bbbbbbbbbb2'));
+    bus.operator = { ...bus.operator, alias: 'TST:Operator:buss', incoming: ['ABC:Operator:1', 'XYZ:Operator:7'] };
+    openBus();
+    expect([...page().querySelectorAll('.re-incoming .re-chip')].map((c) => c.firstChild?.textContent)).toEqual(['ABC:Operator:1', 'XYZ:Operator:7']);
+    expect(q('.re-incoming').textContent).toContain('Eksporteres aldri');
+    click(/** @type {HTMLElement} */ (page().querySelector('.re-incoming .re-chip-x')));
+    expect([...page().querySelectorAll('.re-incoming .re-chip')].map((c) => c.firstChild?.textContent)).toEqual(['XYZ:Operator:7']);
+    expect(/** @type {HTMLButtonElement} */ (q('.re-save')).disabled).toBe(false);
+    q('.re-save').click();
+    await flush(); await flush();
+    const saved = JSON.parse(/** @type {string} */ (await readText(fs, 'data/orgs.json')));
+    const op = saved.companies.find((/** @type {any} */ c) => c.operator?.id === 'NOG:Operator:bbbbbbbbbb2').operator;
+    expect(op.incoming).toEqual(['XYZ:Operator:7']);
+    expect(op.alias).toBe('TST:Operator:buss');
+  });
+
+  it('an organisation without incoming IDs shows none', () => {
+    openBus();
+    expect(page().querySelector('.re-incoming')).toBeNull();
+  });
 });
 
 describe('the organisation register in Prosjektinnstillinger', () => {

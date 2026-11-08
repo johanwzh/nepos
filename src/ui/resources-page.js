@@ -245,6 +245,8 @@ async function saveOrg(id) {
   const hit = app.orgs.flatMap((c) => ROLES.map((role) => ({ role, entry: c[role] }))).find((x) => x.entry?.id === nog);
   if (!hit?.entry || aliasProblem(nog, d.suffix, hit.role)) return;
   hit.entry.alias = d.suffix.trim() ? aliasPrefix(hit.role) + d.suffix.trim() : '';
+  // incoming IDs the user removed (a NeTEx import adds them; they are only for matching)
+  if (d.incoming) { if (d.incoming.length) hit.entry.incoming = d.incoming; else delete hit.entry.incoming; }
   await runAction(() => writeOrgs(fs, app.orgs));
   drafts().delete(id);
 }
@@ -631,7 +633,7 @@ function orgForm(main, r) {
   check();
   input.addEventListener('keydown', (e) => e.stopPropagation());
   input.addEventListener('input', () => {
-    drafts().set(r.id, { suffix: input.value });
+    drafts().set(r.id, { ...drafts().get(r.id), suffix: input.value });
     touched(main, check() && !app.orgsError);
   });
   const field = el('span', 're-alias-field');
@@ -639,6 +641,24 @@ function orgForm(main, r) {
   const line = el('label', 're-row');
   line.append(el('span', 're-label', t('orgAliasLabel')), field, msg);
   main.appendChild(line);
+  const incoming = /** @type {string[]} */ (draft?.incoming ?? entry.incoming ?? []);
+  if (incoming.length || entry.incoming?.length) {
+    const row = el('div', 're-row re-incoming');
+    const chips = el('span', 're-chips');
+    for (const id of incoming) {
+      const chip = el('span', 're-chip', id);
+      const x = /** @type {HTMLButtonElement} */ (el('button', 're-chip-x', '×'));
+      x.title = t('impIncomingRemove', id);
+      x.addEventListener('click', () => {
+        drafts().set(r.id, { suffix: input.value, incoming: incoming.filter((v) => v !== id) });
+        renderResourcesPage();
+      });
+      chip.appendChild(x);
+      chips.appendChild(chip);
+    }
+    row.append(el('span', 're-label', t('impIncoming')), chips, el('span', 'n2-hint', t('impIncomingHint')));
+    main.appendChild(row);
+  }
   main.appendChild(el('div', 're-note', t('orgUsedBy', r.used)));
   main.appendChild(footer(r, check() && !app.orgsError));
 }
