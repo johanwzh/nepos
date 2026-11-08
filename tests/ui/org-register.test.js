@@ -87,6 +87,43 @@ describe('organisations the lines use', () => {
     expect(JSON.parse(await readText(app.fs, 'data/orgs.json')).companies).toHaveLength(1);
   });
 
+  describe("an operator only a table set uses (#TRA field 9) counts as used", () => {
+    const FJORD = 'NOG:Operator:ddddddddd4';
+    const fjordCopy = () => [...projectCopy(), { ...registerCompanies()[2], authority: null, operator: { .../** @type {any} */ (registerCompanies()[2].operator), alias: '' } }];
+    const lineText = `#RUT;-1;1;A;;1;\r\n#SEK;NOG:Operator:bbbbbbbbbb2;Eksempel Buss AS;0;1;0;0\r\n#TRA;Skole;;;;;;;;schoolBus;${FJORD}\r\n`;
+
+    it('in a saved line: pruning keeps it, and a copy that lacks it gets it from the register', async () => {
+      app.routes = [{ code: '1', text: lineText, status: 'ok', issues: [] }];
+      app.orgs = fjordCopy();
+      await pruneProjectCopy();
+      expect(app.orgs.map((c) => c.operator?.id)).toContain(FJORD);
+      app.orgs = projectCopy();
+      app.orgRegister = { companies: registerCompanies(), fetchedAt: 'x' };
+      await syncProjectCopy();
+      expect(app.orgs.map((c) => c.operator?.id)).toContain(FJORD);
+    });
+
+    it('in the open, unsaved line and in a parked one', async () => {
+      app.routes = [];
+      app.orgs = fjordCopy();
+      app.routeState = { sek: [], tableSets: [{ operator: FJORD }] };
+      await pruneProjectCopy();
+      expect(app.orgs.map((c) => c.operator?.id)).toContain(FJORD);
+      app.routeState = null;
+      app.drafts = new Map([['7', /** @type {any} */ ({ sek: [], tableSets: [{ operator: FJORD }] })]]);
+      await pruneProjectCopy();
+      expect(app.orgs.map((c) => c.operator?.id)).toContain(FJORD);
+      app.drafts = new Map();
+    });
+
+    it('a line that no longer has it lets it go', async () => {
+      app.routes = [{ code: '1', text: lineText.replace(`;${FJORD}`, ''), status: 'ok', issues: [] }];
+      app.orgs = fjordCopy();
+      await pruneProjectCopy();
+      expect(app.orgs.map((c) => c.operator?.id)).not.toContain(FJORD);
+    });
+  });
+
   it('keeps an organisation a parked, unsaved line uses when pruning (review I3)', async () => {
     app.routes = [];
     app.routeState = null;

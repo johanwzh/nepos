@@ -13,6 +13,9 @@ import { uuid5 } from '../../src/core/uuid5.js';
 import { haversineM } from '../../src/routing/geometry.js';
 import { hubState } from '../../src/core/interchanges/hub.js';
 import { addDays } from '../../src/core/calendars.js';
+import { ernModeNeTEx } from '../../src/core/netex/xml.js';
+import { findRole, exportOrgId, netexOrgId } from '../../src/core/orgs.js';
+import { profileFor } from '../../src/routing/profiles.js';
 
 /** @param {string} s */
 const unesc = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
@@ -20,6 +23,8 @@ const unesc = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quo
 const val = (block, tag) => { const m = new RegExp(`<${tag}>([^<]*)</${tag}>`).exec(block); return m ? unesc(m[1]) : undefined; };
 /** @param {string} block @param {string} tag */
 const refOf = (block, tag) => new RegExp(`<${tag} ref="([^"]+)"`).exec(block)?.[1];
+/** The submode value inside a TransportSubmode (whatever mode's element it sits in), or undefined. @param {string} block */
+const submodeOf = (block) => /<TransportSubmode>\s*<\w+>([^<]*)<\//.exec(block)?.[1];
 /** @param {string} xml @param {string} tag */
 const blocks = (xml, tag) => [...xml.matchAll(new RegExp(`<${tag} [^>]*?id="([^"]+)"[^>]*>([\\s\\S]*?)</${tag}>`, 'g'))].map((m) => ({ id: m[1], body: m[2] }));
 
@@ -76,14 +81,22 @@ export function readExport(files) {
     const obj = /** @type {string} */ (refOf(body, 'NoticedObjectRef'));
     notesOn.set(obj, [...(notesOn.get(obj) ?? []), noticeText.get(/** @type {string} */ (refOf(body, 'NoticeRef'))) ?? '?']);
   }
-  /** @type {Map<string, { file: string, jp: string, pts: { id: string, sp: string, arr: number | null, dep: number | null, seconds: boolean }[] }>} */
+  /** Each line file's Line: its mode and submode. @type {Map<string, { mode: string, sub: string }>} */
+  const lineOf = new Map();
+  for (const [file, xml] of files) {
+    const line = blocks(xml, 'Line')[0];
+    if (line) lineOf.set(file, { mode: val(line.body, 'TransportMode') ?? '', sub: submodeOf(line.body) ?? '' });
+  }
+  /** @type {Map<string, { file: string, jp: string, mode: string, submode: string, operator: string, pts: { id: string, sp: string, arr: number | null, dep: number | null, seconds: boolean }[] }>} */
   const sjs = new Map();
   for (const [file, xml] of files) for (const { id, body } of blocks(xml, 'ServiceJourney')) {
     const pts = blocks(body, 'TimetabledPassingTime').map((p) => {
       const at = val(p.body, 'ArrivalTime'), dt = val(p.body, 'DepartureTime');
       return { id: p.id, sp: /** @type {string} */ (refOf(p.body, 'StopPointInJourneyPatternRef')), arr: xmlMins(at, val(p.body, 'ArrivalDayOffset')), dep: xmlMins(dt, val(p.body, 'DepartureDayOffset')), seconds: [at, dt].some((x) => x && !x.endsWith(':00')) };
     });
-    sjs.set(id, { file, jp: /** @type {string} */ (refOf(body, 'JourneyPatternRef')), pts });
+    // the trip's own mode, submode and operator (a table set's own; none when it has the line's)
+    const own = body.replace(/<passingTimes>[\s\S]*<\/passingTimes>/, '');
+    sjs.set(id, { file, jp: /** @type {string} */ (refOf(body, 'JourneyPatternRef')), mode: val(own, 'TransportMode') ?? '', submode: submodeOf(own) ?? '', operator: refOf(own, 'OperatorRef') ?? '', pts });
   }
   /** @type {Map<string, string[]>} ServiceJourney → its days (YYYY-MM-DD) */
   const daysOf = new Map();
@@ -111,16 +124,23 @@ export function readExport(files) {
   }
   const interchanges = blocks(all, 'ServiceJourneyInterchange').map(({ id, body }) => ({ id, from: refOf(body, 'FromJourneyRef'), to: refOf(body, 'ToJourneyRef'), fromPt: refOf(body, 'FromPointRef'), toPt: refOf(body, 'ToPointRef'),
     fromVisit: Number(val(body, 'FromVisitNumber') ?? 1), toVisit: Number(val(body, 'ToVisitNumber') ?? 1) }));
-  return { ids, duplicates, refs, quayOf, jpPoints, spOf, noAlight, noBoard, notesOn, sjs, daysOf, dsjDuplicates, interchanges, links, jpLinks };
+  return { ids, duplicates, refs, quayOf, jpPoints, spOf, noAlight, noBoard, notesOn, sjs, lineOf, daysOf, dsjDuplicates, interchanges, links, jpLinks };
 }
 
 /**
  * The trips the project should export, as the export defines them.
- * @param {{ codespace: string, routes: { code: string, text: string }[], calendars: any[] }} project
+ * @param {{ codespace: string, routes: { code: string, text: string }[], calendars: any[], orgs?: import('../../src/core/orgs.js').Company[], orgMode?: 'codespace' | 'nog' }} project
+ *   orgs, orgMode: the project's organisations and how they are written; without them a table set's own operator is only checked
+ *   to be an operator of the export
  */
-export function expectedTrips({ codespace: cs, routes, calendars }) {
-  /** @type {Map<string, { route: string, label: string, calls: { stopId: string, arr: number | null, dep: number | null, notes: string[] }[], note: string, days: string[] }>} */
+export function expectedTrips({ codespace: cs, routes, calendars, orgs, orgMode = 'codespace' }) {
+  /** @type {Map<string, { route: string, label: string, own: { mode: string, submode: string, operator: string }, calls: { stopId: string, arr: number | null, dep: number | null, notes: string[] }[], note: string, days: string[] }>} */
   const trips = new Map();
+  /** How an operator is written, as the export defines it (collect.js orgFor). @param {string} orgId */
+  const operatorId = (orgId) => {
+    const hit = orgs && findRole(orgs, orgId);
+    return hit && hit.role === 'operator' ? exportOrgId(hit.entry, 'operator', orgMode, cs) : netexOrgId(orgId, 'Operator', cs);
+  };
   let interchanges = 0;
   /** Each line's written variants by trip uid, for the Knutepunkt links. @type {Map<string, Map<string, { id: string, label: string, calls: { ri: number, stopId: string }[], days: Set<string> }[]>>} */
   const byUid = new Map();
@@ -132,7 +152,17 @@ export function expectedTrips({ codespace: cs, routes, calendars }) {
     parsed.push({ code, rs });
     const uids = new Map();
     byUid.set(code, uids);
+    const fromErn = ernModeNeTEx(rs.transportMode || 6);
+    const lineMode = rs.mode || fromErn.mode, lineSub = rs.mode ? rs.submode : fromErn.sub;
+    const lineOperator = (rs.sek ?? []).find((/** @type {any} */ s) => s.isOperator)?.orgId;
     (rs.tableSets ?? []).forEach((/** @type {any} */ set, /** @type {number} */ di) => {
+      // What a trip of this set carries of its own: the line's mode with its own submode, and its own operator ('*': some
+      // operator, when the project's organisations are not known); nothing when it has the line's
+      const ownSub = set.submode && set.submode !== lineSub ? set.submode : '';
+      let ownOperator = '';
+      if (set.operator && orgs) { if (operatorId(set.operator) !== (lineOperator ? operatorId(lineOperator) : '')) ownOperator = operatorId(set.operator); }
+      else if (set.operator && set.operator !== lineOperator) ownOperator = '*';
+      const own = { mode: ownSub ? lineMode : '', submode: ownSub, operator: ownOperator };
       for (const per of (rs.periods ?? []).filter((/** @type {any} */ p) => p.setId === set.id)) {
         const grid = rs.grids[`${per.id}:${set.id}`] ?? { stops: [], cols: [] };
         const periodDays = unionDays(calendars.filter((c) => per.calendarIds.includes(c.id)));
@@ -151,7 +181,7 @@ export function expectedTrips({ codespace: cs, routes, calendars }) {
                 notes: [c.arrCell, c.depCell].map((x) => x?.note?.trim()).filter(Boolean) };
             });
             const label = `${rs.publicCode || code} ${set.name ?? ''} ${col.dayCode} ${fmt(calls[0].dep)}${col.parentCi != null ? ' (interval)' : ''}`;
-            trips.set(id, { route: code, label, calls, note: col.note?.trim() ?? '', days: v.days.map(isoDate) });
+            trips.set(id, { route: code, label, own, calls, note: col.note?.trim() ?? '', days: v.days.map(isoDate) });
             if (col.uid) uids.set(col.uid, [...(uids.get(col.uid) ?? []), { id, label, calls: v.calls.map((/** @type {any} */ c) => ({ ri: c.ri, stopId: c.stopId })), days: new Set(v.days) }]);
             // Interchanges, on the same conditions as the export (line.js)
             for (let ri = 0; ri < grid.stops.length; ri++) {
@@ -202,8 +232,9 @@ function hubInterchanges(parsed, byUid) {
 
 /**
  * Every check. Errors are what is wrong in the export; warnings are worth a look.
- * @param {{ files: Map<string, string>, project?: { codespace: string, routes: { code: string, text: string }[], calendars: any[], links?: Map<string, any> } }} input
- *   links: the project's links files (data/links/<code>.json) by line code
+ * @param {{ files: Map<string, string>, project?: { codespace: string, routes: { code: string, text: string }[], calendars: any[], links?: Map<string, any>, orgs?: import('../../src/core/orgs.js').Company[], orgMode?: 'codespace' | 'nog' } }} input
+ *   links: the project's links files (data/links/<code>.json) by line code; orgs, orgMode: the project's organisations and how the
+ *   export writes them (data/orgs.json, the project's setting)
  */
 export function probeExport({ files, project }) {
   /** @type {string[]} */ const errors = [];
@@ -248,6 +279,13 @@ export function probeExport({ files, project }) {
     });
     if ((sj.pts[0]?.dep ?? 0) >= 1440) afterMidnight++;
     if (!x.daysOf.get(id)?.length) errors.push(`${id}: runs on no day (no DatedServiceJourney)`);
+    // A trip's own mode, submode and operator (a table set's own): the mode is its line's, the submode routes as the line
+    // does, the operator is an Operator of the export
+    const line = x.lineOf.get(sj.file);
+    if (sj.submode && !sj.mode) errors.push(`${id}: a TransportSubmode without a TransportMode`);
+    if (sj.mode && line && sj.mode !== line.mode) errors.push(`${id}: TransportMode ${sj.mode} is not its line's (${line.mode})`);
+    if (sj.submode && line && sj.mode === line.mode && profileFor(line.mode, sj.submode) !== profileFor(line.mode, line.sub)) errors.push(`${id}: submode ${sj.submode} routes differently from its line's (${line.sub})`);
+    if (sj.operator && own.test(sj.operator) && x.ids.get(sj.operator) !== 'Operator') errors.push(`${id}: OperatorRef ${sj.operator} is not an Operator in the export (${x.ids.get(sj.operator) ?? 'nothing'})`);
   }
   for (const ix of x.interchanges) {
     for (const [sj, pt, visit, side] of /** @type {const} */ ([[ix.from, ix.fromPt, ix.fromVisit, 'from'], [ix.to, ix.toPt, ix.toVisit, 'to']])) {
@@ -279,6 +317,10 @@ export function probeExport({ files, project }) {
         const notes = (x.notesOn.get(p.id) ?? []).slice().sort().join(' | '), want = c.notes.slice().sort().join(' | ');
         if (notes !== want) errors.push(`${t.label}, call ${i + 1}: notes "${notes}" in the export, "${want}" in the timetable`);
       });
+      // The set's own mode and submode, and operator: exactly where the timetable says, and nowhere else
+      if (sj.mode !== t.own.mode) errors.push(`${t.label}: TransportMode "${sj.mode}" in the export, "${t.own.mode}" in the timetable`);
+      if (sj.submode !== t.own.submode) errors.push(`${t.label}: submode "${sj.submode}" in the export, "${t.own.submode}" in the timetable`);
+      if (t.own.operator === '*' ? !sj.operator : sj.operator !== t.own.operator) errors.push(`${t.label}: operator "${sj.operator}" in the export, "${t.own.operator === '*' ? 'an operator of its own' : t.own.operator}" in the timetable`);
       const sjNotes = (x.notesOn.get(id) ?? []).join(' | ');
       if (sjNotes !== t.note) errors.push(`${t.label}: trip note "${sjNotes}" in the export, "${t.note}" in the timetable`);
       const days = (x.daysOf.get(id) ?? []).slice().sort();

@@ -60,6 +60,12 @@ export function collectNeTExData({ codespace, routes: inputRoutes, orgs: orgList
                 if (!orgs.has(`${role}:${out.id}`)) orgs.set(`${role}:${out.id}`, { ...out, role });
             }
         }
+        // A table set's own operator is an operator of the delivery like the line's (its trips refer to it)
+        for (const set of rs.tableSets||[]) {
+            if (!set.operator) continue;
+            const out = orgFor({ orgId: set.operator }, 'Operator');
+            if (!orgs.has(`Operator:${out.id}`)) orgs.set(`Operator:${out.id}`, { ...out, role: 'Operator' });
+        }
     }
 
     // The custom Networks the exported lines carry (backlog 132): a line whose Authority is not the Network's falls back to

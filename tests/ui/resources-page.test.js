@@ -63,6 +63,16 @@ describe('Ressurser: merkevarer and organisations in one list', () => {
     expect(fjord.map((r) => r.querySelector('.lv-c-export')?.textContent)).toEqual(['TST:Authority:ccccccccc3', 'TST:Operator:ddddddddd4']);
   });
 
+  it("counts a line that has an organisation only as a table set's own operator as using it", () => {
+    app.orgs = [...projectCopy(), ...registerCompanies().slice(2).map((c) => ({ ...c, authority: c.authority && { ...c.authority, alias: '' }, operator: c.operator && { ...c.operator, alias: '' } }))];
+    app.routes = [{ code: '1', text: '#SEK;NOG:Operator:bbbbbbbbbb2;Eksempel Buss AS;0;1;0;0\r\n#TRA;Skole;;;;;;;;schoolBus;NOG:Operator:ddddddddd4\r\n#TRA;Rute\r\n', status: 'ok', issues: [] }];
+    setPage('edit');
+    setPage('assets');
+    const used = (/** @type {string} */ type) => rows().find((r) => r.querySelector('.lv-c-name')?.textContent === 'Fjord AS' && r.querySelector('.lv-c-type')?.textContent === type)?.querySelector('.lv-c-used')?.textContent;
+    expect(used('Operatør')).toContain('1');
+    expect(used('Autoritet')).toContain('0');
+  });
+
   it('filters on type and searches', () => {
     const type = /** @type {HTMLSelectElement} */ (q('#rs-f-type'));
     type.value = 'branding';

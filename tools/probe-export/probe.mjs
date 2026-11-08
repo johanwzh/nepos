@@ -48,7 +48,10 @@ if (projectDir) {
   // The routed links (2.6): data/links/<code>.json
   const linksDir = join(data, 'links');
   const links = new Map(existsSync(linksDir) ? readdirSync(linksDir).filter((f) => f.endsWith('.json')).map((f) => [f.slice(0, -5), JSON.parse(readFileSync(join(linksDir, f), 'utf8'))]) : []);
-  project = { codespace: meta.codespace, routes, calendars, links };
+  // The project's organisations (a table set's own operator is written under the ID they give it)
+  const orgsPath = join(data, 'orgs.json');
+  const orgs = existsSync(orgsPath) ? JSON.parse(readFileSync(orgsPath, 'utf8')).companies : undefined;
+  project = { codespace: meta.codespace, routes, calendars, links, orgs, orgMode: meta.orgExportMode === 'nog' ? 'nog' : 'codespace' };
   console.log(`Project: ${meta.name ?? projectDir} (${meta.codespace}), ${routes.length} route file(s) from ${routesDir}`);
 } else console.log('No project found: only the checks of the XML on its own are run.');
 

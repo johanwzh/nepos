@@ -22,6 +22,7 @@ import { profileFor } from '../routing/profiles.js';
 import { hubState } from './interchanges/hub.js';
 import { proposals } from './interchanges/proposals.js';
 import { networkIsValid, duplicateCodes } from './networks.js';
+import { setSubmodeProblem } from './set-own.js';
 
 /** Every code the check can give; each has a text 'chk:<code>' in both languages. */
 export const CHECK_CODES = [
@@ -31,7 +32,7 @@ export const CHECK_CODES = [
   'stop-unchecked', 'col-decreasing', 'cell-dates-also', 'cell-dates-short', 'route-no-trips',
   'route-changed-on-disk', 'org-alias-missing', 'no-submode', 'speed-over', 'speed-limit-high', 'dest-missing', 'dest-last-dropped', 'dest-via-text', 'dest-unserved', 'dest-not-on-route', 'vehicle-mode',
   'link-missing', 'hub-lost', 'hub-stale', 'hub-missing-feeder', 'vehicle-limit', 'vehicle-limit-close', 'vehicle-route-check', 'tripno-overflow', 'tripno-parity', 'tripno-duplicate',
-  'network-authority-mismatch', 'network-code-duplicate', 'network-copies-differ',
+  'network-authority-mismatch', 'network-code-duplicate', 'network-copies-differ', 'set-submode', 'set-operator',
 ];
 
 /**
@@ -173,6 +174,14 @@ function checkRoute(code, rs, { orgs, copy, brandings, calendars, quayInfo, add,
   let trips = 0;
   for (const set of rs.tableSets ?? []) {
     if (!set.name?.trim()) add('error', 'table-set-name', { ...r, where: { tableSet: '', period: '', setId: set.id } });
+    // The set's own submode must be one of the line's mode that routes as the line does (a line with no mode is said above)
+    if (rs.mode && setSubmodeProblem(rs.mode, rs.submode, set.submode ?? '')) add('error', 'set-submode', { ...r, detail: set.submode, where: { tableSet: set.name, period: '', setId: set.id } });
+    // Its own operator is written like the line's: an operator the register knows and, in codespace mode, the project's copy holds
+    if (set.operator) {
+      const hit = findRole(orgs, set.operator);
+      if (!hit || hit.role !== 'operator' || orgRole(set.operator) !== 'operator' || (copy && !findRole(copy, set.operator))) add('error', 'set-operator', { ...r, detail: set.operator, where: { tableSet: set.name, period: '', setId: set.id } });
+      usedOrgIds.add(set.operator);
+    }
     const pers = (rs.periods ?? []).filter((/** @type {any} */ p) => p.setId === set.id);
     if (!pers.length) add('error', 'no-period', { ...r, detail: set.name, where: { tableSet: set.name, period: '', setId: set.id } });
     for (const per of pers) {

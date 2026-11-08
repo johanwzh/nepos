@@ -8,6 +8,7 @@ import { readDirection } from '../directions.js';
 import { normalizeBooking, fromBits, BOOKING_METHODS, BUY_WHEN } from '../booking.js';
 import { validBlock } from '../blocks.js';
 import { readNumbering } from '../trip-numbers.js';
+import { readSetOwn } from '../set-own.js';
 import { networkFromFields } from '../networks.js';
 
 /**
@@ -126,7 +127,8 @@ export function parseERN(text, { lang: _lang = 'en' } = {}) {
             case '#TRA':
                 // A table set: a master pattern the user navigates between (spec §2).
                 finalizeTAB();
-                curSet = { id: rs.nextId++, name: f[1]||'', uid: null, direction: readDirection(f[2]), numbering: readNumbering(f.slice(3, 9)) }; // field 1: NeTEx DirectionType; 2–7: trip-number template
+                // field 1: NeTEx DirectionType; 2–7: trip-number template; 8–9: the set's own submode and operator
+                curSet = { id: rs.nextId++, name: f[1]||'', uid: null, direction: readDirection(f[2]), numbering: readNumbering(f.slice(3, 9)), ...readSetOwn(f.slice(9, 11)) };
                 rs.tableSets.push(curSet);
                 if (rs.activeSet == null) rs.activeSet = curSet.id;
                 curPer = null;
@@ -182,7 +184,7 @@ export function parseERN(text, { lang: _lang = 'en' } = {}) {
             case '#PER': {
                 // A period: its days come from its calendars (#KAL); name and dates are not used.
                 finalizeTAB();
-                if (!curSet) { curSet = { id: rs.nextId++, name: '', uid: null, direction: '', numbering: null }; rs.tableSets.push(curSet); if (rs.activeSet == null) rs.activeSet = curSet.id; }
+                if (!curSet) { curSet = { id: rs.nextId++, name: '', uid: null, direction: '', numbering: null, submode: '', operator: '' }; rs.tableSets.push(curSet); if (rs.activeSet == null) rs.activeSet = curSet.id; }
                 curPer = { id: rs.nextId++, setId: curSet.id, calendarIds: [] };
                 rs.periods.push(curPer);
                 if (rs.activePer == null) rs.activePer = curPer.id;

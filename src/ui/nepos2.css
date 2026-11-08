@@ -903,6 +903,14 @@ select option { background: var(--bg-panel); color: var(--text); }
 /* Table-set tabs: the direction after the name, tinted; the tab's right-click menu */
 .ts-tab { user-select: none; }
 .ts-tab .ts-dir { color: var(--accent); font-size: 11px; font-weight: 500; }
+/* A set with a submode of its own: that submode's icon before the name */
+.ts-tab .ts-sub { display: inline-flex; color: var(--accent); font-size: 14px; }
+/* The Edit dialog's own submode and operator: a chip (or a button) with a clear button beside it; the field's own label names it */
+.tse-pick { display: flex; align-items: center; gap: 6px; }
+.tse-pick > #tse-op { display: contents; }
+.tse-pick .org-pick-role { display: none; }
+.tse-pick :is(.org-pick-btn, #tse-sub) { max-width: 320px; text-align: left; }
+.mode-subs-only { border-left: none; }
 .ts-menu { position: fixed; z-index: 1000; min-width: 150px; background: var(--bg-panel); border: 1px solid var(--border);
   border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, .3); padding: 4px 0; }
 
