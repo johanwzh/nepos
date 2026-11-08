@@ -165,12 +165,14 @@ function checkSection(ctx, issues) {
     ? `<ul class="imp-issues">${issues.map((i, n) => `<li class="imp-${i.level}" data-issue="${n}"><span class="imp-dot imp-${i.level}" aria-hidden="true"></span>${esc(ctx.issueText(i))}</li>`).join('')}</ul>`
     : `<p>${esc(t('impLineAllGood'))}</p>`;
   const signs = f.signs.length
-    ? `<ul class="imp-chk-list">${f.signs.map((s) => `<li${s.viaWord ? ' class="imp-amber"' : ''}><span class="imp-chk-what">«${esc(s.text)}»${s.vias.length ? ` <small>${esc(t('impChkVias', s.vias.join(', ')))}</small>` : ''}</span>`
-      + `<span class="imp-chk-n">${esc(t('impBoardTrips', s.trips))}</span>${s.viaWord ? `<span class="imp-chk-do">⚠ ${esc(t('impChkVia'))}</span>` : ''}</li>`).join('')}</ul>`
+    ? `<ul class="imp-chk-list">${f.signs.map((s) => `<li${s.viaWord ? ' class="imp-amber"' : ''}><span class="imp-chk-what">${s.viaWord ? '⚠ ' : ''}«${esc(s.text)}»${s.vias.length ? ` <small>${esc(t('impChkVias', s.vias.join(', ')))}</small>` : ''}</span>`
+      + `<span class="imp-chk-n">${esc(t('impBoardTrips', s.trips))}</span></li>`).join('')}</ul>`
+      + (f.signs.some((s) => s.viaWord) ? `<p class="imp-amber imp-chk-do">⚠ ${esc(t('impChkVia'))}</p>` : '')
     : `<p>${esc(t('impChkNoSigns'))}</p>`;
   const notices = f.notices.length || f.unplaced.length
     ? `<ul class="imp-chk-list">${f.notices.map((n) => `<li><span class="imp-chk-what">«${esc(n.text)}»</span><span class="imp-chk-n">${esc(t('impChkOn', n.trips, n.stops))}</span></li>`).join('')}`
-      + `${f.unplaced.map((n) => `<li class="imp-amber"><span class="imp-chk-what">«${esc(n.text)}»</span><span class="imp-chk-n"><small>${esc(n.object)}</small></span><span class="imp-chk-do">⚠ ${esc(t('impChkUnplaced'))}</span></li>`).join('')}</ul>`
+      + `${f.unplaced.map((n) => `<li class="imp-amber"><span class="imp-chk-what">⚠ «${esc(n.text)}»</span><span class="imp-chk-n"><small>${esc(n.object)}</small></span></li>`).join('')}</ul>`
+      + (f.unplaced.length ? `<p class="imp-amber imp-chk-do">⚠ ${esc(t('impChkUnplaced'))}</p>` : '')
     : `<p>${esc(t('impChkNoNotices'))}</p>`;
   const nb = f.numbers;
   const links = f.links;
