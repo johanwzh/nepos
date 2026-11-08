@@ -100,7 +100,7 @@ export function suggestFromPeriods(perLine) {
 export function calendarCoverage(trips, calendars) {
   /** @type {Map<string, string[]>} date → the calendars it is in */
   const of = new Map();
-  for (const c of calendars) for (const d of calendarDays(c)) of.set(d, [...(of.get(d) ?? []), c.id]);
+  for (const c of calendars) for (const d of calendarDays(c)) { const list = of.get(d); if (list) list.push(c.id); else of.set(d, [c.id]); }
   /** @type {Map<string, number>} */ const twice = new Map(), outside = new Map();
   /** @type {string[]} */ const none = [], partial = [];
   /** @type {Map<string, string[]>} trip → its calendars, in the order given */

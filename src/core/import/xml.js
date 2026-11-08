@@ -161,12 +161,21 @@ export function firstElement(text, names) {
   if (best < 0) return null;
   const startEnd = findTagEnd(text, best);
   if (startEnd < 0) return null;
-  if (text.charCodeAt(startEnd - 1) === 47) return parseXml(text.slice(best, startEnd + 1));
+  if (text.charCodeAt(startEnd - 1) === 47) return parseXml(copyOf(text.slice(best, startEnd + 1)));
   const close = new RegExp(`</(?:[A-Za-z_][\\w.-]*:)?${bestName}\\s*>`, 'g');
   close.lastIndex = startEnd;
   const m = close.exec(text);
   if (!m) return null;
-  return parseXml(text.slice(best, m.index + m[0].length));
+  return parseXml(copyOf(text.slice(best, m.index + m[0].length)));
+}
+
+/**
+ * A string that does not share memory with the text it was cut from. A slice keeps its whole parent string alive in
+ * JavaScript engines, so a few names cut from each line file would keep every file of a dataset in memory.
+ * @param {string} s
+ */
+export function copyOf(s) {
+  return new TextDecoder().decode(new TextEncoder().encode(s));
 }
 
 /** How many start tags with this local name the text holds. @param {string} text @param {string} name */

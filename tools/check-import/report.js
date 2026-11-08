@@ -111,6 +111,7 @@ export async function checkDataset(source, { name = '', onLine, memory } = {}) {
         for (const [d, k] of seen) if (k > 1) bump(twice, d);
       }
       for (const nt of draft.unplacedNotices) bump(report.notices.unplaced, nt.object.split(':')[1] ?? '?');
+      /** @type {Set<string>} */ const placed = new Set();
       for (const set of draft.tree.sets) {
         report.sets.total++;
         for (const pid of set.pids) bump(report.patterns, set.direction || 'none');
@@ -123,6 +124,7 @@ export async function checkDataset(source, { name = '', onLine, memory } = {}) {
           report.dayMismatches += dayMismatches(g).length;
           report.columns.merge += g.grid.cols.length;
           report.columns.asIs += g.columns.reduce((s, c) => s + c.instances.length, 0);
+          for (const c of g.columns) for (const i of c.instances) placed.add(/** @type {any} */ (draft.instances.get(i)).trip.id);
         }
       }
       const issues = lineIssues(draft, {});
@@ -131,9 +133,9 @@ export async function checkDataset(source, { name = '', onLine, memory } = {}) {
       report.status[st]++;
       if (st === 'red') report.redLines.push({ line: ld.line.id, name: ld.line.name, codes: [...new Set(issues.filter((i) => i.level === 'red').map((i) => i.code))] });
       for (const i of issues) if (i.code === 'via-in-sign') for (const s of i.signs) viaSigns.add(s);
-      const { rs, linkStats, unsettled } = toRouteState(draft, {});
+      const { rs, linkStats } = toRouteState(draft, {});
       report.links.pairs += linkStats.pairs; report.links.imported += linkStats.imported; report.links.missing += linkStats.missing;
-      report.tripsImported += unsettled.length ? 0 : [...new Set([...draft.instances.values()].map((i) => i.trip.id))].length;
+      report.tripsImported += placed.size;
       try { serializeERN(rs, 'check'); } catch (e) { report.ernErrors.push(`${h.file}: ${/** @type {Error} */ (e).message}`); }
     } catch (e) {
       report.lineErrors.push(`${h.file}: ${/** @type {Error} */ (e).message}`);
@@ -182,7 +184,7 @@ export function formatReport(r, { skippedTop = 15 } = {}) {
   out.push(`  Lines: ${r.status.green} green, ${r.status.amber} amber, ${r.status.red} red · trips in a settled set ${r.tripsImported} of ${r.trips}`);
   out.push(`  Patterns by direction: ${list(r.patterns)}`);
   out.push(`  Table sets ${r.sets.total}: ${r.sets.settledAsProposed} settled as proposed, ${r.sets.settledByStacking} by stacking branches, ${r.sets.forks} need a hand; fallback order ${r.sets.fallback}`);
-  out.push(`  Columns: ${r.columns.asIs} trips → ${r.columns.merge} with Merge identical · day check: ${r.dayMismatches ? `${r.dayMismatches} COLUMNS WRONG` : 'every column exact'}`);
+  out.push(`  Columns: ${r.columns.asIs} as is → ${r.columns.merge} with Merge identical · day check: ${r.dayMismatches ? `${r.dayMismatches} COLUMNS WRONG` : 'every column exact'}`);
   out.push(`  Stop points used ${r.stopPoints.used}: ${r.stopPoints.noQuay} without a quay, ${r.stopPoints.notNsr} with a non-NSR quay`);
   out.push(`  DayTypes: ${list(r.dayTypes)}`);
   out.push(r.wholePeriod ? `  Suggested calendars: none (dates only); checked with one calendar ${dmy(r.calendars[0].ranges[0][0])}–${dmy(r.calendars[0].ranges[0][1])}`

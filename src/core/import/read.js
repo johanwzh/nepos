@@ -109,7 +109,7 @@ const KNOWN = /** @type {Record<string, string[]>} */ ({
   Route: ['Name', 'ShortName', 'LineRef', 'FlexibleLineRef', 'DirectionType', 'pointsInSequence'],
   JourneyPattern: ['Name', 'RouteRef', 'pointsInSequence', 'linksInSequence'],
   StopPointInJourneyPattern: ['ScheduledStopPointRef', 'ForAlighting', 'ForBoarding', 'RequestStop', 'DestinationDisplayRef'],
-  ServiceJourney: ['PrivateCode', 'TransportMode', 'TransportSubmode', 'dayTypes', 'JourneyPatternRef', 'OperatorRef', 'LineRef', 'FlexibleLineRef', 'passingTimes', 'trainNumbers'],
+  ServiceJourney: ['PrivateCode', 'TransportMode', 'TransportSubmode', 'dayTypes', 'JourneyPatternRef', 'OperatorRef', 'LineRef', 'FlexibleLineRef', 'passingTimes', 'trainNumbers', 'noticeAssignments'],
   TimetabledPassingTime: ['StopPointInJourneyPatternRef', 'ArrivalTime', 'ArrivalDayOffset', 'DepartureTime', 'DepartureDayOffset'],
   DatedServiceJourney: ['ServiceJourneyRef', 'OperatingDayRef', 'ServiceAlteration', 'replacedJourneys'],
   ScheduledStopPoint: ['Name'],
@@ -183,7 +183,8 @@ const HANDLERS = {
   ServiceCalendar(el, scope, ld) { for (const k of el.kids) if (/^[a-z]/.test(k.name)) readMember('ServiceCalendar', k, scope, ld, true); },
   ScheduledStopPoint(el, scope) {
     const id = el.attrs.id ?? '';
-    const prev = scope.stopPoints.get(id);
+    // Its quay may have been assigned already, here or in the shared data
+    const prev = scope.stopPoints.get(id) ?? (scope.parent ? lookup(scope.parent, 'stopPoints', id) : undefined);
     scope.stopPoints.set(id, { id, name: kidText(el, 'Name'), quay: prev?.quay ?? '' });
   },
   PassengerStopAssignment(el, scope) {
@@ -256,6 +257,10 @@ const HANDLERS = {
     if (!tripNo) {
       const tn = kidRef(kid(el, 'trainNumbers'), 'TrainNumberRef');
       if (tn) tripNo = lookup(scope, 'trainNumbers', tn) ?? '';
+    }
+    // Notices assigned inside the trip refer to it unless they say otherwise
+    for (const a of kidsNamed(kid(el, 'noticeAssignments'), 'NoticeAssignment')) {
+      scope.noticeAssignments.push({ notice: kidRef(a, 'NoticeRef'), object: kidRef(a, 'NoticedObjectRef') || (el.attrs.id ?? '') });
     }
     ld.trips.push({ id: el.attrs.id ?? '', tripNo, operator: kidRef(el, 'OperatorRef'), mode: kidText(el, 'TransportMode'), submode: submodeOf(el),
       pattern: kidRef(el, 'JourneyPatternRef') || kidRef(el, 'ServiceJourneyPatternRef'),
@@ -331,5 +336,7 @@ function linkCoords(el) {
   const pairs = [];
   for (let i = 0; i + 1 < nums.length; i += 2) pairs.push([nums[i], nums[i + 1]]);
   const lonFirst = pairs.length > 0 && Math.abs(pairs[0][0]) < 40 && Math.abs(pairs[0][1]) >= 50;
-  return pairs.map(([a, b]) => (lonFirst ? [a, b] : [b, a]));
+  const out = pairs.map(([a, b]) => (lonFirst ? [a, b] : [b, a]));
+  // Not degrees (a projected system such as UTM): no geometry rather than a wrong one
+  return out.every(([lon, lat]) => Math.abs(lon) <= 180 && Math.abs(lat) <= 90) ? out : [];
 }

@@ -149,6 +149,7 @@ export function draftLine(ld, { calendars, labels = ENGLISH_LABELS, orgName = (i
   const otherMode = all.filter((t) => t.mode !== ld.line.mode).map((t) => t.id);
   const trips = all.filter((t) => t.mode === ld.line.mode);
   const cov = calendarCoverage(trips.map((t) => ({ key: t.id, dates: t.dates })), calendars);
+  const byId = new Map(trips.map((t) => [t.id, t]));
   const calIdx = new Map(calendars.map((c, i) => [c.id, i]));
   // Calendars where the line has the same distinct columns (ignoring days) share a table set
   /** @type {Map<string, Set<string>>} calendar → signatures */
@@ -183,14 +184,17 @@ export function draftLine(ld, { calendars, labels = ENGLISH_LABELS, orgName = (i
       const c = dayCals.get(d);
       if (!c) continue;
       const g = /** @type {number} */ (groupOf.get([...c][0]));
-      perGroup.set(g, [...(perGroup.get(g) ?? []), d]);
+      const list = perGroup.get(g);
+      if (list) list.push(d); else perGroup.set(g, [d]);
     }
     for (const [g, dates] of perGroup) {
       const id = perGroup.size > 1 ? `${t.id}@${g}` : t.id;
       const cals = groups[g].filter((c) => dates.some((d) => dayCals.get(d)?.has(c)));
       instances.set(id, { id, trip: t, dates, calendars: cals, pid: '' });
       const key = `${g}|${t.dirKey}|${t.ownSubmode}|${t.ownOperator}`;
-      bySet.set(key, [...(bySet.get(key) ?? []), { group: g, dirKey: t.dirKey, own: `${t.ownSubmode}|${t.ownOperator}`, trip: t, inst: id }]);
+      const entry = { group: g, dirKey: t.dirKey, own: `${t.ownSubmode}|${t.ownOperator}`, trip: t, inst: id };
+      const list = bySet.get(key);
+      if (list) list.push(entry); else bySet.set(key, [entry]);
     }
   }
   const setKeys = [...bySet.keys()].sort((a, b) => {
@@ -227,8 +231,8 @@ export function draftLine(ld, { calendars, labels = ENGLISH_LABELS, orgName = (i
     addSet(tree, { name: parts.join(' · '), direction: dir, submode: trip.ownSubmode, operator: trip.ownOperator }, [...pidOfSeq.values()]);
   }
   return { ld, line: ld.line, trips: all, instances, byPid, tree, calendars, kom, unplacedNotices,
-    outside: cov.partial.map((id) => ({ trip: id, dates: /** @type {ImportTrip} */ (trips.find((t) => t.id === id)).dates.filter((d) => !dayCals.has(d)) })),
-    noCalendar: cov.none.filter((id) => trips.find((t) => t.id === id)?.dates.length), noDays: trips.filter((t) => !t.dates.length).map((t) => t.id), otherMode, cancelled, replaced };
+    outside: cov.partial.map((id) => ({ trip: id, dates: /** @type {ImportTrip} */ (byId.get(id)).dates.filter((d) => !dayCals.has(d)) })),
+    noCalendar: cov.none.filter((id) => byId.get(id)?.dates.length), noDays: trips.filter((t) => !t.dates.length).map((t) => t.id), otherMode, cancelled, replaced };
 }
 
 /** A set's name from its Route when the Route has no direction. @param {import('./read.js').LineData} ld @param {string} dirKey @param {SetLabels} labels */
@@ -315,14 +319,21 @@ export function setGrid(draft, set, transform, { stopName } = {}) {
   const waits = new Array(rows.length).fill(false);
   for (const i of insts) {
     const at = /** @type {number[]} */ (rowsOf.get(i.pid));
-    i.trip.calls.forEach((c, n) => { if (c.arr && c.dep && (c.arr.t !== c.dep.t || c.arr.off !== c.dep.off)) waits[at[n]] = true; });
+    // A stop the trip passes without stopping does not wait there
+    i.trip.calls.forEach((c, n) => { if ((c.alight || c.board) && c.arr && c.dep && (c.arr.t !== c.dep.t || c.arr.off !== c.dep.off)) waits[at[n]] = true; });
+  }
+  /** @type {(Call | undefined)[]} the first call at each key row (its stop's name and quay) */
+  const firstCall = [];
+  for (const i of insts) {
+    const at = /** @type {number[]} */ (rowsOf.get(i.pid));
+    i.trip.calls.forEach((c, n) => { firstCall[at[n]] ??= c; });
   }
   /** @type {number[]} key row → its departure row in the grid */
   const depRow = [];
   /** @type {any[]} */
   const stops = [];
   rows.forEach((r, ri) => {
-    const call = insts.map((i) => { const at = /** @type {number[]} */ (rowsOf.get(i.pid)); const n = at.indexOf(ri); return n >= 0 ? i.trip.calls[n] : null; }).find(Boolean);
+    const call = firstCall[ri];
     const quay = call?.quay ?? '';
     const stop = { name: (quay && stopName?.(quay)) || call?.name || '', stopId: quay || null, bold: false, sep: false, isDwellArr: false, price: null };
     if (waits[ri]) stops.push({ ...stop, isDwellArr: true });
@@ -340,7 +351,7 @@ export function setGrid(draft, set, transform, { stopName } = {}) {
     /** @type {import('../destinations.js').Dest | null} */
     let dest = null, current = null;
     inst.trip.calls.forEach((c, n) => {
-      const dr = depRow[at[n]], wait = waits[at[n]] && c.arr && c.dep && (c.arr.t !== c.dep.t || c.arr.off !== c.dep.off);
+      const dr = depRow[at[n]], wait = waits[at[n]] && (c.alight || c.board) && c.arr && c.dep && (c.arr.t !== c.dep.t || c.arr.off !== c.dep.off);
       const one = c.dep ?? c.arr;
       if (!one) return;
       const suffix = !c.alight && !c.board ? '' : !c.board ? 'a' : !c.alight ? 'p' : '';

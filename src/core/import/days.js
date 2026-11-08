@@ -44,7 +44,7 @@ export function dayTypeDates(scope, id) {
 export function datedIndex(ld) {
   /** @type {Map<string, import('./read.js').DatedTrip[]>} */
   const map = new Map();
-  for (const d of ld.dated) map.set(d.sj, [...(map.get(d.sj) ?? []), d]);
+  for (const d of ld.dated) { const list = map.get(d.sj); if (list) list.push(d); else map.set(d.sj, [d]); }
   return map;
 }
 
@@ -62,11 +62,17 @@ export function tripDays(ld, trip, dated) {
     if (w) { weekdays ??= new Set(); for (const x of w) weekdays.add(x); }
   }
   let cancelled = 0, replaced = 0;
+  /** @type {string[]} */ const off = [];
   for (const d of dated.get(trip.id) ?? []) {
-    if (d.alteration === 'cancellation') { cancelled++; continue; }
-    if (d.alteration === 'replaced') { replaced++; continue; }
     const date = lookup(ld.scope, 'operatingDays', d.day);
+    // A cancelled or replaced dated trip does not run that day, whatever its DayTypes say
+    if (d.alteration === 'cancellation' || d.alteration === 'replaced') {
+      if (d.alteration === 'cancellation') cancelled++; else replaced++;
+      if (date) off.push(date);
+      continue;
+    }
     if (date) dates.add(date);
   }
+  for (const d of off) dates.delete(d);
   return { dates: [...dates].sort(), weekdays: weekdays ? [...weekdays].sort((a, b) => a - b) : null, cancelled, replaced };
 }

@@ -1,14 +1,14 @@
 import { describe, it, expect } from 'vitest';
-import { parseXml, kid, kidsNamed, kidText, kidRef, firstElement, countElements, decodeEntities } from '../../../src/core/import/xml.js';
+import { parseXml, kid, kidsNamed, kidText, kidRef, firstElement, countElements, decodeEntities, copyOf } from '../../../src/core/import/xml.js';
 
 describe('the XML reader', () => {
   it('reads elements, attributes and text, without namespace prefixes', () => {
     const doc = parseXml(`<?xml version="1.0" encoding="UTF-8"?>
 <!-- a comment -->
 <PublicationDelivery xmlns="http://www.netex.org.uk/netex" xmlns:gis="http://www.opengis.net/gml/3.2" version="1.16">
-  <Line id="TEL:Line:8011" version='2'>
-    <Name>Notodden-H&#248;g&#xE5;s &amp; Co</Name>
-    <OperatorRef ref="TEL:Operator:82"></OperatorRef>
+  <Line id="ABC:Line:11" version='2'>
+    <Name>Alfa-H&#248;g&#xE5;s &amp; Co</Name>
+    <OperatorRef ref="ABC:Operator:82"></OperatorRef>
     <gis:posList count="2">59.2 9.6 59.3 9.7</gis:posList>
     <Empty/>
     <Code><![CDATA[a<b]]></Code>
@@ -17,9 +17,9 @@ describe('the XML reader', () => {
     expect(doc.name).toBe('PublicationDelivery');
     expect(doc.attrs).toEqual({ version: '1.16' });
     const line = /** @type {any} */ (kid(doc, 'Line'));
-    expect(line.attrs).toEqual({ id: 'TEL:Line:8011', version: '2' });
-    expect(kidText(line, 'Name')).toBe('Notodden-Høgås & Co');
-    expect(kidRef(line, 'OperatorRef')).toBe('TEL:Operator:82');
+    expect(line.attrs).toEqual({ id: 'ABC:Line:11', version: '2' });
+    expect(kidText(line, 'Name')).toBe('Alfa-Høgås & Co');
+    expect(kidRef(line, 'OperatorRef')).toBe('ABC:Operator:82');
     expect(kidText(line, 'posList')).toBe('59.2 9.6 59.3 9.7');
     expect(kid(line, 'Empty')?.kids).toEqual([]);
     expect(kidText(line, 'Code')).toBe('a<b');
@@ -50,5 +50,9 @@ describe('the XML reader', () => {
     expect(firstElement(text, ['Line'])?.attrs.id).toBe('l');
     expect(firstElement(text, ['Route'])).toBeNull();
     expect(countElements(text, 'ServiceJourney')).toBe(2);
+  });
+
+  it('copies a cut-out string, so a line header does not keep its whole file in memory', () => {
+    expect(copyOf('Høgås & Co')).toBe('Høgås & Co');
   });
 });

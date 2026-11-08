@@ -49,7 +49,9 @@ export function openZip(buf) {
 
 /** @param {Uint8Array} data @returns {Promise<Uint8Array>} */
 async function inflateRaw(data) {
-  const stream = new Blob([/** @type {BlobPart} */ (data)]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  // A plain stream of the bytes, not a Blob: a Blob copies them into storage that is freed late (the checker reads 1.5 GB)
+  const input = new ReadableStream({ start(c) { c.enqueue(data); c.close(); } });
+  const stream = input.pipeThrough(/** @type {any} */ (new DecompressionStream('deflate-raw')));
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
