@@ -324,12 +324,26 @@ function thumb(st) {
     + `<svg viewBox="0 0 90 56" aria-hidden="true"><path d="${patternThumb(legs, 90, 56)}"/></svg><span>${esc(t('rvStops', st.pattern.stops.length))} · ${esc(t('rvRuns', st.pattern.runs ?? 0))}</span></button>${chips}</div>`;
 }
 
-/** Km and seconds of the pattern's legs, by a choice of link per leg. @param {any} st @param {(k: string) => any} pick */
+/**
+ * Km and seconds of the pattern's legs, by a choice of link per leg. A route taken from a dataset (imported) has a
+ * distance but no driving time: then the time is unknown (`s` null) rather than a sum that leaves those legs out.
+ * @param {any} st @param {(k: string) => any} pick @returns {{ m: number, s: number | null }}
+ */
 function totals(st, pick) {
-  let m = 0, s = 0;
-  for (const k of st.pattern.keys) { const l = k ? pick(k) : null; if (isLink(l)) { m += l.distanceM; s += l.seconds ?? 0; } }
+  let m = 0, /** @type {number | null} */ s = 0;
+  for (const k of st.pattern.keys) {
+    const l = k ? pick(k) : null;
+    if (!isLink(l)) continue;
+    m += l.distanceM;
+    s = s == null || l.seconds == null ? null : s + l.seconds;
+  }
   return { m, s };
 }
+
+/** "x km, y min", or "x km" when the time is unknown. @param {string} kmText @param {number | null | undefined} s */
+const legText = (kmText, s) => (s == null ? t('rtLegKm', kmText) : t('rtLeg', kmText, mins(s)));
+/** The pattern's length and time, or its length alone when the time is unknown. @param {string} kmText @param {number | null} s */
+const patternText = (kmText, s) => (s == null ? t('rvPatternKmOnly', kmText) : t('rvPatternKm', kmText, mins(s)));
 
 /**
  * The links no trip of the line uses: kept (not exported) until the user removes them, so fixing a typo in the timetable
@@ -356,7 +370,7 @@ function info() {
   const p = st.pattern;
   const now = totals(st, (k) => legNow(st, k));
   let html = `<div class="rv-head">${esc(p.stops[0]?.name)} – ${esc(p.stops.at(-1)?.name)}</div><div>${esc(t('rvStops', p.stops.length))}</div>`
-    + `<div>${esc(t('rvPatternKm', km(now.m), mins(now.s)))}</div>`;
+    + `<div>${esc(patternText(km(now.m), now.s))}</div>`;
   if (p.vehicles?.length) {
     const sizes = KINDS.filter((k) => p.group?.[k] != null).map((k) => t(`rvSz_${k}`, num(/** @type {number} */ (p.group[k]))));
     html += `<div>${esc(sizes.length ? t('rvVehicles', p.vehicles.join(', '), sizes.join(', ')) : p.vehicles.join(', '))}</div>`;
@@ -373,10 +387,13 @@ function info() {
     const rows = [...st.proposal.legs.entries()].filter(([, l]) => isLink(l)).map(([k, l]) => {
       const i = p.keys.indexOf(k), b = /** @type {any} */ (before(k));
       const a = /** @type {SavedLink} */ (l);
-      return `<li>${esc(p.stops[i]?.name)} – ${esc(p.stops[i + 1]?.name)}: ${isLink(b) ? `${km(b.distanceM)} → ` : ''}${km(a.distanceM)} km, ${isLink(b) ? `${mins(b.seconds ?? 0)} → ` : ''}${mins(a.seconds ?? 0)} min</li>`;
+      // a time only where it is known (an imported route has none)
+      const kmPart = `${isLink(b) ? `${km(b.distanceM)} → ` : ''}${km(a.distanceM)} km`;
+      const minPart = a.seconds == null ? '' : `, ${isLink(b) && b.seconds != null ? `${mins(b.seconds)} → ` : ''}${mins(a.seconds)} min`;
+      return `<li>${esc(p.stops[i]?.name)} – ${esc(p.stops[i + 1]?.name)}: ${esc(kmPart + minPart)}</li>`;
     });
     html += `<div class="rv-proposal"><div>${esc(t('rvProposal'))}</div><div class="rv-sub">${esc(t('rvCompare'))}</div><ul>${rows.join('')}</ul>`
-      + `<div>${esc(t('rvPatternKm', `${was.m ? `${km(was.m)} → ` : ''}${km(now.m)}`, mins(now.s)))}</div></div>`;
+      + `<div>${esc(patternText(`${was.m ? `${km(was.m)} → ` : ''}${km(now.m)}`, now.s))}</div></div>`;
   }
   if (selLeg) {
     const i = p.keys.indexOf(selLeg);
@@ -387,7 +404,7 @@ function info() {
     const viaPending = via.length && !st.proposal?.legs.has(selLeg) && JSON.stringify(via) !== JSON.stringify(l?.via ?? []);
     html += `<div class="rv-leg-info"><b>${esc(p.stops[i]?.name)} – ${esc(p.stops[i + 1]?.name)}</b>`;
     if (isLink(l)) {
-      html += `<div>${esc(t('rtLeg', km(l.distanceM), mins(l.seconds ?? 0)))}${l.ferryM ? `, ${esc(t('rtFerry', km(l.ferryM)))}` : ''}</div>`
+      html += `<div>${esc(legText(km(l.distanceM), l.seconds))}${l.ferryM ? `, ${esc(t('rtFerry', km(l.ferryM)))}` : ''}</div>`
         + `<div>${esc(roadList(l.roads ?? []))}</div>${a && z ? `<div>${esc(t('rtSnaps', Math.round(a.off ?? 0), Math.round(z.off ?? 0)))}</div>` : ''}`;
     }
     if (via.length) html += `<div>${esc(t('rvWaypoints', via.length))}</div>`;

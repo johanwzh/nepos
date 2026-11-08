@@ -28,6 +28,7 @@ import { initOrgRegister } from './ui/org-register.js';
 import { initMenus } from './ui/menus.js';
 import { initHelp, showWhatsNew } from './ui/help.js';
 import { initDashboardPage } from './ui/dashboard-page.js';
+import { initImportPage } from './ui/import-page.js';
 import { initNoAutofill } from './ui/no-autofill.js';
 
 initNoAutofill(document);
@@ -55,6 +56,7 @@ initMapPanel();
 initRouteView();
 initHubView();
 initAnalysisPage();
+initImportPage();
 initNetworkView();
 initStopPicker();
 initStopCard();

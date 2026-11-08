@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseXml, kid, kidsNamed, kidText, kidRef, firstElement, countElements, decodeEntities, copyOf } from '../../../src/core/import/xml.js';
+import { parseXml, kid, kidsNamed, kidText, kidRef, firstElement, countElements, countElementBytes, decodeEntities, copyOf } from '../../../src/core/import/xml.js';
 
 describe('the XML reader', () => {
   it('reads elements, attributes and text, without namespace prefixes', () => {
@@ -50,6 +50,15 @@ describe('the XML reader', () => {
     expect(firstElement(text, ['Line'])?.attrs.id).toBe('l');
     expect(firstElement(text, ['Route'])).toBeNull();
     expect(countElements(text, 'ServiceJourney')).toBe(2);
+  });
+
+  it('counts elements in the bytes as countElements does in the text, without decoding them', () => {
+    const text = '<X><ServiceJourney id="1"/><ServiceJourney\tid="2"></ServiceJourney><ServiceJourneyPattern/><ServiceJourneyRef ref="1"/>'
+      + '<n:ServiceJourney id="3">Høgås</n:ServiceJourney><!-- ServiceJourney --><ServiceJourney>x</ServiceJourney><ServiceJourney';
+    const bytes = new TextEncoder().encode(text);
+    expect(countElementBytes(bytes, 'ServiceJourney')).toBe(countElements(text, 'ServiceJourney'));
+    expect(countElementBytes(bytes, 'ServiceJourney')).toBe(4);
+    expect(countElementBytes(new Uint8Array(0), 'ServiceJourney')).toBe(0);
   });
 
   it('copies a cut-out string, so a line header does not keep its whole file in memory', () => {

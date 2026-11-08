@@ -63,7 +63,7 @@ describe('keys', () => {
     key('7', { altKey: true });
     expect(currentPage()).toBe('home');
     expect([...document.querySelectorAll('.tab[data-page]')].map((t) => [/** @type {HTMLElement} */ (t).dataset.page, t.getAttribute('title')]))
-      .toEqual([['tasks', 'Alt+1'], ['edit', 'Alt+2'], ['lines', 'Alt+3'], ['calendars', 'Alt+4'], ['assets', 'Alt+5'], ['export', 'Alt+6'], ['home', 'Alt+7']]);
+      .toEqual([['tasks', 'Alt+1'], ['edit', 'Alt+2'], ['lines', 'Alt+3'], ['calendars', 'Alt+4'], ['assets', 'Alt+5'], ['export', 'Alt+6'], ['home', 'Alt+7'], ['import', 'Alt+8']]);
   });
 
   it('has no map tab: the map belongs to the timetable, with a strip to open it and Alt+M', () => {

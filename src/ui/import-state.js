@@ -1,0 +1,315 @@
+// The Import tab's state (import design §4): the dataset picked, the lines ticked and the open batch. In memory only:
+// nothing is written until Import, and closing the page loses it. Kept across tabs, so the user can look at their lines
+// or edit Resources and come back; the project's organisations and calendars are read live, never copied.
+import { app } from './state.js';
+import { t } from '../i18n/strings.js';
+import { openZip, listLines, readBatch, draftLine, importTrips, lineIssues, statusOf, calendarCoverage, calendarIssues, suggestCalendars,
+  incomingOrgs, lineNetwork, matchNetwork } from '../core/import/index.js';
+import { resolveOrg, planImport } from '../core/import/plan.js';
+import { lookup } from '../core/import/read.js';
+import { NSR_QUAY_PATTERN } from '../core/quays.js';
+import { normalizeRanges, calendarDays } from '../core/calendars.js';
+import { quayInfo, loadQuays } from './quays.js';
+import { routeSummary } from './route-summary.js';
+import { allNetworks } from './networks.js';
+
+/** @typedef {import('../core/calendars.js').Calendar} Calendar */
+/** @typedef {import('../core/import/lines.js').LineDraft} LineDraft */
+/** @typedef {import('../core/import/issues.js').Issue} Issue */
+/** @typedef {import('../core/import/plan.js').Attachment} Attachment */
+/**
+ * Where the batch screen is: the Import Lines list, a batch step, or one line.
+ * @typedef {{ kind: 'list' } | { kind: 'calendars' } | { kind: 'orgs' } | { kind: 'line', id: string }} BatchView
+ */
+/**
+ * @typedef {{ shared: import('../core/import/read.js').Scope, lines: import('../core/import/read.js').LineData[],
+ *   tripDates: Map<string, { key: string, dates: string[] }[]>, newCals: Calendar[], savedCals: string[], attach: Attachment[],
+ *   leftOut: Set<string>, transform: import('../core/import/lines.js').Transform, view: BatchView, calendar: string | null,
+ *   drafts: Map<string, { key: string, draft: LineDraft }>, arranged: Set<string>, written: Set<string> }} Batch
+ *   tripDates: per line, its trips' dates (for the calendar step); newCals: the batch's own calendars (suggested or made
+ *   here); savedCals: project calendars picked for the batch; calendar: the new calendar open in the step's editor;
+ *   arranged: lines whose table sets the user has changed (a change of calendars rebuilds them, so it asks first);
+ *   written: lines an Import has written already (it failed later on): done, never written again
+ */
+
+export const imp = {
+  /** @type {'pick' | 'reading' | 'choose' | 'starting' | 'batch'} */
+  stage: 'pick',
+  /** @type {{ done: number, total: number }} */
+  progress: { done: 0, total: 0 },
+  /** @type {string} a calm message about the file picked: not-zip, not-netex, no-lines, or a read error */
+  problem: '',
+  fileName: '',
+  /** @type {import('../core/import/zip.js').ImportSource | null} */
+  source: null,
+  /** @type {import('../core/import/dataset.js').DatasetList | null} */
+  list: null,
+  /** @type {Set<string>} the line files ticked for the next batch */
+  ticked: new Set(),
+  /** @type {Set<string>} the dataset's lines imported this session */
+  imported: new Set(),
+  /** @type {import('../project/fs.js').ProjectFs | null} the project the import belongs to */
+  fs: null,
+  /** @type {Batch | null} */
+  batch: null,
+};
+
+/** Forget the dataset and the batch (another project, or the user starts over). */
+export function resetImport() {
+  Object.assign(imp, { stage: 'pick', progress: { done: 0, total: 0 }, problem: '', fileName: '', source: null, list: null, ticked: new Set(),
+    imported: new Set(), fs: null, batch: null });
+}
+
+/** Is a batch open in the project that is open (the page warns before it is closed)? */
+export const batchOpen = () => !!imp.batch && imp.fs === app.fs;
+
+/**
+ * Read a picked zip's line list, file by file (only each file's Line; no file's text is kept).
+ * @param {Uint8Array} bytes @param {string} name @param {() => void} [onProgress]
+ */
+export async function openDataset(bytes, name, onProgress) {
+  resetImport();
+  imp.fileName = name;
+  imp.fs = app.fs;
+  imp.stage = 'reading';
+  let source;
+  try { source = openZip(bytes); } catch { imp.stage = 'pick'; imp.problem = 'not-zip'; return; }
+  try {
+    const list = await listLines(source, { onFile: (done, total) => { imp.progress = { done, total }; onProgress?.(); } });
+    if (list.problem) { imp.stage = 'pick'; imp.problem = list.problem; return; }
+    Object.assign(imp, { source, list, stage: 'choose' });
+  } catch (e) {
+    imp.stage = 'pick';
+    imp.problem = `error:${/** @type {Error} */ (e).message}`;
+  }
+}
+
+/** Read the shared data and the ticked lines, and open the batch with the suggested calendars. */
+export async function startBatch() {
+  if (!imp.source || !imp.list) return;
+  const files = imp.list.lines.filter((l) => !l.flexible && imp.ticked.has(l.file)).map((l) => l.file);
+  if (!files.length) return;
+  imp.stage = 'starting';
+  const source = imp.source;
+  // the dataset was closed (or another opened) while the lines were read
+  const gone = () => imp.source !== source || imp.stage !== 'starting';
+  try {
+    const { shared, lines } = await readBatch(source, imp.list, files);
+    if (gone()) return;
+    /** @type {Map<string, { key: string, dates: string[] }[]>} */
+    const tripDates = new Map();
+    for (const ld of lines) {
+      tripDates.set(ld.line.id, importTrips(ld).trips.filter((x) => x.mode === ld.line.mode && x.dates.length).map((x) => ({ key: `${ld.line.id}|${x.id}`, dates: x.dates })));
+    }
+    // A suggestion the project has already (an earlier batch wrote it) is that saved calendar, not a copy of it
+    const daysOf = (/** @type {Calendar} */ c) => calendarDays(c).join();
+    /** @type {Calendar[]} */ const newCals = [];
+    /** @type {string[]} */ const savedCals = [];
+    for (const s of suggestCalendars(lines)) {
+      const same = app.calendars.find((c) => daysOf(c) === daysOf(s));
+      if (same) { if (!savedCals.includes(same.id)) savedCals.push(same.id); } else newCals.push(s);
+    }
+    imp.batch = { shared, lines, tripDates, newCals, savedCals, attach: [], leftOut: new Set(), transform: 'merge',
+      view: { kind: 'list' }, calendar: null, drafts: new Map(), arranged: new Set(), written: new Set() };
+    imp.batch.calendar = imp.batch.newCals[0]?.id ?? null;
+    imp.stage = 'batch';
+    // Nepos's stop data names the rows and places the links; the batch's own stops are looked up in the background
+    /** @type {Set<string>} */
+    const quays = new Set();
+    for (const ld of lines) for (const jp of ld.patterns.values()) for (const p of jp.points) {
+      const q = lookup(ld.scope, 'stopPoints', p.ssp)?.quay ?? '';
+      if (NSR_QUAY_PATTERN.test(q)) quays.add(q);
+    }
+    void loadQuays([...quays]);
+  } catch (e) {
+    if (gone()) return;
+    imp.stage = 'choose';
+    imp.problem = `error:${/** @type {Error} */ (e).message}`;
+  }
+}
+
+/** Throw the batch away; the dataset's line list stays. */
+export function discardBatch() {
+  imp.batch = null;
+  imp.stage = imp.list ? 'choose' : 'pick';
+}
+
+// ─── Calendars ───────────────────────────────────────────────────────────────
+
+/** The calendars the batch uses: its own and the saved ones picked, in date order. @returns {Calendar[]} */
+export function chosenCalendars() {
+  const b = imp.batch;
+  if (!b) return [];
+  const saved = /** @type {Calendar[]} */ (b.savedCals.map((id) => app.calendars.find((c) => c.id === id)).filter(Boolean));
+  const first = (/** @type {Calendar} */ c) => normalizeRanges(c.ranges)[0]?.[0] ?? '99999999';
+  return [...b.newCals, ...saved].sort((a, c) => first(a).localeCompare(first(c)));
+}
+
+/** The lines that count: those not left out, and not written by an Import that failed later on. */
+export const importedLines = () => (imp.batch ? imp.batch.lines.filter((ld) => !imp.batch?.leftOut.has(ld.line.id) && !imp.batch?.written.has(ld.line.id)) : []);
+
+/** The organisation or calendar file could not be read: Import would write over it, so it waits. */
+export const filesUnreadable = () => !!(app.orgsError || app.calendarsError);
+
+/** Where the counted lines' trips fall in the chosen calendars. */
+export function coverage() {
+  const trips = importedLines().flatMap((ld) => imp.batch?.tripDates.get(ld.line.id) ?? []);
+  return calendarCoverage(trips, chosenCalendars());
+}
+
+/** The Calendars step: its issues (red: a date in two calendars, a trip with no date in any, a new calendar without a name). */
+export function calendarStep() {
+  const cov = coverage();
+  const issues = calendarIssues(cov);
+  const unnamed = (imp.batch?.newCals ?? []).filter((c) => !c.name.trim());
+  if (unnamed.length) issues.unshift({ level: 'red', code: 'calendar-unnamed', calendars: unnamed.map((c) => c.id) });
+  if (!chosenCalendars().length) issues.unshift({ level: 'red', code: 'no-calendars' });
+  return { coverage: cov, issues, status: statusOf(issues) };
+}
+
+/** Change the batch's calendars; the lines' table sets follow (they are rebuilt from the new calendars). @param {(b: Batch) => void} fn */
+export function changeCalendars(fn) {
+  if (!imp.batch) return;
+  fn(imp.batch);
+  imp.batch.arranged.clear();
+}
+
+/** Does a change of calendars throw away arranging the user did? */
+export const calendarsChangeAsks = () => !!imp.batch?.arranged.size;
+
+// ─── Lines ───────────────────────────────────────────────────────────────────
+
+/** Table set names in the user's language. */
+function labels() {
+  return { outbound: t('dir_outbound'), inbound: t('dir_inbound'), clockwise: t('dir_clockwise'), anticlockwise: t('dir_anticlockwise'), route: t('impSetRoute'), set: t('impSetDefault') };
+}
+
+/**
+ * A line's draft for the chosen calendars, rebuilt only when they (or the language) change.
+ * @param {string} id the incoming line ID
+ * @returns {LineDraft | null}
+ */
+export function draftOf(id) {
+  const b = imp.batch;
+  const ld = b?.lines.find((x) => x.line.id === id);
+  if (!b || !ld) return null;
+  const cals = chosenCalendars();
+  const key = JSON.stringify([cals, app.settings.lang]);
+  const hit = b.drafts.get(id);
+  if (hit?.key === key) return hit.draft;
+  const draft = draftLine(ld, { calendars: cals, labels: labels(), orgName: (x) => orgFor(x)?.name ?? x });
+  b.drafts.set(id, { key, draft });
+  return draft;
+}
+
+/** The Nepos organisation of an incoming one: the batch's choice, else what the project knows (read live). @param {string} incomingId */
+export const orgFor = (incomingId) => resolveOrg(app.orgs, imp.batch?.attach ?? [], incomingId);
+
+/** The public and private codes in use: the project's lines and the batch's. */
+function codesInUse() {
+  const own = app.routes.map((r) => { const s = routeSummary(r.text); return { publicCode: s.publicCode ?? '', privateCode: s.privateCode ?? '', line: r.code }; });
+  const batch = (imp.batch?.lines ?? []).map((ld) => ({ publicCode: ld.line.publicCode, privateCode: ld.line.privateCode, line: ld.line.id }));
+  return [...own, ...batch];
+}
+
+/** The project branding an incoming line's branding matches (by ID or name), or null. @param {LineDraft} draft */
+export function brandingFor(draft) {
+  const ref = draft.line.branding;
+  if (!ref) return null;
+  const name = lookup(draft.ld.scope, 'brandings', ref)?.name?.trim() ?? '';
+  return app.brandings.find((b) => b.id === ref || (!!name && b.name.trim() === name)) ?? null;
+}
+
+/**
+ * The network a line will carry: a project network with the incoming name and the same authority, or a new one (null match).
+ * @param {LineDraft} draft
+ */
+export function networkFor(draft) {
+  const incoming = lineNetwork(draft.ld);
+  if (!incoming) return null;
+  const authorityId = orgFor(incoming.authority)?.roleId ?? '';
+  return { incoming, authorityId, match: matchNetwork(incoming, [...allNetworks().values()].filter((n) => n.authorityId === authorityId)) };
+}
+
+/** @type {Map<string, { draft: LineDraft, issues: Issue[], status: 'green' | 'amber' | 'red' }>} each line's check in this redraw */
+let checks = new Map();
+
+/** A new redraw: the project may have changed since the last one (organisations, stops, codes), so lines are checked again. */
+export function newRound() {
+  checks = new Map();
+}
+
+/**
+ * A line's issues and status, against the project as it is now (organisations, stops, codes, brandings); once per redraw.
+ * @param {string} id @returns {{ draft: LineDraft, issues: Issue[], status: 'green' | 'amber' | 'red' } | null}
+ */
+export function lineCheck(id) {
+  const hit = checks.get(id);
+  if (hit && hit.draft === draftOf(id)) return hit;
+  const draft = draftOf(id);
+  if (!draft) return null;
+  const issues = lineIssues(draft, {
+    orgMatched: (x) => !!orgFor(x),
+    knownQuay: (q) => (quayInfo.has(q) ? quayInfo.get(q) != null : undefined),
+    codes: codesInUse(),
+    brandingMatched: draft.line.branding ? !!brandingFor(draft) : undefined,
+    authority: lineNetwork(draft.ld)?.authority ?? '',
+  });
+  const check = { draft, issues, status: /** @type {'green' | 'amber' | 'red'} */ (statusOf(issues)) };
+  checks.set(id, check);
+  return check;
+}
+
+// ─── Organisations ──────────────────────────────────────────────────────────
+
+/** The Organisations step: every incoming operator and authority of the counted lines, with the Nepos one it maps to. */
+export function orgStep() {
+  const lines = importedLines();
+  const orgs = incomingOrgs(lines).map((o) => ({ ...o, nepos: orgFor(o.id) }));
+  const missing = orgs.filter((o) => !o.nepos);
+  /** @type {Issue[]} */
+  const issues = missing.map((o) => ({ level: /** @type {'red'} */ ('red'), code: 'org-unmapped', org: o.id, role: o.role }));
+  return { orgs, issues, status: statusOf(issues) };
+}
+
+/**
+ * Tie an incoming organisation to a Nepos one (or undo it with null). Written to Resources on Import.
+ * @param {string} incomingId @param {'authority' | 'operator'} role @param {import('../core/orgs.js').Company | null} company
+ */
+export function attachOrg(incomingId, role, company) {
+  const b = imp.batch;
+  if (!b) return;
+  b.attach = b.attach.filter((a) => a.incomingId !== incomingId);
+  if (company) b.attach.push({ incomingId, role, company });
+}
+
+// ─── Import ──────────────────────────────────────────────────────────────────
+
+/** Can the batch be imported: at least one line, every counted line green or amber, and both steps not red? */
+export function canImport() {
+  const lines = importedLines();
+  if (!lines.length || filesUnreadable() || calendarStep().status === 'red' || orgStep().status === 'red') return false;
+  return lines.every((ld) => lineCheck(ld.line.id)?.status !== 'red');
+}
+
+/** What Import would write, for the counted lines. */
+export function importPlan() {
+  const drafts = /** @type {LineDraft[]} */ (importedLines().map((ld) => draftOf(ld.line.id)).filter(Boolean));
+  const info = (/** @type {string} */ q) => quayInfo.get(q) ?? null;
+  return planImport({
+    drafts, transform: imp.batch?.transform ?? 'merge', newCalendars: imp.batch?.newCals ?? [], calendars: app.calendars, companies: app.orgs,
+    attach: imp.batch?.attach ?? [], networks: [...allNetworks().values()], brandings: app.brandings,
+    delivery: { name: app.meta?.name ?? '', codespace: app.meta?.codespace ?? '' }, uuid: () => crypto.randomUUID(),
+    stopName: (q) => info(q)?.stopPlaceName || undefined,
+    quayPosition: (q) => { const x = info(q); return x ? [x.lon, x.lat] : undefined; },
+  });
+}
+
+/** The days the batch's counted trips run on (for the months view). */
+export function tripDays() {
+  /** @type {Set<string>} */
+  const out = new Set();
+  for (const ld of importedLines()) for (const x of imp.batch?.tripDates.get(ld.line.id) ?? []) for (const d of x.dates) out.add(d);
+  return out;
+}
+

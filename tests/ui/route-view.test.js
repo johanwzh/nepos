@@ -314,6 +314,28 @@ describe('the routing view', () => {
     expect(session.checkLimits.mock.calls.length).toBe(before + 1);
   });
 
+  it('an imported route has no driving time: the leg, the pattern and the comparison show km without "0 min"', async () => {
+    const imported = link(K13, { status: 'imported' });
+    delete (/** @type {any} */ (imported)).seconds;
+    session.file().links[K13] = imported;
+    await open();
+    thumbs()[1].click();
+    await settle();
+    const head = q('.rv-info')?.textContent ?? '';
+    expect(head).toContain('1,2 km fra første til siste stopp');
+    expect(head).not.toContain('min fra første');
+    /** @type {HTMLElement} */ (q(`.rv-gap[data-key="${K13}"]`)).click();
+    await settle();
+    expect(q('.rv-leg-info')?.textContent).toContain('1,2 km');
+    expect(q('.rv-leg-info')?.textContent).not.toContain('min');
+    // a proposal for the pattern: the time is known after, not before
+    /** @type {HTMLButtonElement} */ (btn('.rv-route')).click();
+    await settle();
+    const rows = /** @type {HTMLElement} */ (q('.rv-proposal'));
+    expect(rows.querySelector('li')?.textContent).toBe('Stopp 1 – Stopp 3: 1,2 → 1,5 km, 2 min');
+    expect(rows.textContent).toContain('1,2 → 1,5 km, 2 min fra første til siste stopp');
+  });
+
   it('Keep on a moved stop does not run the limits check (nothing was imported)', async () => {
     await open();
     thumbs()[1].click();

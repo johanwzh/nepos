@@ -242,6 +242,7 @@ button, select, input, textarea {
 .tab.active .fk { color: var(--accent); }
 /* No project open: the tabs wait, there is nothing to switch to */
 .tab.locked { opacity: .4; cursor: default; pointer-events: none; }
+.tab[hidden] { display: none; }
 
 /* ═══════════════════════════════════════════════════════════════════
    PAGES

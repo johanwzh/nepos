@@ -178,6 +178,32 @@ export function copyOf(s) {
   return new TextDecoder().decode(new TextEncoder().encode(s));
 }
 
+/**
+ * countElements on a file's bytes (UTF-8), without decoding them: a line file can be 60 MB, and the line list only
+ * needs its trips counted. @param {Uint8Array} bytes @param {string} name an ASCII element name
+ */
+export function countElementBytes(bytes, name) {
+  const want = new TextEncoder().encode(name);
+  const n = want.length, end = bytes.length;
+  /** @param {number} c */
+  const nameChar = (c) => (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c === 95 || c === 46 || c === 45;
+  let count = 0;
+  for (let i = bytes.indexOf(60); i >= 0; i = bytes.indexOf(60, i + 1)) {
+    let p = i + 1;
+    // an optional namespace prefix: letters, digits, _ . - up to a colon
+    let q = p;
+    while (q < end && nameChar(bytes[q])) q++;
+    if (q < end && bytes[q] === 58 && q > p) p = q + 1;
+    if (p + n >= end) continue;
+    let k = 0;
+    while (k < n && bytes[p + k] === want[k]) k++;
+    if (k < n) continue;
+    const after = bytes[p + n];
+    if (after === 32 || after === 9 || after === 10 || after === 13 || after === 47 || after === 62) count++;
+  }
+  return count;
+}
+
 /** How many start tags with this local name the text holds. @param {string} text @param {string} name */
 export function countElements(text, name) {
   const re = new RegExp(`<(?:[A-Za-z_][\\w.-]*:)?${name}[\\s/>]`, 'g');

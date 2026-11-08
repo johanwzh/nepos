@@ -30,6 +30,17 @@ describe('the line list of a dataset', () => {
     expect(ds.lines[2].flexible).toBe(true);
   });
 
+  it('finds a Line far into its file, and says how far it has come, file by file', async () => {
+    const after = (/** @type {string} */ id, /** @type {number} */ n) => line(id).replace('<ServiceFrame', `<!-- ${'x'.repeat(n)} --><ServiceFrame`);
+    const src = sourceOf({ '_TST_shared_data.xml': sharedXml({}), 'TST_TST-Line-1_A.xml': line('1'), 'TST_TST-Line-7_G.xml': after('7', 1_200_000),
+      'TST_TST-Line-8_H.xml': after('8', 100_000) });
+    /** @type {[number, number][]} */
+    const seen = [];
+    const ds = await listLines(src, { onFile: (done, total) => seen.push([done, total]) });
+    expect(ds.lines.map((l) => [l.id, l.name, l.trips])).toEqual([['TST:Line:1', 'Line 1', 3], ['TST:Line:7', 'Line 7', 3], ['TST:Line:8', 'Line 8', 3]]);
+    expect(seen).toEqual([[1, 3], [2, 3], [3, 3]]);
+  });
+
   it('calls a set without NeTEx files, or without line files, what it is', async () => {
     expect((await listLines(sourceOf({ 'a.txt': 'x' }))).problem).toBe('not-netex');
     expect((await listLines(sourceOf({ '_TST_shared_data.xml': sharedXml({}) }))).problem).toBe('no-lines');

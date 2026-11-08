@@ -73,13 +73,23 @@ export function setBeforeLeave(fn) {
   leaveCheck = fn;
 }
 
+/** @type {((reason?: string) => Promise<boolean>)[]} */
+const leaveGuards = [];
+
+/** Another part with work that leaving would lose (an open import): asked after the route editor. @param {(reason?: string) => Promise<boolean>} fn */
+export function addLeaveGuard(fn) {
+  addOnce(leaveGuards, fn);
+}
+
 /**
  * Ask before anything that closes or reads past the open route's unsaved changes.
  * Resolves false when the user wants to stay.
  * @param {string} [reason] 'export' words the question for an export
  */
-export function beforeLeave(reason) {
-  return leaveCheck(reason);
+export async function beforeLeave(reason) {
+  if (!(await leaveCheck(reason))) return false;
+  for (const guard of leaveGuards) if (!(await guard(reason))) return false;
+  return true;
 }
 
 // ─── Theme ──────────────────────────────────────────────────────────────────
@@ -395,7 +405,7 @@ export function initShell() {
   if (!keysWired) document.addEventListener('keydown', (e) => {
     if (document.querySelector('dialog[open]')) return;
     /** @type {Record<string, string>} */
-    const byDigit = { 1: 'tasks', 2: 'edit', 3: 'lines', 4: 'calendars', 5: 'assets', 6: 'export', 7: 'home' };
+    const byDigit = { 1: 'tasks', 2: 'edit', 3: 'lines', 4: 'calendars', 5: 'assets', 6: 'export', 7: 'home', 8: 'import' };
     if (!e.altKey || e.ctrlKey || e.metaKey) return;
     // A power tool on: finish with it first (Esc) — nothing else opens or changes page (user 2026-10-24)
     if (document.body.classList.contains('pt-on')) { if (!['j', 'i', 'l'].includes(e.key.toLowerCase())) { e.preventDefault(); e.stopPropagation(); } return; }
@@ -406,6 +416,8 @@ export function initShell() {
     // The visual timetable (Marey chart, 2.5): in place of the timetable
     if (e.key.toLowerCase() === 'v') { if (curPage === 'edit' && app.routeState) { e.preventDefault(); e.stopPropagation(); toggleMarey(); } return; }
     const view = byDigit[e.key];
+    // a tab held back from this build (a feature flag) has no shortcut either
+    if (view && /** @type {HTMLElement | null} */ (document.querySelector(`.tab[data-page="${view}"]`))?.hidden) return;
     if (view) { e.preventDefault(); e.stopPropagation(); if (!tabsLocked() || view === 'edit') setPage(view); }
   }, true);
   keysWired = true; // the document outlives a re-initialised shell (tests): one listener only
