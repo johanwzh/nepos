@@ -5,6 +5,8 @@ import { isSettled } from '../../../src/core/import/tree.js';
 import { tripDays, calendarDays } from '../../../src/core/calendars.js';
 import { journeyStops } from '../../../src/core/netex/journeys.js';
 import { sharedXml, lineXml } from '../../fixtures/import/netex.js';
+import { BRANCHES_SHARED, BRANCHES_LINE } from '../../fixtures/import/branches.js';
+import { stackBranches } from '../../../src/core/import/route-state.js';
 
 /** @typedef {import('../../../src/core/calendars.js').Calendar} Calendar */
 const WINTER = /** @type {Calendar} */ ({ id: 'W', name: 'Winter', ranges: [['20260105', '20260118']] });
@@ -120,7 +122,7 @@ describe('a line draft', () => {
     ] });
     const draft = draftLine(ld, { calendars: [{ id: 'A', name: 'All', ranges: [['20260105', '20260201']] }] });
     const set = draft.tree.sets[0];
-    expect(columnCounts(draft, set)).toEqual({ 'as-is': 3, merge: 2, join: 1 });
+    expect(columnCounts(draft, set)).toEqual({ 'as-is': 3, merge: 2, join: 1, numbers: 2 });
     expect(setGrid(draft, set, 'join').grid.cols[0].dayCode).toBe('DX7');
     for (const t of /** @type {const} */ (['as-is', 'merge', 'join'])) expectExactDays(draft, t);
   });
@@ -178,5 +180,18 @@ describe('a trip that runs on no day', () => {
     const draft = draftLine(ld, { calendars: [WINTER] });
     expect(draft.noCalendar).toEqual([]);
     expect(draft.noDays).toEqual(['T:1']);
+  });
+});
+
+describe('column counts of a line with branches', () => {
+  it('counts the columns of each Transform, and how many Merge identical would give without trip numbers', () => {
+    const ld = readLine(readShared([BRANCHES_SHARED]), BRANCHES_LINE, 'l.xml');
+    const draft = draftLine(ld, { calendars: [{ id: 'A', name: 'All', ranges: [['20260105', '20260201']] }] });
+    expect(draft.tree.sets.map((s) => columnCounts(draft, s))).toEqual([null, null]); // forks: no columns yet
+    for (const s of draft.tree.sets) expect(stackBranches(draft.tree, s)).toBe(true);
+    expect(draft.tree.sets.map((s) => [s.name, columnCounts(draft, s)])).toEqual([
+      ['Outbound', { 'as-is': 24, merge: 18, join: 12, numbers: 12 }],
+      ['Inbound', { 'as-is': 8, merge: 8, join: 8, numbers: 4 }],
+    ]);
   });
 });

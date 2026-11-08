@@ -310,9 +310,10 @@ const codeOf = (weekdays) => /** @type {string} */ (dayCodeFor(new Set(weekdays)
  * A settled set's grid: its rows (a stop where any trip waits gets an arrival and a departure row) and its columns, after the
  * Transform. Each column lists the instances it holds.
  * @param {LineDraft} draft @param {import('./tree.js').TreeSet} set @param {Transform} transform
- * @param {{ stopName?: (quay: string) => string | undefined }} [opts]
+ * @param {{ stopName?: (quay: string) => string | undefined, ignoreTripNo?: boolean }} [opts] ignoreTripNo: merge as if the trips had no
+ *   trip numbers (to tell whether they are what keeps columns apart)
  */
-export function setGrid(draft, set, transform, { stopName } = {}) {
+export function setGrid(draft, set, transform, { stopName, ignoreTripNo = false } = {}) {
   const { rows, rowsOf } = setRows(draft.tree, set);
   const insts = setInstances(draft, set).filter((i) => rowsOf.has(i.pid));
   // Waiting stops
@@ -375,7 +376,7 @@ export function setGrid(draft, set, transform, { stopName } = {}) {
     /** @type {Map<string, typeof cols[number]>} */
     const merged = new Map();
     for (const c of cols) {
-      const key = JSON.stringify([transform === 'join' ? '' : c.col.dayCode, c.col.note, c.col.tripNo, c.col.cells, c.col.dest, c.col.dests]);
+      const key = JSON.stringify([transform === 'join' ? '' : c.col.dayCode, c.col.note, ignoreTripNo ? '' : c.col.tripNo, c.col.cells, c.col.dest, c.col.dests]);
       const into = merged.get(key);
       if (!into) { merged.set(key, c); continue; }
       into.instances.push(...c.instances);
@@ -396,10 +397,15 @@ export function setGrid(draft, set, transform, { stopName } = {}) {
 /** The index of the first call that is served (not passed). @param {Call[]} calls */
 const firstServed = (calls) => calls.findIndex((c) => (c.alight || c.board) && (c.dep || c.arr));
 
-/** How many columns a set gets with each Transform (only settled sets have columns). @param {LineDraft} draft @param {import('./tree.js').TreeSet} set */
+/**
+ * How many columns a set gets with each Transform (only settled sets have columns), and `numbers`: how many Merge identical
+ * would give if the trips had no trip numbers (fewer than `merge`: trip numbers keep identical trips apart).
+ * @param {LineDraft} draft @param {import('./tree.js').TreeSet} set
+ */
 export function columnCounts(draft, set) {
   if (!isSettled(draft.tree, set)) return null;
-  return { 'as-is': setGrid(draft, set, 'as-is').grid.cols.length, merge: setGrid(draft, set, 'merge').grid.cols.length, join: setGrid(draft, set, 'join').grid.cols.length };
+  const n = (/** @type {Transform} */ tf, ignoreTripNo = false) => setGrid(draft, set, tf, { ignoreTripNo }).grid.cols.length;
+  return { 'as-is': n('as-is'), merge: n('merge'), join: n('join'), numbers: n('merge', true) };
 }
 
 /**

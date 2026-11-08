@@ -5,6 +5,8 @@ import { suggestCalendars } from '../../../src/core/import/calendars.js';
 import { planImport, resolveOrg } from '../../../src/core/import/plan.js';
 import { parseERN } from '../../../src/core/ern/parse.js';
 import { SIMPLE_SHARED, SIMPLE_LINE } from '../../fixtures/import/simple.js';
+import { BRANCHES_SHARED, BRANCHES_LINE } from '../../fixtures/import/branches.js';
+import { stackBranches } from '../../../src/core/import/route-state.js';
 import { registerCompanies } from '../../fixtures/orgs.js';
 
 const register = registerCompanies();
@@ -103,6 +105,18 @@ describe('what Import writes', () => {
       delivery: { name: 'Test', codespace: 'TST' }, uuid: () => 'uuid-1' });
     const rs = parseERN(out.lines[0].text);
     expect(rs.tableSets.map((/** @type {any} */ s) => [s.name, s.operator])).toEqual([['Outbound', ''], ['Inbound · Fjord AS', fjord.operator?.id]]);
+  });
+
+  it('writes each line with its own Transform', () => {
+    const cal = { id: 'cal-all', name: 'Januar', ranges: /** @type {[string, string][]} */ ([['20260105', '20260201']]) };
+    const branches = draftLine(readLine(readShared([BRANCHES_SHARED]), BRANCHES_LINE, 'b.xml'), { calendars: [cal] });
+    for (const s of branches.tree.sets) stackBranches(branches.tree, s);
+    const simple = draftLine(batch().ld, { calendars: [cal] });
+    const columns = (/** @type {any} */ transform) => planImport({ drafts: [branches, simple], transform, newCalendars: [cal], calendars: [], companies: [],
+      attach: [], networks: [], brandings: [], delivery: { name: 'Test', codespace: 'TST' }, uuid: () => 'uuid-1' })
+      .lines.map((l) => { const rs = parseERN(l.text); return rs.periods.map((/** @type {any} */ p) => rs.grids[`${p.id}:${p.setId}`].cols.length); });
+    expect(columns('as-is')).toEqual([[24, 8], [2, 1]]);
+    expect(columns((/** @type {any} */ d) => (d === branches ? 'join' : 'merge'))).toEqual([[12, 8], [2, 1]]);
   });
 
   it('finds the Nepos organisation of an incoming one: the batch\'s choice first, then what the project knows', () => {

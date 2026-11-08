@@ -23,15 +23,18 @@
  * 5. **A line (transformer).** `draftLine(ld, { calendars, labels, orgName })` → a `LineDraft`: the line's trips
  *    (`ImportTrip`, with problems), `instances` (a trip once per calendar group it runs in), and `tree`: the initial table
  *    sets (direction or Route × calendar group × own submode/operator), each a `TreeSet` with a layout of blocks.
- *    Tree operations for the screen (tree.js): `validGaps`, `tryMove` (stack within a set), `moveToSet` (stack at a gap
- *    of another set, or merge into it with gapPath null), `newSetFrom` (the dashed box), `isSettled`, `setRows`,
- *    `hasWarnBlock`. Blocks: { keys, pids, tone (0 = all patterns, black), warn }; `tree.pats.get(pid).trips` for badges;
- *    stop names via the draft's trips' calls (`call.key` → `call.name`). A set's calendars follow its trips:
- *    `setCalendars(draft, set)`.
- *    Transform: `columnCounts(draft, set)` → { 'as-is', merge, join } for a settled set; `setGrid(draft, set, transform)` →
- *    the Nepos grid (rows, columns with day code and own dates) and which instances each column holds.
- *    Check: `lineIssues(draft, ctx)` → red and amber issues as data (codes in issues.js); `statusOf(issues)`.
- * 6. **Import.** `toRouteState(draft, { transform, orgId, orgName, network, brandingId, stopName, quayPosition })` →
+ *    Tree operations for the screen (tree.js): `validGaps`, `tryMove` (stack within a set), `stackFork` (stack one fork's
+ *    branches in the order shown), `moveToSet` (stack at a gap of another set, or merge into it with gapPath null),
+ *    `newSetFrom` (the dashed box), `isSettled`, `setRows`, `hasWarnBlock`. Blocks: { keys, pids, tone (0 = all patterns,
+ *    black), warn }; `tree.pats.get(pid).trips` for badges; stop names via the draft's trips' calls (`call.key` →
+ *    `call.name`). A set's calendars follow its trips: `setCalendars(draft, set)`.
+ *    Transform: `columnCounts(draft, set)` → { 'as-is', merge, join, numbers } for a settled set (numbers: Merge identical
+ *    without trip numbers); `setGrid(draft, set, transform)` → the Nepos grid (rows, columns with day code and own dates)
+ *    and which instances each column holds.
+ *    Check: `lineIssues(draft, ctx)` → red and amber issues as data (codes in issues.js); `statusOf(issues)`;
+ *    `lineFacts(draft)` → the line's signs, notices, trip numbers and drawn routes as they will land.
+ * 6. **Import.** `planImport` (plan.js) takes one Transform for every line or a function giving each line's own.
+ *    `toRouteState(draft, { transform, orgId, orgName, network, brandingId, stopName, quayPosition })` →
  *    `{ rs, links, unsettled, linkStats }`: `rs` for `serializeERN(rs, newUuid)`, `links` for data/links/<code>.json
  *    (status 'imported'). Calendars to write: the batch's new ones that a line uses.
  *
@@ -48,7 +51,8 @@ export { listLines, isSharedFile } from './dataset.js';
 export { readShared, readLine, lookup } from './read.js';
 export { dayTypeDates, tripDays, datedIndex } from './days.js';
 export { suggestCalendars, suggestFromPeriods, linePeriods, calendarCoverage } from './calendars.js';
-export { validGaps, tryMove, moveToSet, newSetFrom, isSettled, setRows, hasFork, hasWarnBlock, flatten, findBlock, fitsSet } from './tree.js';
+export { validGaps, tryMove, stackFork, moveToSet, newSetFrom, isSettled, setRows, hasFork, hasWarnBlock, flatten, findBlock, fitsSet } from './tree.js';
+export { lineFacts } from './facts.js';
 export { draftLine, importTrips, setGrid, setCalendars, setInstances, columnCounts, dayMismatches, ENGLISH_LABELS } from './lines.js';
 export { toRouteState, stackBranches, importedLinks } from './route-state.js';
 export { lineIssues, calendarIssues, statusOf } from './issues.js';

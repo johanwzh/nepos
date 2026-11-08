@@ -24,10 +24,11 @@ import { allNetworks } from './networks.js';
 /**
  * @typedef {{ shared: import('../core/import/read.js').Scope, lines: import('../core/import/read.js').LineData[],
  *   tripDates: Map<string, { key: string, dates: string[] }[]>, newCals: Calendar[], savedCals: string[], attach: Attachment[],
- *   leftOut: Set<string>, transform: import('../core/import/lines.js').Transform, view: BatchView, calendar: string | null,
- *   drafts: Map<string, { key: string, draft: LineDraft }>, arranged: Set<string>, written: Set<string> }} Batch
+ *   leftOut: Set<string>, transform: import('../core/import/lines.js').Transform, transforms: Map<string, import('../core/import/lines.js').Transform>,
+ *   view: BatchView, calendar: string | null, drafts: Map<string, { key: string, draft: LineDraft }>, arranged: Set<string>, written: Set<string> }} Batch
  *   tripDates: per line, its trips' dates (for the calendar step); newCals: the batch's own calendars (suggested or made
- *   here); savedCals: project calendars picked for the batch; calendar: the new calendar open in the step's editor;
+ *   here); savedCals: project calendars picked for the batch; transform: the batch's default, transforms: a line's own choice
+ *   (made in its transformer); calendar: the new calendar open in the step's editor;
  *   arranged: lines whose table sets the user has changed (a change of calendars rebuilds them, so it asks first);
  *   written: lines an Import has written already (it failed later on): done, never written again
  */
@@ -109,7 +110,7 @@ export async function startBatch() {
       const same = app.calendars.find((c) => daysOf(c) === daysOf(s));
       if (same) { if (!savedCals.includes(same.id)) savedCals.push(same.id); } else newCals.push(s);
     }
-    imp.batch = { shared, lines, tripDates, newCals, savedCals, attach: [], leftOut: new Set(), transform: 'merge',
+    imp.batch = { shared, lines, tripDates, newCals, savedCals, attach: [], leftOut: new Set(), transform: 'merge', transforms: new Map(),
       view: { kind: 'list' }, calendar: null, drafts: new Map(), arranged: new Set(), written: new Set() };
     imp.batch.calendar = imp.batch.newCals[0]?.id ?? null;
     imp.stage = 'batch';
@@ -200,6 +201,19 @@ export function draftOf(id) {
   const draft = draftLine(ld, { calendars: cals, labels: labels(), orgName: (x) => orgFor(x)?.name ?? x });
   b.drafts.set(id, { key, draft });
   return draft;
+}
+
+/** How a line's trips become columns: its own choice, else the batch's. @param {string} id @returns {import('../core/import/lines.js').Transform} */
+export const transformOf = (id) => imp.batch?.transforms.get(id) ?? imp.batch?.transform ?? 'merge';
+
+/** @param {string} id @param {import('../core/import/lines.js').Transform} transform */
+export function setTransform(id, transform) {
+  imp.batch?.transforms.set(id, transform);
+}
+
+/** The user arranged a line's table sets: a change of calendars, which rebuilds them, asks first. @param {string} id */
+export function markArranged(id) {
+  imp.batch?.arranged.add(id);
 }
 
 /** The Nepos organisation of an incoming one: the batch's choice, else what the project knows (read live). @param {string} incomingId */
@@ -297,7 +311,7 @@ export function importPlan() {
   const drafts = /** @type {LineDraft[]} */ (importedLines().map((ld) => draftOf(ld.line.id)).filter(Boolean));
   const info = (/** @type {string} */ q) => quayInfo.get(q) ?? null;
   return planImport({
-    drafts, transform: imp.batch?.transform ?? 'merge', newCalendars: imp.batch?.newCals ?? [], calendars: app.calendars, companies: app.orgs,
+    drafts, transform: (draft) => transformOf(draft.line.id), newCalendars: imp.batch?.newCals ?? [], calendars: app.calendars, companies: app.orgs,
     attach: imp.batch?.attach ?? [], networks: [...allNetworks().values()], brandings: app.brandings,
     delivery: { name: app.meta?.name ?? '', codespace: app.meta?.codespace ?? '' }, uuid: () => crypto.randomUUID(),
     stopName: (q) => info(q)?.stopPlaceName || undefined,

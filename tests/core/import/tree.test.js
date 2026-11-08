@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { build, common, topo, newTree, addSet, findBlock, tryMove, moveToSet, newSetFrom, validGaps, setRows, isSettled, hasFork, flatten, hasWarnBlock } from '../../../src/core/import/tree.js';
+import { build, common, topo, newTree, addSet, findBlock, tryMove, moveToSet, newSetFrom, validGaps, setRows, isSettled, hasFork, flatten, hasWarnBlock, stackFork } from '../../../src/core/import/tree.js';
 
 const fx = JSON.parse(readFileSync(new URL('../../fixtures/import/pattern-lines.json', import.meta.url), 'utf8'));
 
@@ -158,6 +158,37 @@ describe('moving trips between table sets', () => {
     expect(set?.direction).toBe('outbound');
     expect(a.pids.some((p) => pids.includes(p))).toBe(false);
     expect(setRows(tree, a).broken).toEqual([]);
+  });
+
+  it('stacks one fork\'s branches in the order shown, its inner forks too, when the trips\' stop order allows it', () => {
+    const { tree, set } = lineTree(0, 'outbound');
+    const fork = set.layout.findIndex((it) => 'cols' in it);
+    const inner = /** @type {any} */ (set.layout[fork]).cols[0].findIndex((/** @type {any} */ it) => 'cols' in it);
+    // the inner fork alone: C then B, under A; the outer fork stays
+    expect(stackFork(tree, set.id, [fork, 0], inner, true)).toBe(true);
+    expect(shape(tree, set.layout)).toEqual(['*', '*', { fork: [['A', 'C', 'B'], ['D']] }, '*']);
+    // a look first changes nothing
+    expect(stackFork(tree, set.id, [], fork, false)).toBe(true);
+    expect(hasFork(set.layout)).toBe(true);
+    expect(stackFork(tree, set.id, [], fork, true)).toBe(true);
+    expect(shape(tree, set.layout)).toEqual(['*', '*', 'A', 'C', 'B', 'D', '*']);
+    expect(isSettled(tree, set)).toBe(true);
+    // not a fork
+    expect(stackFork(tree, set.id, [], 0, true)).toBe(false);
+  });
+
+  it('will not stack a fork in an order its trips cannot run', () => {
+    const tree = newTree();
+    // pattern a runs x then y, but the fork shows y's branch first
+    tree.pats.set('a', { keys: ['x', 'y'], own: '|', trips: 1 });
+    const set = addSet(tree, { name: 's' }, ['a']);
+    tree.blocks.set(91, { keys: ['y'], pids: ['a'], tone: 1, warn: false });
+    tree.blocks.set(92, { keys: ['x'], pids: ['a'], tone: 2, warn: false });
+    set.layout = [{ cols: [[{ b: 91 }], [{ b: 92 }]] }];
+    const before = JSON.stringify(set.layout);
+    expect(stackFork(tree, set.id, [], 0, false)).toBe(false);
+    expect(stackFork(tree, set.id, [], 0, true)).toBe(false);
+    expect(JSON.stringify(set.layout)).toBe(before);
   });
 
   it('offers the gaps in the block\'s own set that keep its trips\' stop order', () => {
