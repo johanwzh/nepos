@@ -19,6 +19,7 @@ import { NORDIC_MODES } from '../core/modes.js';
 import { modeLabel } from '../i18n/modes.js';
 import { getLang } from '../i18n/strings.js';
 import { refreshRegister } from './org-register.js';
+import { tableSetOperatorIds } from '../core/set-own.js';
 
 /**
  * @typedef {import('../project/brandings-store.js').Branding} Branding
@@ -73,12 +74,12 @@ function tagUsage(kind) {
 }
 
 // ─── Use ────────────────────────────────────────────────────────────────────
-/** How many route files name each ID, in #SEK (organisations) or #MRK (brands; #BRA in older files). */
+/** How many route files name each ID, in #SEK (organisations; also a table set's own operator) or #MRK (brands; #BRA in older files). */
 function usage() {
   /** @type {Map<string, number>} */
   const count = new Map();
   for (const r of app.routes) {
-    const ids = new Set([...r.text.matchAll(/^[ \t]*#(?:SEK|MRK|BRA);([^;\r\n]*)/gm)].map((m) => m[1].trim()));
+    const ids = new Set([...[...r.text.matchAll(/^[ \t]*#(?:SEK|MRK|BRA);([^;\r\n]*)/gm)].map((m) => m[1].trim()), ...tableSetOperatorIds(r.text)]);
     for (const id of ids) count.set(id, (count.get(id) ?? 0) + 1);
   }
   return count;

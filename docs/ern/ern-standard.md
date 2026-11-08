@@ -178,8 +178,12 @@ Route pattern record. One per route pattern: a named set of tables, such as Berg
 | 5 | text | `even` or `odd`: numbers limited to that parity (block trips step by two). Empty = either. |
 | 6 | int | `1` = warn about duplicate trip numbers in the table set. |
 | 7 | int | `1` = warn about duplicate trip numbers in the line. |
+| 8 | text | Submode of the route pattern's trips, a NeTEx submode value of the line's transport mode (for example `schoolBus` on a bus line). Optional; empty = the line's own submode. |
+| 9 | text | Operator of the route pattern's trips, a full organisation ID of the operator role (for example `NOG:Operator:123`). Optional; empty = the line's operator. |
 
-Fields 2–7 (backlog 83, Nepos 2.6.4) are optional and written only when set; a reader that does not know them ignores them. A trip's number (`#TTC`) is stored as typed; the number exported is prefix + the typed digits padded to field 3 + the block digits.
+Fields 2–7 (Nepos 2.6.4) and 8–9 (Nepos 2.7) are optional and written only when set; a reader that does not know them ignores them. A field is written empty when a later one is set. A trip's number (`#TTC`) is stored as typed; the number exported is prefix + the typed digits padded to field 3 + the block digits.
+
+Fields 8–9 let one line carry trips that differ from it in submode or operator, never in transport mode. The submode must be one of the line's mode that is routed the same way as the line's own submode (a water taxi is a ferry, other taxis go by road). In NeTEx each ServiceJourney of such a route pattern gets `TransportMode` (the line's) and `TransportSubmode`, and/or an `OperatorRef`; a value the line has anyway is not repeated.
 
 ### #UID
 

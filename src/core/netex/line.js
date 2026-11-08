@@ -91,6 +91,12 @@ export function genLineXml(routeCode, rs, data, { timestamp } = {}) {
         const setKey = set.uid && UUID_PATTERN.test(set.uid) ? set.uid : `${routeCode}-${di}`;
         const routeId = `${cs}:Route:${setKey}`;
         let jpN = 0;
+        // The set's own submode (the line's mode, another submode) and operator, on each of its ServiceJourneys; a value the
+        // line has anyway is not repeated
+        const setSub = set.submode && set.submode !== lineSub ? set.submode : '';
+        const setModeEl = setSub ? `\n        <TransportMode>${lineMode}</TransportMode>\n        <TransportSubmode>\n          <${submodeElement(lineMode)}>${xe(setSub)}</${submodeElement(lineMode)}>\n        </TransportSubmode>` : '';
+        const setOper = set.operator ? data.orgFor({ orgId: set.operator }, 'Operator') : null;
+        const setOperEl = setOper && setOper.id !== operOut?.id ? `\n        <OperatorRef ref="${xe(setOper.id)}"/>` : '';
 
         // Collect all columns across all periods for this direction
         // to find unique JPs
@@ -183,8 +189,8 @@ export function genLineXml(routeCode, rs, data, { timestamp } = {}) {
                     // fixed line where every trip is booked is delivered: the line's booking on every trip without its own
                     const fspEls = bookingElements(col.booking ?? rs.booking, '          ');
                     const fsp = fspEls ? `\n        <FlexibleServiceProperties id="${cs}:FlexibleServiceProperties:${uuid5(`${sjId}|booking`)}" version="1">\n${fspEls}\n        </FlexibleServiceProperties>` : '';
-                    sjs.push(`      <ServiceJourney id="${sjId}" version="1"${pubAttr}>${sjPriv}
-        <JourneyPatternRef ref="${jpId}" version="1"/>${sjVeh}${sjTrain}
+                    sjs.push(`      <ServiceJourney id="${sjId}" version="1"${pubAttr}>${sjPriv}${setModeEl}
+        <JourneyPatternRef ref="${jpId}" version="1"/>${sjVeh}${setOperEl}${sjTrain}
         <passingTimes>${ptXml}
         </passingTimes>${fsp}
       </ServiceJourney>`);

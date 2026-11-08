@@ -5,6 +5,7 @@ import { refreshAll, runAction } from './shell.js';
 import { fetchOrgRegister } from '../services/org-register.js';
 import { refreshCopy, pruneCopy, findRole, addToCopy } from '../core/orgs.js';
 import { writeOrgs } from '../project/orgs-store.js';
+import { tableSetOperatorIds } from '../core/set-own.js';
 
 export const REGISTER_KEY = 'nepos.orgRegister';
 let loading = false;
@@ -49,13 +50,31 @@ async function saveCopy(next) {
   await runAction(() => writeOrgs(fs, next));
 }
 
+/**
+ * Put a picked company's role in the project's copy, like picking it on a line — unless the copy could not be read, which
+ * is never overwritten. @param {import('../core/orgs.js').Company} company @param {'authority' | 'operator'} role
+ */
+export function addToProjectCopy(company, role) {
+  const fs = app.fs;
+  const next = addToCopy(app.orgs, company, role);
+  if (fs && !app.orgsError && next !== app.orgs) {
+    app.orgs = next;
+    void runAction(() => writeOrgs(fs, next));
+  }
+}
+
 /** Organisation IDs the project's lines use: every saved route file, the open line and parked unsaved lines. */
 function usedOrgIds() {
   /** @type {Set<string>} */
   const used = new Set();
-  for (const r of app.routes) for (const m of r.text.matchAll(/^[ \t]*#SEK;([^;\r\n]*)/gm)) used.add(m[1].trim());
-  for (const s of app.routeState?.sek ?? []) used.add(String(s.orgId));
-  for (const d of app.drafts?.values() ?? []) for (const s of d.sek ?? []) used.add(String(s.orgId));
+  for (const r of app.routes) {
+    for (const m of r.text.matchAll(/^[ \t]*#SEK;([^;\r\n]*)/gm)) used.add(m[1].trim());
+    for (const id of tableSetOperatorIds(r.text)) used.add(id); // a table set's own operator
+  }
+  for (const rs of [app.routeState, ...(app.drafts?.values() ?? [])]) {
+    for (const s of rs?.sek ?? []) used.add(String(s.orgId));
+    for (const set of rs?.tableSets ?? []) if (set.operator) used.add(String(set.operator));
+  }
   return used;
 }
 

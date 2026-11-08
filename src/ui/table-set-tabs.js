@@ -13,6 +13,23 @@ import { placeMenu } from './place-menu.js';
 import { switchTableSet, isRouteReadOnly, storeGrid } from './route-editor.js';
 import { toggleDestColumns, destColumnsOpen, onDestToggle } from './dest-columns.js';
 import { toggleMarey, mareyOn } from './marey-view.js';
+import { openModeMenu } from './mode-menu.js';
+import { createOrgPicker } from './org-picker.js';
+import { modeIconSvg } from './mode-icons.js';
+import { addToProjectCopy } from './org-register.js';
+import { modeLabel, submodeLabel } from '../i18n/modes.js';
+import { findRole } from '../core/orgs.js';
+import { setSubmodeChoices } from '../core/set-own.js';
+
+const langOf = () => (app.settings.lang === 'en' ? 'en' : 'no');
+/** The organisation's name, from the register or the project's copy, else `fallback` (a name a line stored), else its ID. @param {string} id @param {string} [fallback] */
+const orgName = (id, fallback) => findRole(app.orgRegister?.companies ?? [], id)?.company.name ?? findRole(app.orgs, id)?.company.name ?? (fallback || id);
+/** What a table set that differs from its line has of its own, as words: its submode and its operator. @param {any} rs @param {any} set */
+function ownWords(rs, set) {
+  const sub = set.submode && set.submode !== rs.submode ? submodeLabel(set.submode, langOf()) : '';
+  const lineOperator = (rs.sek ?? []).find((/** @type {any} */ s) => s.isOperator)?.orgId;
+  return [sub, set.operator && set.operator !== lineOperator ? orgName(set.operator) : ''].filter(Boolean).join(' · ');
+}
 
 export function renderTableSetTabs() {
   const el = $('ts-tabs');
@@ -34,6 +51,17 @@ export function renderTableSetTabs() {
     tab.addEventListener('click', () => { if (set.id !== rs.activeSet) switchTableSet(set.id); });
     tab.addEventListener('dblclick', (e) => { if (!ro && !/** @type {Element} */ (e.target).closest('.ts-del')) openEditDialog(set.id); });
     tab.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!ro) openTabMenu(set.id, e.clientX, e.clientY); });
+    // A set with a submode of its own (a school bus set on a local bus line) shows that submode's icon; its submode and
+    // operator are the tab's tooltip
+    if (set.submode && rs.mode && set.submode !== rs.submode) {
+      const icon = document.createElement('span');
+      icon.className = 'ts-sub';
+      icon.title = submodeLabel(set.submode, langOf());
+      icon.innerHTML = modeIconSvg(rs.mode, set.submode);
+      tab.appendChild(icon);
+    }
+    const words = ownWords(rs, set);
+    if (words) tab.title = words;
     tab.appendChild(name);
     if (set.direction) {
       const dir = document.createElement('span');
@@ -132,8 +160,53 @@ function showNumberingExample() {
   ex.textContent = n.gen ? t('tnsExample', real, `${blockTripNo('7', n, 1)}, ${blockTripNo('7', n, 2)} …`) : t('tnsExample', real, '—');
 }
 
-/** The edit dialog: the set's name and direction. @param {number} setId */
+/** What the open Edit dialog has chosen for the set's own submode and operator; stored on OK. @type {{ submode: string, operator: string, picked: import('../core/orgs.js').Company | null }} */
+let own = { submode: '', operator: '', picked: null };
+
+/** The line's own submode (else its mode) as words, for "same as the line". @param {any} rs */
+const lineSubmodeWords = (rs) => (rs.submode ? submodeLabel(rs.submode, langOf()) : modeLabel(rs.mode, langOf()));
+
+/** Show the dialog's submode and operator choices as they stand. @param {any} rs */
+function drawOwn(rs) {
+  const sub = /** @type {HTMLButtonElement} */ ($('tse-sub'));
+  sub.disabled = !rs.mode; // the mode is the line's: without one there is nothing to choose from
+  sub.innerHTML = rs.mode ? `${modeIconSvg(rs.mode, own.submode || rs.submode)} ` : '';
+  sub.append(rs.mode ? (own.submode ? submodeLabel(own.submode, langOf()) : t('tsoSame', lineSubmodeWords(rs))) : t('tsoNeedMode'));
+
+  const lineOp = (rs.sek ?? []).find((/** @type {any} */ s) => s.isOperator);
+  const hit = own.operator ? findRole(app.orgRegister?.companies ?? app.orgs, own.operator) : null;
+  const known = hit && hit.role === 'operator' ? hit : null;
+  const box = $('tse-op');
+  box.innerHTML = '';
+  box.appendChild(createOrgPicker({
+    role: 'operator', currentId: own.operator, currentName: known?.company.name ?? orgName(own.operator),
+    projectCompanies: app.orgs, registerCompanies: app.orgRegister?.companies ?? [],
+    invalid: own.operator && !known ? t('orgNotInRegister') : '', disabled: false,
+    emptyLabel: lineOp ? t('tsoSame', orgName(String(lineOp.orgId), lineOp.name)) : t('tsoSameNone'),
+    onPick: (company) => {
+      const id = company.operator?.id ?? '';
+      own.operator = id === lineOp?.orgId ? '' : id; // the line's own operator is "same as the line"
+      own.picked = own.operator ? company : null;
+      drawOwn(rs);
+    },
+  }));
+  $('tse-op-clear').hidden = !own.operator;
+}
+
+/** The submode menu: the line's mode's submodes, "same as the line" first. */
+function openOwnSubmodeMenu() {
+  const rs = app.routeState;
+  if (!rs?.mode) return;
+  openModeMenu($('tse-sub'), {
+    mode: rs.mode, submode: own.submode, lang: langOf(), noneLabel: t('tsoSame', lineSubmodeWords(rs)),
+    submodes: setSubmodeChoices(rs.mode, rs.submode, own.submode).filter((s) => s !== rs.submode), // the line's own is the first row
+    onPick: (_mode, sub) => { own.submode = sub; drawOwn(rs); },
+  });
+}
+
+/** The edit dialog: the set's name, direction, own submode and operator, and trip numbers. @param {number} setId */
 export function openEditDialog(setId) {
+  if (isRouteReadOnly()) return; // a damaged line cannot be saved; a problem in the list leads here too
   const rs = app.routeState;
   const set = rs?.tableSets.find((/** @type {any} */ x) => x.id === setId);
   if (!set) return;
@@ -145,6 +218,9 @@ export function openEditDialog(setId) {
   const dir = /** @type {HTMLSelectElement} */ ($('tse-dir'));
   dir.innerHTML = ['', ...DIRECTION_TYPES].map((d) => `<option value="${d}">${t(d ? `dir_${d}` : 'dirNone')}</option>`).join('');
   dir.value = set.direction ?? '';
+  // what the line has anyway is "same as the line"
+  own = { submode: set.submode === rs.submode ? '' : set.submode ?? '', operator: set.operator && set.operator === rs.sek?.find((/** @type {any} */ s) => s.isOperator)?.orgId ? '' : set.operator ?? '', picked: null };
+  drawOwn(rs);
   fillNumbering(set.numbering);
   dlg.showModal();
   name.focus();
@@ -160,6 +236,9 @@ function applyEditDialog() {
   if (!name.value.trim()) { name.classList.add('invalid'); return; }
   set.name = name.value.trim();
   set.direction = /** @type {HTMLSelectElement} */ ($('tse-dir')).value;
+  set.submode = own.submode;
+  set.operator = own.operator;
+  if (own.picked) addToProjectCopy(own.picked, 'operator'); // as when the line's operator is picked
   const n = readNumberingForm();
   set.numbering = isNumbering(n) ? n : null;
   dlg.close();
@@ -206,6 +285,8 @@ export function initTableSetTabs() {
     else if (target.id === 'ts-dlg-cancel') $('ts-dlg').close();
     else if (target.id === 'tse-ok') applyEditDialog();
     else if (target.id === 'tse-cancel') $('tse-dlg').close();
+    else if (target.closest?.('#tse-sub')) openOwnSubmodeMenu();
+    else if (target.id === 'tse-op-clear') { own.operator = ''; own.picked = null; if (app.routeState) drawOwn(app.routeState); }
     else if (target.closest?.('#ts-menu .gci')) {
       const id = Number($('ts-menu').dataset.set);
       const rs = app.routeState;

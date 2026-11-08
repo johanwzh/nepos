@@ -111,7 +111,8 @@ export function goToProblem(issue) {
   // The line's booking: its button at the end of the line's note bar
   if (c.startsWith('booking-') && issue.detail === 'line') { const el = /** @type {HTMLElement | null} */ (document.querySelector('#kom-bar .kom-booking')); el?.focus(); markHere(el, fix); return; }
   goToPlace(issue);
-  if (c === 'table-set-name') { const w = /** @type {any} */ (issue.where); if (w?.setId != null) openEditDialog(w.setId); return; }
+  // the table set's name, own submode and operator are all fixed in its Edit dialog
+  if (c === 'table-set-name' || c === 'set-submode' || c === 'set-operator') { const w = /** @type {any} */ (issue.where); if (w?.setId != null) openEditDialog(w.setId); return; }
   if (c === 'no-period' || c === 'no-calendar' || c.startsWith('calendar-')) { markHere(document.getElementById('cal-add') ?? document.querySelector('.cal-chip'), c === 'no-calendar' ? fill : fix); return; }
   if (c.startsWith('dest-')) {
     const first = grid.cols[col] ? servedRows(grid, grid.cols[col])[0] ?? 0 : 0;

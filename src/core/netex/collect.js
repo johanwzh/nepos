@@ -61,6 +61,11 @@ export function collectNeTExData({ codespace, routes: inputRoutes, orgs: orgList
             }
         }
     }
+    /** A table set's own operator is an operator of the delivery like the line's, once one of its trips refers to it. @param {string} orgId */
+    const addSetOperator = (orgId) => {
+        const out = orgFor({ orgId }, 'Operator');
+        if (!orgs.has(`Operator:${out.id}`)) orgs.set(`Operator:${out.id}`, { ...out, role: 'Operator' });
+    };
 
     // The custom Networks the exported lines carry (backlog 132): a line whose Authority is not the Network's falls back to
     // its Authority's own Network (the export check blocks that case first). Written by name.
@@ -97,6 +102,7 @@ export function collectNeTExData({ codespace, routes: inputRoutes, orgs: orgList
         for (const per of rs.periods||[]) {
             const grid = rs.grids[`${per.id}:${per.setId}`]||{stops:[],cols:[]};
             const periodDays = unionDays(calendarList.filter((c) => per.calendarIds.includes(c.id)));
+            const setOperator = (rs.tableSets||[]).find((/** @type {any} */ s) => s.id === per.setId)?.operator;
             // From the same definition of a trip that genLineXml uses (journeys.js).
             for (const col of grid.cols||[]) {
                 const calls = journeyStops(grid, col);
@@ -105,6 +111,7 @@ export function collectNeTExData({ codespace, routes: inputRoutes, orgs: orgList
                 for (const seg of destSegments(grid, col)) if (seg.state === 'ok') destDispId(seg.dest);
                 const days = tripDays(periodDays, col); // the day code, then the trip's own dates
                 colDays.set(col, days);
+                if (setOperator && days.length) addSetOperator(setOperator); // a trip that runs on no day is not written
                 for (const d of days) if (!operDays.has(d)) operDays.set(d, { ntxId: `${cs}:OperatingDay:${isoDate(d)}`, date: isoDate(d) });
             }
         }

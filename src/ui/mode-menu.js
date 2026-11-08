@@ -10,9 +10,12 @@ let closeOpen = null;
 
 /**
  * @param {HTMLElement} anchor
- * @param {{ mode: string, submode: string, lang: 'no' | 'en', onPick: (mode: string, submode: string) => void }} opts
+ * @param {{ mode: string, submode: string, lang: 'no' | 'en', onPick: (mode: string, submode: string) => void,
+ *           submodes?: string[], noneLabel?: string }} opts
+ *   submodes: offer only these submodes of `mode`, with no list of modes (a table set's, whose mode is its line's);
+ *   noneLabel: what the first, empty choice says instead of "not specified"
  */
-export function openModeMenu(anchor, { mode, submode, lang, onPick }) {
+export function openModeMenu(anchor, { mode, submode, lang, onPick, submodes, noneLabel }) {
   closeOpen?.();
   const menu = document.createElement('div');
   menu.className = 'mode-menu';
@@ -20,8 +23,10 @@ export function openModeMenu(anchor, { mode, submode, lang, onPick }) {
   modes.className = 'mode-col';
   const subs = document.createElement('div');
   subs.className = 'mode-col mode-subs';
-  menu.append(modes, subs);
-  const offered = offeredModes(mode, submode); // the Nordic profile (and the line's own setting)
+  const fixed = !!submodes; // one mode: only its submodes are shown
+  if (fixed) menu.append(subs); else menu.append(modes, subs);
+  subs.classList.toggle('mode-subs-only', fixed);
+  const offered = fixed ? [{ mode, submodes: /** @type {string[]} */ (submodes) }] : offeredModes(mode, submode); // the Nordic profile (and the line's own setting)
 
   /** @param {string} m */
   const showSubs = (m) => {
@@ -33,7 +38,7 @@ export function openModeMenu(anchor, { mode, submode, lang, onPick }) {
       row.className = `mode-sub${m === mode && s === submode ? ' current' : ''}`;
       row.dataset.sub = s;
       row.innerHTML = `${modeIconSvg(m, s)} `;
-      row.append(s ? submodeLabel(s, lang) : t('submodeNone'));
+      row.append(s ? submodeLabel(s, lang) : (noneLabel ?? t('submodeNone')));
       row.addEventListener('click', () => { close(); onPick(m, s); });
       subs.appendChild(row);
     }
@@ -49,20 +54,26 @@ export function openModeMenu(anchor, { mode, submode, lang, onPick }) {
     modes.appendChild(row);
   }
 
-  const onKey = (/** @type {KeyboardEvent} */ e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  // Escape closes the menu only: inside a dialog, the browser would close that too unless the key is cancelled
+  const onKey = (/** @type {KeyboardEvent} */ e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); } };
   const onDown = (/** @type {MouseEvent} */ e) => { if (!menu.contains(/** @type {Node} */ (e.target)) && e.target !== anchor) close(); };
+  // A menu in a dialog goes with it: the keyboard can close the dialog without a click outside the menu
+  const dialog = anchor.closest('dialog');
   function close() {
     menu.remove();
     document.removeEventListener('keydown', onKey, true);
     document.removeEventListener('mousedown', onDown, true);
+    dialog?.removeEventListener('close', close);
     closeOpen = null;
   }
+  dialog?.addEventListener('close', close);
   closeOpen = close;
   document.addEventListener('keydown', onKey, true);
   document.addEventListener('mousedown', onDown, true);
   const r = anchor.getBoundingClientRect();
   menu.style.left = `${r.left}px`;
   menu.style.top = `${r.bottom + 4}px`;
-  document.body.appendChild(menu);
+  // In a modal dialog the menu must be inside it: what sits outside is behind it and cannot be clicked
+  (anchor.closest('dialog') ?? document.body).appendChild(menu);
   if (mode) showSubs(mode);
 }

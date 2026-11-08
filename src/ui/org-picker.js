@@ -8,9 +8,10 @@ import { searchCompanies } from '../core/orgs.js';
 /**
  * @param {{ role: 'authority' | 'operator', currentId: string, currentName: string,
  *           projectCompanies: Company[], registerCompanies: Company[], invalid: string,
- *           disabled: boolean, onPick: (company: Company) => void }} opts
+ *           disabled: boolean, onPick: (company: Company) => void, emptyLabel?: string }} opts
+ *   emptyLabel: what the button says while nothing is picked, instead of "Choose …"
  */
-export function createOrgPicker({ role, currentId, currentName, projectCompanies, registerCompanies, invalid, disabled, onPick }) {
+export function createOrgPicker({ role, currentId, currentName, projectCompanies, registerCompanies, invalid, disabled, onPick, emptyLabel }) {
   const root = document.createElement('div');
   root.className = `org-pick${invalid ? ' invalid' : ''}`;
   if (invalid) root.title = invalid;
@@ -23,7 +24,7 @@ export function createOrgPicker({ role, currentId, currentName, projectCompanies
   caption.textContent = t(role === 'authority' ? 'roleAuthority' : 'roleOperator');
   const name = document.createElement('span');
   name.className = 'org-pick-name';
-  name.textContent = `${invalid ? '⚠ ' : ''}${currentId ? (currentName || currentId) : t(role === 'authority' ? 'pickAuthority' : 'pickOperator')}`;
+  name.textContent = `${invalid ? '⚠ ' : ''}${currentId ? (currentName || currentId) : (emptyLabel ?? t(role === 'authority' ? 'pickAuthority' : 'pickOperator'))}`;
   const caret = document.createElement('span');
   caret.className = 'org-pick-caret';
   caret.textContent = '▾';
@@ -45,11 +46,15 @@ export function createOrgPicker({ role, currentId, currentName, projectCompanies
     pop.style.top = `${top}px`;
     pop.style.left = `${Math.max(4, Math.min(b.left, window.innerWidth - w - 4))}px`;
   };
+  /** @type {HTMLDialogElement | null} the dialog the list sits in, if any: the list goes when it closes */
+  let dialog = null;
   const close = () => {
     pop?.remove(); pop = null;
     document.removeEventListener('mousedown', outside, true);
     window.removeEventListener('resize', place);
     window.removeEventListener('scroll', place, true);
+    dialog?.removeEventListener('close', close);
+    dialog = null;
   };
   const outside = (/** @type {MouseEvent} */ e) => { if (!root.contains(/** @type {Node} */ (e.target)) && !pop?.contains(/** @type {Node} */ (e.target))) close(); };
   const pick = (/** @type {Company} */ c) => { close(); onPick(c); };
@@ -93,11 +98,14 @@ export function createOrgPicker({ role, currentId, currentName, projectCompanies
     list.className = 'org-pick-list';
     pop.append(input, list);
     pop.style.position = 'fixed';
-    document.body.appendChild(pop);
+    // In a modal dialog the list must be inside it: what sits outside is behind it and cannot be clicked
+    dialog = root.closest('dialog');
+    (dialog ?? document.body).appendChild(pop);
+    dialog?.addEventListener('close', close);
     input.addEventListener('input', () => { active = 0; render(input.value); });
     input.addEventListener('keydown', (e) => {
       e.stopPropagation(); // the grid must not act on these keys
-      if (e.key === 'Escape') { close(); btn.focus(); }
+      if (e.key === 'Escape') { e.preventDefault(); close(); btn.focus(); } // not the dialog's own Escape
       else if (e.key === 'ArrowDown') { active = Math.min(active + 1, shown.length - 1); render(input.value); e.preventDefault(); }
       else if (e.key === 'ArrowUp') { active = Math.max(active - 1, 0); render(input.value); e.preventDefault(); }
       else if (e.key === 'Enter' && shown[active]) { pick(shown[active]); e.preventDefault(); }
