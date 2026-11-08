@@ -45,6 +45,23 @@ describe('ServiceLinks in the export', () => {
     }
   });
 
+  it('imported links are exported as they are: the saved shape and Distance, like routed ones', () => {
+    const routed = build([{ code: 'r1', rs: route('r1', [1, 2, 3]) }], lines({ r1: [shape(1, 2), shape(2, 3)] }));
+    const imported = build([{ code: 'r1', rs: route('r1', [1, 2, 3]) }], lines({ r1: [shape(1, 2, 'imported'), shape(2, 3, 'imported')] }));
+    expect(imported.map((f) => f.xml)).toEqual(routed.map((f) => f.xml));
+    expect([...imported[0].xml.matchAll(/<ServiceLink id=/g)]).toHaveLength(2);
+    expect(imported[0].xml).toContain('<Distance>812</Distance>');
+    expect(imported[1].xml).toContain('<linksInSequence>');
+  });
+
+  it('an imported link with a moved Quay is out of date, like a routed one: the pattern gets no links', () => {
+    const moved = shape(2, 3, 'imported');
+    moved[1] = { ...moved[1], to: [10.78, 59.915] };
+    const [shared, line] = build([{ code: 'r1', rs: route('r1', [1, 2, 3]) }], lines({ r1: [shape(1, 2, 'imported'), moved] }));
+    expect(line.xml).not.toContain('linksInSequence');
+    expect(shared.xml).not.toContain('<serviceLinks>');
+  });
+
   it('two lines with the same pair have a ServiceLink each, each pattern refers to its own line\'s', () => {
     const routes = [{ code: 'r1', rs: route('r1', [1, 2]) }, { code: 'r2', rs: route('r2', [1, 2]) }];
     const other = shape(1, 2); other[1] = { ...other[1], distanceM: 900 };

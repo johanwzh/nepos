@@ -85,6 +85,36 @@ describe('the state of each pattern (spec "The user is in control")', () => {
     expect(s[0].saved?.trips).toEqual(['u1', 'u2']);
   });
 
+  it('imported links (a route that came with a dataset): orange, imported; once kept (a routed link) green', () => {
+    const file = accepted(p);
+    for (const key of [k('1', '2'), k('2', '3')]) file.links[key].status = 'imported';
+    const s = states(p, file);
+    expect(s[0].state).toBe('orange');
+    expect(s[0].legs.map((l) => l.state)).toEqual(['imported', 'imported']);
+    // only the first leg imported: the pattern still needs a look, the other leg is as routed
+    file.links[k('2', '3')].status = 'OK';
+    expect(states(p, file)[0].legs.map((l) => l.state)).toEqual(['imported', 'routed']);
+    file.links[k('1', '2')].status = 'OK';
+    expect(states(p, file)[0].state).toBe('green');
+  });
+
+  it('an imported link whose Quay has moved is moved: Keep deals with both', () => {
+    const moved = new Map(QUAYS);
+    const q2 = /** @type {any} */ (QUAYS.get('NSR:Quay:2'));
+    moved.set('NSR:Quay:2', { lat: q2.lat + 6 / 111320, lon: q2.lon });
+    const file = accepted(p);
+    file.links[k('1', '2')].status = 'imported';
+    expect(states(p, file, moved)[0].legs.map((l) => l.state)).toEqual(['moved', 'moved']);
+  });
+
+  it('a sized vehicle on an imported link: imported (its limits are not known), not unchecked', () => {
+    const rsTb = line([{ ...t('u1', ['0700', '0710', '0720']), vehicle: 'TB' }]);
+    const pTb = tablePatterns(rsTb, { calendars: CAL, quayInfo: QUAYS, setId: 0, vehicles: [{ name: 'TB', height: 4 }] });
+    const file = accepted(pTb);
+    for (const key of Object.keys(file.links)) { file.links[key].status = 'imported'; delete file.links[key].tiles; }
+    expect(states(pTb, file)[0].legs.map((l) => l.state)).toEqual(['imported', 'imported']);
+  });
+
   it('a Quay moved 6 m: orange, moved; Keep (reviewed at the new place) makes it green', () => {
     const moved = new Map(QUAYS);
     const q2 = /** @type {any} */ (QUAYS.get('NSR:Quay:2'));

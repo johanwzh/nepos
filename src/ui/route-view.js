@@ -24,6 +24,7 @@ import { DEFAULT_SETTINGS } from '../project/settings.js';
 import { styleUrlFor } from '../core/map-style.js';
 import { patternThumb } from '../core/pattern-thumb.js';
 import { pruneLineLinks } from '../core/route-patterns.js';
+import { hasRoute } from '../core/link-state.js';
 import { fit, KINDS } from '../core/vehicle-limits.js';
 
 /** @typedef {[number, number]} LonLat */
@@ -75,9 +76,10 @@ const km = (/** @type {number} */ m) => {
 const mins = (/** @type {number} */ s) => Math.round(s / 60);
 /** The roads of a leg, each once; OSM's "ref;name" reads "162 Ring 1". @param {string[]} roads */
 const roadList = (roads) => [...new Set(roads.map((r) => r.replace(/;/g, ' ')).filter(Boolean))].join(', ');
-const isLink = (/** @type {any} */ l) => l?.status === 'OK';
+/** A leg's saved or proposed route that can be drawn: routed, or imported (not yet kept). */
+const isLink = (/** @type {any} */ l) => hasRoute(l);
 const REASON = /** @type {Record<string, string>} */ ({ none: 'rvNone', unroutable: 'rvUnroutable', moved: 'rvMoved', changed: 'rvChanged',
-  reconfirm: 'rvReconfirm', unchecked: 'rvUnchecked' });
+  reconfirm: 'rvReconfirm', unchecked: 'rvUnchecked', imported: 'rvImported' });
 
 /** A size or limit as the UI writes it: one decimal, two where needed, the language's decimal mark. @param {number} n */
 const num = (n) => {
@@ -281,7 +283,7 @@ function drawMap() {
       // the route it would have taken without limits, red, under the proposal (92)
       const free = /** @type {any} */ (prop)?.free;
       if (free) links.push({ key: `free:${key}`, coords: free, state: 'free' });
-      const ok = isLink(l) && (prop || ['routed', 'moved', 'reconfirm', 'unchecked', 'over'].includes(legState));
+      const ok = isLink(l) && (prop || ['routed', 'moved', 'reconfirm', 'unchecked', 'over', 'imported'].includes(legState));
       /** @type {import('./map-view.js').MapLink['state']} */
       const state = key === selLeg ? 'selected' : !ok ? 'failed' : !prop && legState === 'over' ? 'free' : !prop && legState !== 'routed' ? 'stale'
         : /** @type {any} */ (l).flags?.length || closeOf(st, i).length ? 'flagged' : /** @type {any} */ (l).via?.length ? 'via' : 'routed';
@@ -435,8 +437,8 @@ function actions() {
   let html = '';
   if (st && st.pattern.keys.some(Boolean)) html += b('rv-route', 'rvRoute', !st.proposal && st.state !== 'green');
   if (st?.proposal?.legs.size) html += b('rv-accept', 'rvAccept', true);
-  // Keep: a stop that moved, or a route to reconfirm for this vehicle; never one it is over or not yet checked against
-  if (st && !st.proposal && st.legs.some((l) => l.state === 'moved' || l.state === 'reconfirm')) html += b('rv-keep', 'rvKeep');
+  // Keep: a stop that moved, a route to reconfirm for this vehicle, or an imported route; never one it is over or not yet checked against
+  if (st && !st.proposal && st.legs.some((l) => l.state === 'moved' || l.state === 'reconfirm' || l.state === 'imported')) html += b('rv-keep', 'rvKeep');
   if (app.settings.autoRoute) html += b('rv-all', 'rvUpdateAll');
   return html;
 }
@@ -540,7 +542,11 @@ function build() {
       if (el.closest('.rv-all')) enqueue(async (s) => write(s, await s.updateAll()));
     } else if (el.closest('.rv-route')) { const leg = selLeg ?? undefined; enqueue((s) => s.route(id, leg)); }
     else if (el.closest('.rv-accept')) enqueue(async (s) => write(s, await s.accept(id)));
-    else if (el.closest('.rv-keep')) enqueue(async (s) => write(s, s.keep(id)));
+    else if (el.closest('.rv-keep')) {
+      // a kept imported route has no limits yet: for a vehicle with sizes they are placed on the road data at once
+      const imported = current()?.legs.some((l) => l.state === 'imported');
+      enqueue(async (s) => { await write(s, s.keep(id)); const f = imported ? await s.checkLimits?.() : null; if (f) await write(s, f); });
+    }
     else if (el.closest('.rv-all')) enqueue(async (s) => write(s, await s.updateAll()));
   });
 }

@@ -9,7 +9,7 @@
 import { routeWithTiles } from './router-core.js';
 import { tilesForChain } from './tile-select.js';
 import { encodePolyline, decodePolyline, haversineM } from './geometry.js';
-import { MOVED_M } from '../core/link-state.js';
+import { MOVED_M, IMPORTED } from '../core/link-state.js';
 import { tablePatterns, patternStates, pruneLineLinks } from '../core/route-patterns.js';
 import { profileFor } from './profiles.js';
 import { rulesFor } from './rules.js';
@@ -305,8 +305,9 @@ export function createRoutingSession({ code, rs, setId, calendars, lineLinks, qu
     },
 
     /**
-     * Keep: the pattern's out-of-date legs are marked reviewed against today's Quay positions and road build, and a route
-     * to reconfirm is confirmed for the pattern's vehicle group (§8), so they turn green without changing a metre.
+     * Keep: the pattern's out-of-date legs are marked reviewed against today's Quay positions and road build, a route
+     * to reconfirm is confirmed for the pattern's vehicle group (§8), and an imported route becomes a routed one (status
+     * OK, nothing is routed), so they turn green without changing a metre.
      * @param {string} id @returns {LineLinks}
      */
     keep(id) {
@@ -320,11 +321,16 @@ export function createRoutingSession({ code, rs, setId, calendars, lineLinks, qu
           links[l.key] = { ...link, kept: [...new Set([...(link.kept ?? []), gk])] };
           continue;
         }
-        if (!l.key || l.state !== 'moved') continue;
-        const [a, b] = l.key.split('|').map((q) => quayInfo.get(q));
+        if (!l.key || (l.state !== 'moved' && l.state !== 'imported')) continue;
         const link = links[l.key];
-        links[l.key] = { ...link, reviewed: { built: publishedBuilt || undefined,
-          from: a?.lat != null ? [a.lon, a.lat] : link.from, to: b?.lat != null ? [b.lon, b.lat] : link.to } };
+        let next = link;
+        if (l.state === 'moved') {
+          const [a, b] = l.key.split('|').map((q) => quayInfo.get(q));
+          next = { ...next, reviewed: { built: publishedBuilt || undefined,
+            from: a?.lat != null ? [a.lon, a.lat] : link.from, to: b?.lat != null ? [b.lon, b.lat] : link.to } };
+        }
+        // an imported route that has also moved is reviewed at the new place above, and kept as well
+        links[l.key] = next.status === IMPORTED ? { ...next, status: 'OK' } : next;
       }
       file = { ...file, links };
       return file;

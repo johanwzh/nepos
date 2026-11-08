@@ -108,6 +108,15 @@ describe('the export probe on routed links (2.6)', () => {
     expect(stats.linkKm).toBeCloseTo(1.6, 1);
   });
 
+  it('an export with imported links is clean too: the probe checks the saved shape and Distance whatever the link\'s status', () => {
+    const imported = new Map([['50', { version: 1, line: '50', snaps: {}, links: Object.fromEntries([link('1', '2'), link('2', '3')].map(([key, l]) => [key, { .../** @type {any} */ (l), status: 'imported' }])) }]]);
+    const files = new Map(buildNeTExFiles({ codespace: 'TST', deliveryName: 'Test', routes: [{ code: '50', rs: parseERN(text) }], orgs: [], calendars, links: /** @type {any} */ (imported), quayInfo }).map((f) => [f.name, f.xml]));
+    const { errors, stats } = probeExport({ files, project: { ...project, links: imported } });
+    expect(errors).toEqual([]);
+    expect(stats.links).toBe(2);
+    expect(stats.linkKm).toBeCloseTo(1.6, 1);
+  });
+
   it('catches a link that does not start at its stop', () => {
     const { errors } = probeExport({ files: edit(/-shared\.xml$/, /count="3">59\.910000 10\.750000/, 'count="3">59.920000 10.750000'), project: withLinks });
     expect(errors.some((e) => /starts \d+ m from its stop/.test(e))).toBe(true);

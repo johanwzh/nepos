@@ -19,6 +19,16 @@ import { haversineM } from '../routing/geometry.js';
  *   around?: import('./vehicle-limits.js').LimitAt[], kept?: string[] }} SavedLink
  */
 
+/**
+ * status 'OK': routed by Nepos's router (or imported and then kept). 'imported': a route that came with a NeTEx dataset
+ * (its ServiceLink): drawn and exported as it is, but not made by the router, so shown as a warning until the user
+ * keeps it (it becomes 'OK' without routing) or routes it again (the new route replaces it).
+ */
+export const IMPORTED = 'imported';
+
+/** Has a saved route to draw and export: routed here or imported. @param {{ status?: string } | null | undefined} s */
+export const hasRoute = (s) => s?.status === 'OK' || s?.status === IMPORTED;
+
 /** A Quay moved further than this (NSR) makes the link out of date. */
 export const MOVED_M = 5;
 
@@ -45,7 +55,7 @@ export function linkMoved(key, s, quays) {
   return quayMoved(key, r?.from || r?.to ? { ...s, from: r.from ?? s.from, to: r.to ?? s.to } : s, quays);
 }
 
-/** Exported as a ServiceLink: routed (OK) and its Quays where they were. @param {string} key @param {SavedLink} s @param {Map<string, any>} quays */
+/** Exported as a ServiceLink: routed (OK) or imported, and its Quays where they were. @param {string} key @param {SavedLink} s @param {Map<string, any>} quays */
 export function isExportable(key, s, quays) {
-  return s.status === 'OK' && !linkMoved(key, s, quays);
+  return hasRoute(s) && !linkMoved(key, s, quays);
 }

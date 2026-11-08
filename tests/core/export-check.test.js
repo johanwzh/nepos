@@ -467,6 +467,33 @@ describe('routed links in the check (2.6: a warning, never an error)', () => {
     expect(check(route())).toEqual([]);
   });
 
+  describe('imported links (exported as they are, a warning until kept or routed again)', () => {
+    const BACK = 'NSR:Quay:11972|NSR:Quay:7203|bus';
+    const imported = { ...ok, status: 'imported' };
+
+    it('one warning per line with how many legs are imported; never an error', () => {
+      const issues = check(three(), { links: lineLinks({ [KEY]: imported, [BACK]: imported }) });
+      expect(issues).toEqual([{ level: 'warning', code: 'link-imported', route: '50', detail: '2' }]);
+      expect(STRINGS.en['chk:link-imported']('2')).toBe('2 legs imported and exported as they are — open Routing on the line to keep or route them again.');
+      expect(STRINGS.en['chk:link-imported']('1')).toBe('1 leg imported and exported as it is — open Routing on the line to keep or route it again.');
+      expect(STRINGS.no['chk:link-imported']('2')).toBe('2 strekninger er importert og eksporteres som de er — åpne Ruting på linjen for å beholde eller rute dem på nytt.');
+      expect(STRINGS.no['chk:link-imported']('1')).toBe('1 strekning er importert og eksporteres som den er — åpne Ruting på linjen for å beholde eller rute den på nytt.');
+      expect(CHECK_CODES).toContain('link-imported');
+    });
+
+    it('stops warning when the legs are kept (a routed link) or routed again', () => {
+      expect(check(three(), { links: lineLinks({ [KEY]: ok, [BACK]: ok }) })).toEqual([]);
+    });
+
+    it('next to a leg that is not routed: both warnings, each with its own count', () => {
+      const issues = check(three(), { links: lineLinks({ [KEY]: imported }) });
+      expect(issues).toEqual([
+        { level: 'warning', code: 'link-missing', route: '50', detail: '1|0' },
+        { level: 'warning', code: 'link-imported', route: '50', detail: '1' },
+      ]);
+    });
+  });
+
   it('a rail line is routed too (routing for all modes); an air line has nothing', () => {
     const rs = route();
     rs.mode = 'rail'; rs.submode = 'regionalRail';
@@ -564,6 +591,10 @@ describe('vehicle limits on the route (backlog 93, design 2026-11-03 §11)', () 
     expect(issues).toEqual([{ level: 'warning', code: 'vehicle-route-check', route: '50', detail: '1' }]);
     expect(STRINGS.en['chk:vehicle-route-check']('1')).toBe('1 leg to reconfirm or not yet checked against the vehicle sizes — open Routing on the line.');
     expect(mine(check(run(['TB']), { vehicles: V, links: lineLinks({ [KEY]: ok() }) }))).toEqual([{ level: 'warning', code: 'vehicle-route-check', route: '50', detail: '1' }]);
+  });
+
+  it('an imported route is not asked to be checked against the vehicle too: its own warning covers it', () => {
+    expect(mine(check(run(['TB']), { vehicles: V, links: lineLinks({ [KEY]: ok({ status: 'imported' }) }) }))).toEqual([]);
   });
 
   it('nothing for trips without a vehicle or sizes, without links, or off roads', () => {

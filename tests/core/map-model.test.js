@@ -56,6 +56,12 @@ describe('the selected trip along its saved routes (routing editor, 2026-10-31)'
     expect(tripRouteLegs(grid, grid.cols[0], { [K1]: link }, moved).links[0].state).toBe('stale');
   });
 
+  it('an imported route is drawn as it came, stale (orange) until it is kept or routed again', () => {
+    const r = tripRouteLegs(grid, grid.cols[0], { [K1]: { ...link, status: 'imported' } }, info);
+    expect(r.links).toEqual([{ key: K1, coords: route, state: 'stale' }]);
+    expect(r.straight).toHaveLength(1);
+  });
+
   it('a tram line draws its tram routes, never a bus route on the same stops (final review C1)', () => {
     const tram = 'NSR:Quay:1|NSR:Quay:2|tram';
     const r = tripRouteLegs(grid, grid.cols[0], { [K1]: link, [tram]: link }, info, 'tram');

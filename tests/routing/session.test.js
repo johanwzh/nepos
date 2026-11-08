@@ -174,6 +174,61 @@ describe('routing session: orange patterns', () => {
     }
   });
 
+  /** The accepted file with every link marked as imported (a route that came with a dataset). @param {any} saved */
+  const asImported = (saved) => ({ ...saved, links: Object.fromEntries(Object.entries(saved.links).map(([k, l]) => [k, { .../** @type {any} */ (l), status: 'imported' }])) });
+
+  it('imported links: orange; keep() turns them into routed links without routing and without changing a metre', async () => {
+    const saved = await acceptedFile();
+    const s = session([SARPSBORG], asImported(saved));
+    await s.open();
+    const spy = vi.spyOn(s.router, 'route');
+    expect(stateOf(s, pid(SARPSBORG)).state).toBe('orange');
+    expect(stateOf(s, pid(SARPSBORG)).legs.map((/** @type {any} */ l) => l.state)).toEqual(['imported', 'imported']);
+    const file = s.keep(pid(SARPSBORG));
+    expect(spy).not.toHaveBeenCalled();
+    expect(stateOf(s, pid(SARPSBORG)).state).toBe('green');
+    for (const k of [key('4455', '5181'), key('5181', '5221')]) {
+      expect(file.links[k].status).toBe('OK');
+      expect(file.links[k].polyline).toBe(saved.links[k].polyline);
+      expect(file.links[k].distanceM).toBe(saved.links[k].distanceM);
+    }
+  });
+
+  it('imported links routed again are replaced by routed links on Accept', async () => {
+    const saved = await acceptedFile();
+    const s = session([SARPSBORG], asImported(saved));
+    await s.open();
+    await s.route(pid(SARPSBORG));
+    expect(leg(s, pid(SARPSBORG), key('4455', '5181')).status).toBe('OK');
+    const file = await s.accept(pid(SARPSBORG));
+    expect(Object.values(file.links).map((/** @type {any} */ l) => l.status)).toEqual(['OK', 'OK']);
+    expect(stateOf(s, pid(SARPSBORG)).state).toBe('green');
+  });
+
+  it('keep() on a pattern with only one imported leg keeps that leg and leaves the others as they are', async () => {
+    const saved = await acceptedFile();
+    const mixed = { ...saved, links: { ...saved.links, [key('5181', '5221')]: { ...saved.links[key('5181', '5221')], status: 'imported' } } };
+    const s = session([SARPSBORG], mixed);
+    await s.open();
+    expect(stateOf(s, pid(SARPSBORG)).legs.map((/** @type {any} */ l) => l.state)).toEqual(['routed', 'imported']);
+    const file = s.keep(pid(SARPSBORG));
+    expect(file.links[key('4455', '5181')]).toBe(saved.links[key('4455', '5181')]);
+    expect(file.links[key('5181', '5221')].status).toBe('OK');
+  });
+
+  it('an imported link whose Quay has moved: keep() turns it into a routed link reviewed at the new place', async () => {
+    const saved = await acceptedFile();
+    const moved = new Map(QUAYS);
+    const q = /** @type {any} */ (QUAYS.get('NSR:Quay:5181'));
+    moved.set('NSR:Quay:5181', { lon: q.lon, lat: q.lat + 0.0015 });
+    const s = session([SARPSBORG], asImported(saved), { quayInfo: moved });
+    await s.open();
+    expect(stateOf(s, pid(SARPSBORG)).legs.map((/** @type {any} */ l) => l.state)).toEqual(['moved', 'moved']);
+    const file = s.keep(pid(SARPSBORG));
+    expect(stateOf(s, pid(SARPSBORG)).state).toBe('green');
+    expect(Object.values(file.links).map((/** @type {any} */ l) => l.status)).toEqual(['OK', 'OK']);
+  });
+
   it('a Quay moved and routed again snaps again on Accept; the other Quays keep theirs (final I4)', async () => {
     const saved = await acceptedFile();
     const moved = new Map(QUAYS);

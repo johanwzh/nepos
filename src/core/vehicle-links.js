@@ -5,6 +5,7 @@
 // costs them more on a route that makes none, and, for a variant, the vehicle is at least as big as its group (the router
 // could only forbid more roads). Otherwise the closest link is a candidate for the user to reconfirm. Pure.
 import { fit, groupKey, groupOf, parseGroupKey, biggerOrEqual, uturnLength } from './vehicle-limits.js';
+import { hasRoute } from './link-state.js';
 
 /** @typedef {import('./link-state.js').SavedLink} SavedLink */
 /** @typedef {import('./vehicle-limits.js').Sizes} Sizes */
@@ -34,7 +35,7 @@ export function sameRouteFor(link, g, uLen, linkLen) {
  * @returns {LinkChoice}
  */
 export function linkFor(pair, g, links, { lineMode }) {
-  const routed = (/** @type {string} */ k) => (links[k]?.status === 'OK' ? links[k] : null);
+  const routed = (/** @type {string} */ k) => (hasRoute(links[k]) ? links[k] : null);
   const plain = routed(pair);
   const gk = groupKey(g);
   if (!gk) return plain ? { key: pair, link: plain, how: 'plain' } : { key: null, link: null, how: null };

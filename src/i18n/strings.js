@@ -320,6 +320,7 @@ export const STRINGS = {
       const text = n ? `${legs(n)} not routed${o ? `, ${o} out of date` : ''}` : `${legs(o)} out of date`;
       return `${text} — open Routing on the line.`;
     },
+    'chk:link-imported': (d) => `${d} ${d === '1' ? 'leg imported and exported as it is' : 'legs imported and exported as they are'} — open Routing on the line to keep or route ${d === '1' ? 'it' : 'them'} again.`,
     settingsSpeed: 'Speed limits (km/h, straight line)', settingsSpeedNote: 'A leg faster than this is red in the speed strip and stops the export. Empty: the default. Far above the default (more than 1.5 ×), Entur may not accept the speeds.',
     showPrivateCodes: 'Show stops\' private codes', privateCodeTitle: (c) => `Private code ${c} (NSR)`, 'chk:no-submode': 'The line has a mode but no submode: choose one with the mode button.',
     rsTypeLabel: 'Label', labelAdd: '+ New label', labelName: 'Name', labelColour: 'Colour', labelsUnreadable: 'data/labels.json cannot be read.', labelRenameNote: 'renaming does not change lines that use the old name', labelDeleteConfirm: (n, u) => `Delete ${n} label(s)? ${u} line(s) use them; their columns keep the name, in grey.`,
@@ -485,9 +486,10 @@ export const STRINGS = {
     rvFetching: (done, total) => `Fetching map data (${done} / ${total})…`, rvRoutingNow: 'Routing…',
     rvUnused: (n) => `${n} unused ${n === 1 ? 'leg' : 'legs'} kept`, rvRemoveUnused: 'Remove unused',
     rvRemoveUnusedQ: (n) => `Remove ${n} ${n === 1 ? 'leg' : 'legs'} no trip uses? Fixing the timetable can then no longer bring ${n === 1 ? 'it' : 'them'} back.`,
-    rvLegend: 'Legend', rvLgRouted: 'Routed', rvLgVia: 'Through waypoints', rvLgCheck: 'To check (detour, stop far from the road, moved)',
+    rvLegend: 'Legend', rvLgRouted: 'Routed', rvLgVia: 'Through waypoints', rvLgCheck: 'To check (detour, stop far from the road, moved, imported)',
     rvLgNone: 'No route (straight line)', rvLgOld: 'Old route, under a proposal', rvLgSelected: 'Selected leg', rvLgOther: 'Other patterns',
     rvLgFree: 'Route without limits (closed)', rvLgUturn: 'U-turn',
+    rvImported: 'Imported: exported as it is until you keep it or route it again',
     rvReconfirm: 'May be shorter for this vehicle', rvUnchecked: 'Not yet checked against the vehicle sizes', rvNoName: 'a road without a name',
     rvKind_height: 'clearance', rvKind_width: 'width limit', rvKind_length: 'length limit', rvKind_weight: 'weight limit',
     rvOver_height: (v, s, l, r) => `${v} (${s}) is taller than the ${l} clearance on ${r}`,
@@ -825,6 +827,7 @@ export const STRINGS = {
       const text = n ? `${legs(n)} ikke rutet${o ? `, ${o} er utdatert` : ''}` : `${legs(o)} utdatert`;
       return `${text} — åpne Ruting på linjen.`;
     },
+    'chk:link-imported': (d) => `${d} ${d === '1' ? 'strekning er importert og eksporteres som den er' : 'strekninger er importert og eksporteres som de er'} — åpne Ruting på linjen for å beholde eller rute ${d === '1' ? 'den' : 'dem'} på nytt.`,
     settingsSpeed: 'Fartsgrenser (km/t, luftlinje)', settingsSpeedNote: 'En strekning raskere enn dette blir rød i fartsstripen og stopper eksporten. Tom: standard. Langt over standard (mer enn 1,5 ×) godtar Entur kanskje ikke farten.',
     showPrivateCodes: 'Vis stoppenes privatkode', privateCodeTitle: (c) => `Privatkode ${c} (NSR)`, 'chk:no-submode': 'Linjen har transportmiddel, men ingen undertype: velg en med transportmiddel-knappen.',
     rsTypeLabel: 'Etikett', labelAdd: '+ Ny etikett', labelName: 'Navn', labelColour: 'Farge', labelsUnreadable: 'data/labels.json kan ikke leses.', labelRenameNote: 'å gi nytt navn endrer ikke linjer som bruker det gamle', labelDeleteConfirm: (n, u) => `Slette ${n} etikett(er)? ${u} linje(r) bruker dem; kolonnene beholder navnet, i grått.`,
@@ -988,9 +991,10 @@ export const STRINGS = {
     rvFetching: (done, total) => `Henter kartdata (${done} / ${total}) …`, rvRoutingNow: 'Ruter …',
     rvUnused: (n) => `${n} ${n === 1 ? 'ubrukt strekning' : 'ubrukte strekninger'} beholdt`, rvRemoveUnused: 'Fjern ubrukte',
     rvRemoveUnusedQ: (n) => `Fjerne ${n} ${n === 1 ? 'strekning' : 'strekninger'} ingen tur bruker? Da kan en rettelse i rutetabellen ikke lenger hente ${n === 1 ? 'den' : 'dem'} tilbake.`,
-    rvLegend: 'Forklaring', rvLgRouted: 'Rutet', rvLgVia: 'Via punkter', rvLgCheck: 'Må sjekkes (omvei, stopp langt fra veien, flyttet)',
+    rvLegend: 'Forklaring', rvLgRouted: 'Rutet', rvLgVia: 'Via punkter', rvLgCheck: 'Må sjekkes (omvei, stopp langt fra veien, flyttet, importert)',
     rvLgNone: 'Ingen rute (rett linje)', rvLgOld: 'Gammel rute, under et forslag', rvLgSelected: 'Valgt strekning', rvLgOther: 'Andre mønstre',
     rvLgFree: 'Rute uten grenser (stengt)', rvLgUturn: 'U-sving',
+    rvImported: 'Importert: eksporteres som den er til du beholder den eller ruter den på nytt',
     rvReconfirm: 'Kan være kortere for dette kjøretøyet', rvUnchecked: 'Ikke sjekket mot kjøretøyets mål ennå', rvNoName: 'en vei uten navn',
     rvKind_height: 'fri høyde', rvKind_width: 'breddegrense', rvKind_length: 'lengdegrense', rvKind_weight: 'vektgrense',
     rvOver_height: (v, s, l, r) => `${v} (${s}) er høyere enn fri høyde ${l} på ${r}`,
