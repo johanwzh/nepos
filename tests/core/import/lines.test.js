@@ -138,6 +138,7 @@ describe('a line draft', () => {
     const ld = lineOf({ trips: [{ id: 'T:1', pattern: 'JP:out', dayTypes: ['D:wd'], times: ['07:00:00', '07:10:00', '07:20:00'] }, { id: 'T:2', pattern: 'JP:out', dayTypes: ['D:sat'], times: ['08:00:00', '08:10:00', '08:20:00'] }] });
     const draft = draftLine(ld, { calendars: [{ id: 'X', name: 'Weekdays only', ranges: [['20260105', '20260109']] }] });
     expect(draft.noCalendar).toEqual(['T:2']);
+    expect(draft.noDays).toEqual([]);
     expect(draft.outside[0].trip).toBe('T:1');
     expect(draft.outside[0].dates[0]).toBe('20260112');
   });
@@ -168,5 +169,14 @@ describe('days of a column', () => {
     expect(cellTime('07:05:30', 1)).toEqual({ t: '0705', off: 1, sec: true });
     expect(cellTime('07:05:00', 0)).toEqual({ t: '0705', off: 0, sec: false });
     expect(cellTime('', 0)).toBeNull();
+  });
+});
+
+describe('a trip that runs on no day', () => {
+  it('is noted, not counted as a trip without a calendar', () => {
+    const ld = lineOf({ trips: [{ id: 'T:1', pattern: 'JP:out', dayTypes: ['D:none'], times: ['07:00:00', '07:10:00', '07:20:00'] }] });
+    const draft = draftLine(ld, { calendars: [WINTER] });
+    expect(draft.noCalendar).toEqual([]);
+    expect(draft.noDays).toEqual(['T:1']);
   });
 });

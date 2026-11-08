@@ -92,7 +92,7 @@ export function build(input, depth = 0) {
   const seqs = input.filter((s) => s.keys.length);
   if (!seqs.length) return [];
   const pidsAll = [...new Set(seqs.map((s) => s.pid))];
-  const fallback = () => /** @type {Built} */ ([{ seg: topo(seqs), pids: pidsAll, warn: true }]);
+  const fallback = () => fallbackOrder(seqs);
   if (depth > 40) return fallback();
   const distinct = new Set(seqs.map((s) => s.keys.join('>')));
   if (distinct.size === 1) return [{ seg: [...seqs[0].keys], pids: pidsAll }];
@@ -123,6 +123,48 @@ export function build(input, depth = 0) {
     if ('seg' in it && prev && 'seg' in prev && !it.warn && !prev.warn && [...prev.pids].sort().join() === [...it.pids].sort().join()) prev.seg.push(...it.seg);
     else out.push('seg' in it ? { ...it, seg: [...it.seg] } : it);
   }
+  return out;
+}
+
+/**
+ * The shortest sequence that holds both in order (a stop the two pass in other orders gets two places).
+ * @param {string[]} a @param {string[]} b
+ */
+function mergeTwo(a, b) {
+  const n = a.length, m = b.length;
+  /** @type {Int32Array[]} lcs[i][j]: the longest common subsequence of a[i..] and b[j..] */
+  const lcs = Array.from({ length: n + 1 }, () => new Int32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) lcs[i][j] = a[i] === b[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+  const out = [];
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (a[i] === b[j]) { out.push(a[i]); i++; j++; } else if (lcs[i + 1][j] >= lcs[i][j + 1]) out.push(a[i++]); else out.push(b[j++]);
+  }
+  return [...out, ...a.slice(i), ...b.slice(j)];
+}
+
+/**
+ * When the merge finds no shared stop and no branches: one order that holds every pattern (a stop may get two rows), cut
+ * into blocks by the patterns that use each stop, all marked for the user to check.
+ * @param {Seq[]} seqs @returns {Built}
+ */
+export function fallbackOrder(seqs) {
+  const order = [...seqs].sort((x, y) => y.keys.length - x.keys.length).reduce((acc, s) => mergeTwo(acc, s.keys), /** @type {string[]} */ ([]));
+  /** @type {Set<string>[]} the patterns at each place */
+  const users = order.map(() => new Set());
+  for (const s of seqs) {
+    let at = 0;
+    for (const k of s.keys) { while (order[at] !== k) at++; users[at++].add(s.pid); }
+  }
+  /** @type {Built} */
+  const out = [];
+  order.forEach((k, i) => {
+    if (!users[i].size) return;
+    const pids = [...users[i]].sort();
+    const prev = out[out.length - 1];
+    if (prev && 'seg' in prev && prev.pids.join() === pids.join()) prev.seg.push(k);
+    else out.push({ seg: [k], pids, warn: true });
+  });
   return out;
 }
 
@@ -198,14 +240,9 @@ export function flatten(col, out = []) {
 /** @param {Column} col */
 export const hasFork = (col) => col.some((it) => 'cols' in it);
 
-/** Every pattern's blocks come in the order of its stops. @param {Tree} tree @param {Column} layout @param {string[]} pids */
+/** Every pattern's stops fit the layout's rows in order. @param {Tree} tree @param {Column} layout @param {string[]} pids */
 function orderOk(tree, layout, pids) {
-  const flat = flatten(layout);
-  return pids.every((p) => {
-    const keys = /** @type {Pat} */ (tree.pats.get(p)).keys;
-    const mine = flat.filter((b) => tree.blocks.get(b)?.pids.includes(p)).map((b) => keys.indexOf(/** @type {Block} */ (tree.blocks.get(b)).keys[0]));
-    return mine.every((v, i) => i === 0 || v > mine[i - 1]);
-  });
+  return !layoutRows(tree, layout, pids).broken.length;
 }
 
 /** @param {Tree} tree @param {number} id */
@@ -330,14 +367,19 @@ export function validGaps(tree, setId, blockId) {
  * @returns {{ rows: { key: string, block: number }[], rowsOf: Map<string, number[]>, broken: string[] }}
  */
 export function setRows(tree, set) {
+  return layoutRows(tree, set.layout, set.pids);
+}
+
+/** setRows for any layout. @param {Tree} tree @param {Column} layout @param {string[]} pids */
+function layoutRows(tree, layout, pids) {
   /** @type {{ key: string, block: number }[]} */
   const rows = [];
-  for (const b of flatten(set.layout)) for (const key of /** @type {Block} */ (tree.blocks.get(b)).keys) rows.push({ key, block: b });
+  for (const b of flatten(layout)) for (const key of /** @type {Block} */ (tree.blocks.get(b)).keys) rows.push({ key, block: b });
   /** @type {Map<string, number[]>} */
   const rowsOf = new Map();
   /** @type {string[]} */
   const broken = [];
-  for (const p of set.pids) {
+  for (const p of pids) {
     const keys = /** @type {Pat} */ (tree.pats.get(p)).keys;
     /** @type {number[]} */
     const at = [];

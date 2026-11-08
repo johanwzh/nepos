@@ -1,19 +1,20 @@
 import { describe, it, expect } from 'vitest';
-import { bigPeriods, partitionPeriods, calendarCoverage, suggestCalendars } from '../../../src/core/import/calendars.js';
+import { bigPeriods, groupPeriods, calendarCoverage, suggestCalendars } from '../../../src/core/import/calendars.js';
 import { readShared, readLine } from '../../../src/core/import/read.js';
 import { sharedXml, lineXml } from '../../fixtures/import/netex.js';
 
 describe('suggested calendars', () => {
-  it('takes the periods more than a quarter of the lines use', () => {
-    const use = new Map([['20260101|20260131', 8], ['20260201|20260228', 3], ['20260105|20260110', 1], ['20260301|20260302', 2]]);
-    expect(bigPeriods(use, 9)).toEqual([['20260101', '20260131'], ['20260201', '20260228']]);
+  it('takes the periods more than a quarter of the lines use, or more than a tenth of the trips', () => {
+    const use = new Map([['20260101|20260131', { lines: 8, trips: 80 }], ['20260201|20260228', { lines: 3, trips: 5 }], ['20260105|20260110', { lines: 1, trips: 2 }],
+      ['20260301|20260302', { lines: 2, trips: 9 }], ['20261221|20270105', { lines: 2, trips: 11 }]]);
+    expect(bigPeriods(use, 9, 100)).toEqual([['20260101', '20260131'], ['20260201', '20260228'], ['20261221', '20270105']]);
   });
 
-  it('splits overlapping periods where they part, so no date is in two calendars', () => {
-    expect(partitionPeriods([['20260101', '20260630'], ['20260301', '20260630']])).toEqual([['20260101', '20260228'], ['20260301', '20260630']]);
-    expect(partitionPeriods([['20261104', '20261213'], ['20261214', '20261223'], ['20270101', '20270321']]))
-      .toEqual([['20261104', '20261213'], ['20261214', '20261223'], ['20270101', '20270321']]);
-    expect(partitionPeriods([])).toEqual([]);
+  it('makes one group of periods that overlap; periods that only touch stay apart', () => {
+    expect(groupPeriods([['20260101', '20260630'], ['20260301', '20260630'], ['20260601', '20260815']])).toEqual([['20260101', '20260815']]);
+    expect(groupPeriods([['20261104', '20261213'], ['20261214', '20261223'], ['20261225', '20261230'], ['20270101', '20270321']]))
+      .toEqual([['20261104', '20261213'], ['20261214', '20261223'], ['20261225', '20261230'], ['20270101', '20270321']]);
+    expect(groupPeriods([])).toEqual([]);
   });
 
   it('suggests one calendar per big group of the lines\' periods, named by its dates', () => {

@@ -9,7 +9,7 @@ import { NSR_QUAY_PATTERN } from '../quays.js';
  * codes, red: fork {set}, stop-order {set, trips}, org-unmapped {org, role}, trip-no-calendar {trips}, trip-other-mode {trips},
  *   broken-data {trips: {trip, code, at}[]}, no-trips;
  * amber: stop-unplaced {stops: {ssp, name, quay}[]}, via-in-sign {signs}, code-shared {field, value, lines}, dates-outside {trips, dates},
- *   notice-unplaced {notices: {notice, object, text}[]}, branding-unmatched {branding}, seconds-dropped {trips}, dated-skipped {cancelled, replaced},
+ *   notice-unplaced {notices: {notice, object, text}[]}, branding-unmatched {branding}, seconds-dropped {trips}, dated-skipped {cancelled, replaced}, trip-no-days {trips} (it runs on no day: not imported),
  *   order-check {set} (a set whose stop order Nepos had to guess)
  */
 
@@ -68,6 +68,7 @@ export function lineIssues(draft, ctx = {}) {
   if (draft.outside.length) amber('dates-outside', { trips: draft.outside.length, dates: [...new Set(draft.outside.flatMap((o) => o.dates))].sort() });
   if (draft.unplacedNotices.length) amber('notice-unplaced', { notices: draft.unplacedNotices });
   if (draft.line.branding && ctx.brandingMatched === false) amber('branding-unmatched', { branding: draft.line.branding });
+  if (draft.noDays.length) amber('trip-no-days', { trips: draft.noDays });
   if (draft.cancelled || draft.replaced) amber('dated-skipped', { cancelled: draft.cancelled, replaced: draft.replaced });
   return out;
 }

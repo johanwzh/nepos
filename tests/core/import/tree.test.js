@@ -49,10 +49,25 @@ describe('the merge', () => {
       .toEqual([{ seg: ['y'], pids: ['b'] }, { seg: ['x'], pids: ['a', 'b'] }, { seg: ['y'], pids: ['a'] }]);
   });
 
-  it('falls back to one order, marked for checking, when patterns cannot be grouped', () => {
-    const b = build([{ pid: 'a', keys: ['p', 'x', 'y'] }, { pid: 'b', keys: ['q', 'y', 'x'] }, { pid: 'c', keys: ['r'] }]);
-    expect(b).toEqual([{ seg: ['p', 'q', 'r', 'x', 'y'], pids: ['a', 'b', 'c'], warn: true }]);
+  it('falls back to one order that holds every pattern, cut by the patterns that use each stop, marked for checking', () => {
+    const seqs = [{ pid: 'a', keys: ['p', 'x', 'y'] }, { pid: 'b', keys: ['q', 'y', 'x'] }, { pid: 'c', keys: ['r'] }];
+    const b = /** @type {any[]} */ (build(seqs));
+    expect(b.every((it) => it.warn)).toBe(true);
+    const order = b.flatMap((it) => it.seg);
+    for (const s of seqs) {
+      let at = 0;
+      for (const k of s.keys) { at = b.findIndex((it, i) => i >= at && it.seg.includes(k) && it.pids.includes(s.pid)); expect(at).toBeGreaterThanOrEqual(0); }
+    }
+    expect(order.filter((k) => k === 'x').length + order.filter((k) => k === 'y').length).toBe(3); // one stop gets two rows
     expect(topo([{ pid: 'a', keys: ['1', '2'] }, { pid: 'b', keys: ['2', '1'] }])).toEqual(['1', '2']);
+  });
+
+  it('keeps every pattern in order in a line whose patterns share no stop at all', () => {
+    const tree = newTree();
+    const seqs = { a: ['1', '2', '3', '4'], b: ['0', '1', '2', '9'], c: ['2', '3', '4', '5'], d: ['8', '2', '7'] };
+    for (const [k, v] of Object.entries(seqs)) tree.pats.set(k, { keys: v, own: '|', trips: 1 });
+    const set = addSet(tree, { name: 'x' }, Object.keys(seqs));
+    expect(setRows(tree, set).broken).toEqual([]);
   });
 });
 

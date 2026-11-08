@@ -22,7 +22,7 @@ import { normalizeDests, sameDest } from '../destinations.js';
  * @typedef {{ id: string, trip: ImportTrip, dates: string[], calendars: string[], pid: string }} Instance a trip in one calendar group
  * @typedef {{ ld: import('./read.js').LineData, line: import('./read.js').LineInfo, trips: ImportTrip[], instances: Map<string, Instance>,
  *   byPid: Map<string, string[]>, tree: import('./tree.js').Tree, calendars: import('../calendars.js').Calendar[], kom: string,
- *   unplacedNotices: { notice: string, object: string, text: string }[], outside: { trip: string, dates: string[] }[], noCalendar: string[],
+ *   unplacedNotices: { notice: string, object: string, text: string }[], outside: { trip: string, dates: string[] }[], noCalendar: string[], noDays: string[],
  *   otherMode: string[], cancelled: number, replaced: number }} LineDraft
  * @typedef {'as-is' | 'merge' | 'join'} Transform
  * @typedef {{ outbound: string, inbound: string, clockwise: string, anticlockwise: string, route: string, set: string }} SetLabels
@@ -228,7 +228,7 @@ export function draftLine(ld, { calendars, labels = ENGLISH_LABELS, orgName = (i
   }
   return { ld, line: ld.line, trips: all, instances, byPid, tree, calendars, kom, unplacedNotices,
     outside: cov.partial.map((id) => ({ trip: id, dates: /** @type {ImportTrip} */ (trips.find((t) => t.id === id)).dates.filter((d) => !dayCals.has(d)) })),
-    noCalendar: cov.none, otherMode, cancelled, replaced };
+    noCalendar: cov.none.filter((id) => trips.find((t) => t.id === id)?.dates.length), noDays: trips.filter((t) => !t.dates.length).map((t) => t.id), otherMode, cancelled, replaced };
 }
 
 /** A set's name from its Route when the Route has no direction. @param {import('./read.js').LineData} ld @param {string} dirKey @param {SetLabels} labels */
