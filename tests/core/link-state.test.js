@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { quayMoved, linkMoved, isExportable } from '../../src/core/link-state.js';
+import { quayMoved, linkMoved, isExportable, hasRoute } from '../../src/core/link-state.js';
 
 const KEY = 'NSR:Quay:1|NSR:Quay:2|bus';
 /** @param {string} status */
@@ -24,6 +24,15 @@ describe('whether a saved link is exported', () => {
 
   it('a Quay without a known position does not count as moved', () => {
     expect(quayMoved(KEY, saved('OK'), new Map([['NSR:Quay:2', { lat: null, lon: null }]]))).toBe(false);
+  });
+
+  it('an imported link (a route that came with a dataset) is exported as it is; a moved Quay still makes it out of date', () => {
+    expect(hasRoute(saved('imported'))).toBe(true);
+    expect(hasRoute(saved('OK'))).toBe(true);
+    expect(hasRoute(saved('NO_PATH'))).toBe(false);
+    expect(hasRoute(undefined)).toBe(false);
+    expect(isExportable(KEY, saved('imported'), quays(10.76))).toBe(true);
+    expect(isExportable(KEY, saved('imported'), quays(10.7601))).toBe(false);
   });
 
   it('Keep: a moved Quay reviewed at its new place is exported again, the route unchanged (routing editor, 2026-10-31)', () => {

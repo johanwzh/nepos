@@ -6,7 +6,7 @@
 import { eachTrip, quayRef } from './link-pairs.js';
 import { journeyStops } from './netex/journeys.js';
 import { expandRoute } from './blocks.js';
-import { linkMoved } from './link-state.js';
+import { linkMoved, IMPORTED } from './link-state.js';
 import { profileFor } from '../routing/profiles.js';
 import { groupOf, groupKey, fit } from './vehicle-limits.js';
 import { linkFor, pairOf, groupOfKey } from './vehicle-links.js';
@@ -27,8 +27,9 @@ import { linkFor, pairOf, groupOfKey } from './vehicle-links.js';
 /**
  * key: the link the leg uses (a variant or the pair); pair: the pair key. over / close: the limits on that link the
  * group is over or close to. reconfirm: a route the group fits, but a shorter one may exist; unchecked: its limits are
- * not known yet (routed before 2.6.1) and the group has sizes.
- * @typedef {{ key: string | null, pair: string | null, state: 'routed' | 'moved' | 'changed' | 'none' | 'unroutable' | 'over' | 'reconfirm' | 'unchecked',
+ * not known yet (routed before 2.6.1) and the group has sizes; imported: a route that came with a dataset, exported as
+ * it is, until it is kept or routed again.
+ * @typedef {{ key: string | null, pair: string | null, state: 'routed' | 'moved' | 'changed' | 'none' | 'unroutable' | 'over' | 'reconfirm' | 'unchecked' | 'imported',
  *   oldKey?: string, over?: LimitAt[], close?: LimitAt[] }} LegState
  */
 /** @typedef {{ pattern: Pattern, state: 'red' | 'orange' | 'green', legs: LegState[], saved: SavedPattern | null }} PatternState */
@@ -98,6 +99,7 @@ export function patternStates(patterns, lineLinks, { quayInfo }) {
       const { key, link, how } = linkFor(pair, g, lineLinks?.links ?? {}, { lineMode: pattern.lineMode ?? '' });
       if (key && link) {
         if (linkMoved(key, link, quayInfo)) return { key, pair, state: 'moved' };
+        if (link.status === IMPORTED) return { key, pair, state: 'imported' };
         if (sized && !link.limits) return { key, pair, state: 'unchecked' };
         const f = fit(link.limits, g);
         if (f.over.length) return { key, pair, state: 'over', over: f.over, close: f.close };
@@ -107,7 +109,7 @@ export function patternStates(patterns, lineLinks, { quayInfo }) {
       return oldKey && pairOf(oldKey) !== pair ? { key: pair, pair, state: 'changed', oldKey } : { key: pair, pair, state: 'none' };
     });
     const has = (/** @type {string[]} */ s) => legs.some((l) => s.includes(l.state));
-    const state = has(['none', 'unroutable', 'over']) ? 'red' : has(['moved', 'changed', 'reconfirm', 'unchecked']) ? 'orange' : 'green';
+    const state = has(['none', 'unroutable', 'over']) ? 'red' : has(['moved', 'changed', 'reconfirm', 'unchecked', 'imported']) ? 'orange' : 'green';
     return { pattern, state, legs, saved };
   });
 }

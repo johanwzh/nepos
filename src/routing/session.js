@@ -9,7 +9,7 @@
 import { routeWithTiles } from './router-core.js';
 import { tilesForChain } from './tile-select.js';
 import { encodePolyline, decodePolyline, haversineM } from './geometry.js';
-import { MOVED_M } from '../core/link-state.js';
+import { MOVED_M, IMPORTED, hasRoute } from '../core/link-state.js';
 import { tablePatterns, patternStates, pruneLineLinks } from '../core/route-patterns.js';
 import { profileFor } from './profiles.js';
 import { rulesFor } from './rules.js';
@@ -37,8 +37,10 @@ const PRECISION = 6;
 const pos = (/** @type {{ lon: number, lat: number }} */ p) => /** @type {LonLat} */ ([p.lon, p.lat]);
 
 /** The same route as the saved link (then the saved one is kept as it is, routedAt and all). @param {SavedLink} a @param {SavedLink | undefined} b */
-const sameLink = (a, b) => !!b && b.status === 'OK' && a.polyline === b.polyline && a.distanceM === b.distanceM
+const sameShape = (/** @type {SavedLink} */ a, /** @type {SavedLink | undefined} */ b) => !!b && hasRoute(b) && a.polyline === b.polyline && a.distanceM === b.distanceM
   && JSON.stringify(a.via ?? []) === JSON.stringify(b.via ?? []) && JSON.stringify(a.from) === JSON.stringify(b.from) && JSON.stringify(a.to) === JSON.stringify(b.to);
+/** The same routed link: the same shape, and it was routed here (an imported link with this shape is confirmed on Accept, not kept as the saved one). */
+const sameLink = (/** @type {SavedLink} */ a, /** @type {SavedLink | undefined} */ b) => b?.status === 'OK' && sameShape(a, b);
 const isLink = (/** @type {any} */ l) => l?.status === 'OK';
 
 /**
@@ -276,15 +278,16 @@ export function createRoutingSession({ code, rs, setId, calendars, lineLinks, qu
         /** The route is a saved one: no copy; confirmed for the group when Nepos cannot prove it. @param {string} k */
         const confirm = (k) => {
           const at = links[k], g0 = k === pair ? {} : parseGroupKey(groupOfKey(k));
-          const next = { ...at, ...(at.limits ? {} : { limits: link.limits }) };
+          // an imported route of this shape becomes a routed one, with the limits just found
+          const next = { ...at, ...(at.limits ? {} : { limits: link.limits }), ...(at.status === IMPORTED ? { status: 'OK' } : {}) };
           // provable as linkFor proves it: the plain link, or another group's route for a group at least as big (rules 3, 5)
           const proven = (k === pair || biggerOrEqual(p.group ?? {}, g0)) && sameRouteFor(next, p.group, uLen, uturnLength(g0, lineMode));
           if (k !== own && !proven && !next.kept?.includes(gk)) next.kept = [...(next.kept ?? []), gk];
           links[k] = next; usedNow[i] = k;
         };
         // the link the leg uses now, when it is another group's route (rule 4 to 6, final review M5)
-        if (used !== pair && used !== own && links[used] && sameLink(link, links[used])) { confirm(used); return; }
-        if (plain && sameLink(link, plain)) {
+        if (used !== pair && used !== own && links[used] && sameShape(link, links[used])) { confirm(used); return; }
+        if (plain && sameShape(link, plain)) {
           // the group's route is the plain one: its own route goes, unless another pattern still uses it (final review I1)
           if (links[own] && !states().some((o) => o.pattern.id !== id && o.legs.some((x) => x.key === own))) delete links[own];
           confirm(pair); return;
@@ -305,8 +308,9 @@ export function createRoutingSession({ code, rs, setId, calendars, lineLinks, qu
     },
 
     /**
-     * Keep: the pattern's out-of-date legs are marked reviewed against today's Quay positions and road build, and a route
-     * to reconfirm is confirmed for the pattern's vehicle group (§8), so they turn green without changing a metre.
+     * Keep: the pattern's out-of-date legs are marked reviewed against today's Quay positions and road build, a route
+     * to reconfirm is confirmed for the pattern's vehicle group (§8), and an imported route becomes a routed one (status
+     * OK, nothing is routed), so they turn green without changing a metre.
      * @param {string} id @returns {LineLinks}
      */
     keep(id) {
@@ -320,11 +324,18 @@ export function createRoutingSession({ code, rs, setId, calendars, lineLinks, qu
           links[l.key] = { ...link, kept: [...new Set([...(link.kept ?? []), gk])] };
           continue;
         }
-        if (!l.key || l.state !== 'moved') continue;
-        const [a, b] = l.key.split('|').map((q) => quayInfo.get(q));
+        if (!l.key || (l.state !== 'moved' && l.state !== 'imported')) continue;
         const link = links[l.key];
-        links[l.key] = { ...link, reviewed: { built: publishedBuilt || undefined,
-          from: a?.lat != null ? [a.lon, a.lat] : link.from, to: b?.lat != null ? [b.lon, b.lat] : link.to } };
+        let next = link;
+        if (l.state === 'moved') {
+          const [a, b] = l.key.split('|').map((q) => quayInfo.get(q));
+          next = { ...next, reviewed: { built: publishedBuilt || undefined,
+            from: a?.lat != null ? [a.lon, a.lat] : link.from, to: b?.lat != null ? [b.lon, b.lat] : link.to } };
+        }
+        // an imported route that has also moved is reviewed at the new place above, and kept as well. A vehicle group's
+        // keep is recorded as for a route to reconfirm: its limits are not known yet, so Nepos cannot prove the route
+        if (next.status === IMPORTED) next = { ...next, status: 'OK', ...(gk ? { kept: [...new Set([...(next.kept ?? []), gk])] } : {}) };
+        links[l.key] = next;
       }
       file = { ...file, links };
       return file;

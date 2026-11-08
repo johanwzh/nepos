@@ -140,6 +140,53 @@ describe('Keep on a route to reconfirm', () => {
   });
 });
 
+describe('imported links with vehicle groups', () => {
+  /** What an importer writes: the shape and the distance, no limits or driving time. @param {[number, number][]} [coords] */
+  const imported = (coords = SHORT) => ({ polyline: encodePolyline(coords, 6), precision: 6, distanceM: 600, status: 'imported', from: [11.0, 59.0], to: [11.01, 59.0] });
+
+  it('an imported route is a leg to check for a sized vehicle too, not "not yet checked"', () => {
+    const s = session(['TB'], { [PAIR]: imported() });
+    expect(only(s).legs[0].state).toBe('imported');
+    expect(only(s).state).toBe('orange');
+  });
+
+  it('Keep makes it a routed link kept for the pattern\'s group; the check then records its limits and the minibus is green', async () => {
+    const s = session(['Mini'], { [PAIR]: imported() });
+    const file = /** @type {any} */ (s.keep(only(s).pattern.id));
+    expect(file.links[PAIR]).toMatchObject({ status: 'OK', kept: ['h2.8l8'] });
+    expect(only(s).legs[0].state).toBe('unchecked'); // its limits are not known yet
+    const checked = /** @type {any} */ (await s.checkLimits());
+    expect(checked.links[PAIR].limits).toMatchObject({ built: MANIFEST.built });
+    expect(only(s).legs[0].state).toBe('routed');
+    expect(only(s).state).toBe('green');
+  });
+
+  it('a vehicle over a limit on the kept route is red once its limits are known (Keep does not hide it)', async () => {
+    const s = session(['TB'], { [PAIR]: imported() });
+    s.keep(only(s).pattern.id);
+    await s.checkLimits();
+    expect(only(s).legs[0].state).toBe('over');
+  });
+
+  it('routing it again gives the same shape for a group with its own U-turn length: the plain link is confirmed, no copy beside it', async () => {
+    const s = session(['Mini'], { [PAIR]: imported() });
+    const id = only(s).pattern.id;
+    await s.route(id);
+    const file = /** @type {any} */ (await s.accept(id));
+    expect(Object.keys(file.links)).toEqual([PAIR]);
+    expect(file.links[PAIR]).toMatchObject({ status: 'OK', kept: ['h2.8l8'], limits: { built: MANIFEST.built } });
+    expect(only(s).state).toBe('green');
+  });
+
+  it('routing it again gives another shape: a routed link for the group beside the imported one, which keeps serving other trips', async () => {
+    const s = session(['Mini', ''], { [PAIR]: imported() }, { r: router(LONG) });
+    const id = only(s).pattern.id;
+    await s.route(id);
+    const file = /** @type {any} */ (await s.accept(id));
+    expect(Object.values(file.links).map((/** @type {any} */ l) => l.status).sort()).toEqual(['OK', 'imported']);
+  });
+});
+
 describe('the automatic check when Routing opens (§8)', () => {
   it('a route saved before 2.6.1 used by a sized trip: placed, its limits recorded, nothing else changed', async () => {
     const old = saved(SHORT);

@@ -18,6 +18,7 @@ import { normalizeBooking, bookingProblems } from './booking.js';
 import { lineLinkSummary } from './link-status.js';
 import { groupOf, groupKey, fit } from './vehicle-limits.js';
 import { linkFor } from './vehicle-links.js';
+import { IMPORTED } from './link-state.js';
 import { profileFor } from '../routing/profiles.js';
 import { hubState } from './interchanges/hub.js';
 import { proposals } from './interchanges/proposals.js';
@@ -31,7 +32,7 @@ export const CHECK_CODES = [
   'calendar-missing', 'calendar-empty', 'day-code', 'no-operating-days', 'calendars-unreadable', 'stop-not-seen', 'stop-mode',
   'stop-unchecked', 'col-decreasing', 'cell-dates-also', 'cell-dates-short', 'route-no-trips',
   'route-changed-on-disk', 'org-alias-missing', 'no-submode', 'speed-over', 'speed-limit-high', 'dest-missing', 'dest-last-dropped', 'dest-via-text', 'dest-unserved', 'dest-not-on-route', 'vehicle-mode',
-  'link-missing', 'hub-lost', 'hub-stale', 'hub-missing-feeder', 'vehicle-limit', 'vehicle-limit-close', 'vehicle-route-check', 'tripno-overflow', 'tripno-parity', 'tripno-duplicate',
+  'link-missing', 'link-imported', 'hub-lost', 'hub-stale', 'hub-missing-feeder', 'vehicle-limit', 'vehicle-limit-close', 'vehicle-route-check', 'tripno-overflow', 'tripno-parity', 'tripno-duplicate',
   'network-authority-mismatch', 'network-code-duplicate', 'network-copies-differ', 'set-submode', 'set-operator',
 ];
 
@@ -414,13 +415,16 @@ function checkHubs(code, rs, lines, { calendars, quayInfo, add }) {
 
 /**
  * Legs of a line not routed or out of date: one warning with the counts (2.6). Such a pattern is exported without
- * ServiceLinks, so this never blocks the export. Air lines are not routed and have no legs.
+ * ServiceLinks, so this never blocks the export. Imported legs (routes that came with a dataset) are exported as they
+ * are: their own warning, with their count, until the user keeps or routes them again. Air lines are not routed and
+ * have no legs.
  * @param {string} code @param {any} rs @param {import('../project/links-store.js').LineLinks | undefined} lineLinks
  * @param {{ calendars: import('./calendars.js').Calendar[], quayInfo: Map<string, any>, vehicles: any[], add: (level: 'error' | 'warning', code: string, extra?: Partial<CheckIssue>) => void }} ctx
  */
 function checkLinks(code, rs, lineLinks, { calendars, quayInfo, vehicles, add }) {
   const sum = lineLinkSummary(rs, lineLinks, { calendars, quayInfo, vehicles });
   if (sum.notRouted || sum.outOfDate) add('warning', 'link-missing', { route: code, detail: `${sum.notRouted}|${sum.outOfDate}` });
+  if (sum.imported) add('warning', 'link-imported', { route: code, detail: String(sum.imported) });
 }
 
 /**
@@ -451,7 +455,8 @@ function checkVehicleLimits(code, rs, vehicles, lineLinks, { quayInfo, add }) {
         if (a.stopId === b.stopId || !quayInfo.has(a.stopId) || !quayInfo.has(b.stopId)) continue;
         const pair = `${a.stopId}|${b.stopId}|bus`;
         const { link, how } = linkFor(pair, g, lineLinks.links, { lineMode: String(rs?.mode ?? '') });
-        if (!link) continue;
+        // an imported route's limits are not known either: its own warning (link-imported) already asks for a look
+        if (!link || link.status === IMPORTED) continue;
         if (!link.limits) { toCheck.add(`${pair}#${groupKey(g)}`); continue; }
         const f = fit(link.limits, g);
         if (!f.over.length && how === 'candidate') toCheck.add(`${pair}#${groupKey(g)}`);

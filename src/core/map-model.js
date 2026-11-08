@@ -2,7 +2,7 @@
 // order, and the stops that have no position (listed beside the map, never drawn). Pure.
 import { journeyStops } from './netex/journeys.js';
 import { tripLinks } from './link-pairs.js';
-import { linkMoved } from './link-state.js';
+import { linkMoved, IMPORTED } from './link-state.js';
 import { linkForTrip } from './vehicle-links.js';
 import { decodePolyline } from '../routing/geometry.js';
 
@@ -38,7 +38,7 @@ export function tripOnMap(grid, col, quayInfo) {
 
 /**
  * The trip's legs along the line's saved routes (routing editor, 2026-10-31): a routed link draws as routed, one out of
- * date (a Quay moved, not kept) as stale; a leg without one stays a straight line between its stops.
+ * date (a Quay moved, not kept) or imported (not yet kept) as stale; a leg without one stays a straight line between its stops.
  * @param {{ stops: any[] }} grid @param {{ cells: any[] }} col
  * @param {Record<string, import('./link-state.js').SavedLink> | undefined} links the line's links
  * @param {Map<string, { lat: number | null, lon: number | null } | null>} quayInfo
@@ -54,7 +54,9 @@ export function tripRouteLegs(grid, col, links, quayInfo, profile = 'bus', { veh
   for (const { key } of tripLinks(grid, col, profile)) {
     const { key: used, link: l } = linkForTrip(key, String(/** @type {any} */ (col).vehicle ?? ''), links ?? {}, { vehicles, lineMode });
     if (used && l) {
-      out.push({ key, coords: /** @type {[number, number][]} */ (decodePolyline(l.polyline, l.precision ?? 6)), state: linkMoved(used, l, /** @type {any} */ (quayInfo)) ? 'stale' : 'routed' });
+      // stale (orange): a Quay moved since it was routed, or the route was imported and not yet kept
+      const stale = l.status === IMPORTED || linkMoved(used, l, /** @type {any} */ (quayInfo));
+      out.push({ key, coords: /** @type {[number, number][]} */ (decodePolyline(l.polyline, l.precision ?? 6)), state: stale ? 'stale' : 'routed' });
       continue;
     }
     const [a, b] = key.split('|').map((id) => quayInfo.get(id));

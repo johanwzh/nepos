@@ -1,20 +1,22 @@
-// A link's status, computed live and cheaply, without routing (spec §6): routed, not routed, or out of date (a Quay
-// has moved more than 5 m since it was routed). Newer map data is only a notice in the session, never a status. Pure.
-import { linkMoved } from './link-state.js';
+// A link's status, computed live and cheaply, without routing (spec §6): routed, not routed, imported (a route that came
+// with a dataset: exported as it is, a warning until kept or routed again), or out of date (a Quay has moved more than
+// 5 m since it was routed or imported). Newer map data is only a notice in the session, never a status. Pure.
+import { linkMoved, hasRoute, IMPORTED } from './link-state.js';
 import { eachTrip, quayRef } from './link-pairs.js';
 import { isRoutedLine, profileFor } from '../routing/profiles.js';
 import { groupOf, groupKey } from './vehicle-limits.js';
 import { linkFor } from './vehicle-links.js';
 
-/** @typedef {'routed' | 'not-routed' | 'out-of-date'} LinkStatus */
+/** @typedef {'routed' | 'not-routed' | 'out-of-date' | 'imported'} LinkStatus */
 
 /**
  * @param {string} key fromQuay|toQuay|profile @param {import('./link-state.js').SavedLink | undefined} link
  * @param {Map<string, any>} quayInfo @returns {LinkStatus}
  */
 export function linkStatus(key, link, quayInfo) {
-  if (!link || link.status !== 'OK') return 'not-routed';
-  return linkMoved(key, link, quayInfo) ? 'out-of-date' : 'routed';
+  if (!link || !hasRoute(link)) return 'not-routed';
+  if (linkMoved(key, link, quayInfo)) return 'out-of-date';
+  return link.status === IMPORTED ? 'imported' : 'routed';
 }
 
 /**
@@ -24,7 +26,7 @@ export function linkStatus(key, link, quayInfo) {
  * @param {{ calendars: import('./calendars.js').Calendar[], quayInfo: Map<string, any>, vehicles?: any[] }} ctx
  */
 export function lineLinkSummary(rs, lineLinks, { calendars, quayInfo, vehicles = [] }) {
-  const sum = { pairs: 0, routed: 0, notRouted: 0, outOfDate: 0 };
+  const sum = { pairs: 0, routed: 0, notRouted: 0, outOfDate: 0, imported: 0 };
   if (!isRoutedLine(rs)) return sum;
   const profile = /** @type {import('../routing/profiles.js').Profile} */ (profileFor(rs?.mode ?? '', rs?.submode ?? ''));
   /** @type {Set<string>} */
@@ -43,6 +45,7 @@ export function lineLinkSummary(rs, lineLinks, { calendars, quayInfo, vehicles =
       const s = key ? linkStatus(key, link ?? undefined, quayInfo) : 'not-routed';
       if (s === 'routed') sum.routed++;
       else if (s === 'out-of-date') sum.outOfDate++;
+      else if (s === 'imported') sum.imported++;
       else sum.notRouted++;
     }
   });
