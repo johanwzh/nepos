@@ -273,6 +273,22 @@ export function tryMove(tree, setId, blockId, gapPath, gapIndex, commit) {
   return orderOk(tree, lay, set.pids);
 }
 
+/**
+ * Stack one fork's branches in the order shown: left to right, the forks inside them too (row order). On a copy unless
+ * `commit`: whether the trips' stop order allows it.
+ * @param {Tree} tree @param {number} setId @param {number[]} path the column the fork is in @param {number} index its place there @param {boolean} commit
+ */
+export function stackFork(tree, setId, path, index, commit) {
+  if (commit && !stackFork(tree, setId, path, index, false)) return false;
+  const set = setOf(tree, setId);
+  const lay = commit ? set.layout : copy(set.layout);
+  const col = colAt(lay, path);
+  const it = col?.[index];
+  if (!it || !('cols' in it)) return false;
+  col.splice(index, 1, ...flatten([it]).map((b) => ({ b })));
+  return orderOk(tree, lay, set.pids);
+}
+
 /** Trips leave a set: their patterns are taken out of every block. @param {Tree} tree @param {TreeSet} set @param {string[]} pids */
 function removePids(tree, set, pids) {
   set.pids = set.pids.filter((p) => !pids.includes(p));
@@ -397,6 +413,19 @@ function layoutRows(tree, layout, pids) {
 /** Settled: no fork left, and every pattern's stops fit the rows in order. @param {Tree} tree @param {TreeSet} set */
 export function isSettled(tree, set) {
   return !hasFork(set.layout) && !setRows(tree, set).broken.length;
+}
+
+/**
+ * The user has checked a set's guessed order (as it is now, after any moves): its blocks are no longer marked. Returns
+ * whether there was anything to check. @param {Tree} tree @param {number} setId
+ */
+export function orderChecked(tree, setId) {
+  let any = false;
+  for (const id of flatten(setOf(tree, setId).layout)) {
+    const b = tree.blocks.get(id);
+    if (b?.warn) { b.warn = false; any = true; }
+  }
+  return any;
 }
 
 /** Whether a set's merge needed the fallback order (patterns that disagree, a loop). @param {Tree} tree @param {TreeSet} set */

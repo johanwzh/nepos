@@ -6,7 +6,8 @@ import { $, onRefresh, refreshAll, runAction, currentPage, setPage, addLeaveGuar
 import { t } from '../i18n/strings.js';
 import { IMPORT } from './features.js';
 import { imp, resetImport, batchOpen, openDataset, startBatch, discardBatch, chosenCalendars, importedLines, calendarStep, changeCalendars,
-  calendarsChangeAsks, lineCheck, newRound, orgStep, orgFor, attachOrg, canImport, importPlan, tripDays, filesUnreadable } from './import-state.js';
+  calendarsChangeAsks, lineCheck, newRound, orgStep, orgFor, attachOrg, canImport, importPlan, tripDays, filesUnreadable, transformOf, setTransform,
+  markArranged } from './import-state.js';
 import { setName as setNameOf } from '../core/import/plan.js';
 import { renderImportLine } from './import-line.js';
 import { lineNetwork } from '../core/import/orgs.js';
@@ -288,7 +289,21 @@ function renderBatch(body) {
   }
   const view = q(body, '#imp-view');
   const kind = b.view.kind;
-  if (view.dataset.kind !== kind || kind !== 'list') { view.innerHTML = ''; view.dataset.kind = kind; }
+  // another view starts at the top; the same view keeps where it is scrolled to (the list and a line's transformer also
+  // keep their content: they draw over it)
+  const lineId = b.view.kind === 'line' ? b.view.id : '';
+  const other = view.dataset.kind !== kind || (view.dataset.line ?? '') !== lineId;
+  if (other || (kind !== 'list' && kind !== 'line')) {
+    // cleared and drawn again in one go, without a layout in between: the browser keeps the scroll position
+    view.innerHTML = '';
+    view.dataset.kind = kind;
+    view.dataset.line = lineId;
+  }
+  if (other) {
+    view.scrollTop = 0;
+    view.scrollLeft = 0;
+  }
+  view.classList.toggle('imp-view-line', kind === 'line');
   renderBand(q(body, '#imp-band'));
   if (kind === 'list') {
     if (!view.firstElementChild) { const host = document.createElement('div'); host.className = 'imp-lv'; host.id = 'imp-batch'; view.appendChild(host); batchView = makeBatchView(host); }
@@ -298,7 +313,14 @@ function renderBatch(body) {
   else if (b.view.kind === 'line') {
     const id = b.view.id;
     const check = lineCheck(id);
-    if (check) renderImportLine(view, { id, check, issueText: (i) => issueText(i, check.draft), orgFor, leftOut: b.leftOut.has(id) });
+    if (check) {
+      renderImportLine(view, {
+        id, check, issueText: (i) => issueText(i, check.draft), orgFor, leftOut: b.leftOut.has(id), rebuilt: b.rebuilt.has(id), transform: transformOf(id),
+        setTransform: (tf) => { setTransform(id, tf); render(); },
+        changed: () => { markArranged(id); render(); },
+        redraw: render,
+      });
+    }
   }
   renderNav(q(body, '#imp-nav'));
   renderFoot(body);

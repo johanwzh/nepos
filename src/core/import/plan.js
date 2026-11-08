@@ -18,12 +18,12 @@ import { serializeERN } from '../ern/serialize.js';
  * @typedef {{ incomingId: string, role: 'authority' | 'operator', company: Company }} Attachment
  */
 /**
- * @typedef {{ drafts: import('./lines.js').LineDraft[], transform?: import('./lines.js').Transform, newCalendars: Calendar[],
+ * @typedef {{ drafts: import('./lines.js').LineDraft[], transform?: import('./lines.js').Transform | ((draft: import('./lines.js').LineDraft) => import('./lines.js').Transform), newCalendars: Calendar[],
  *   calendars: Calendar[], companies: Company[], attach: Attachment[], networks: Network[], brandings: { id: string, name: string }[],
  *   delivery: { name: string, codespace: string }, uuid: () => string, stopName?: (quay: string) => string | undefined,
  *   quayPosition?: (quay: string) => [number, number] | undefined }} PlanInput
- *   newCalendars: the batch's own calendars (written when a line uses one); calendars: the project's; companies: the project's
- *   copy of the organisations; networks: the project's
+ *   transform: one for every line, or each line's own; newCalendars: the batch's own calendars (written when a line uses one);
+ *   calendars: the project's; companies: the project's copy of the organisations; networks: the project's
  * @typedef {{ id: string, code: string, text: string, links: import('../../project/links-store.js').LineLinks | null, unsettled: number[] }} PlannedLine
  *   id: the incoming line; code: the new line's UUID
  */
@@ -100,7 +100,7 @@ export function planImport(input) {
     }
     const incomingBrand = draft.line.branding ? lookup(draft.ld.scope, 'brandings', draft.line.branding) : null;
     const brand = draft.line.branding ? brandings.find((b) => b.id === draft.line.branding || (!!incomingBrand?.name && b.name.trim() === incomingBrand.name.trim())) : null;
-    const { rs, links, unsettled } = toRouteState(draft, { transform, orgId: (id) => orgOf(id)?.roleId ?? '', orgName: nameOf, network, brandingId: brand?.id ?? '',
+    const { rs, links, unsettled } = toRouteState(draft, { transform: typeof transform === 'function' ? transform(draft) : transform, orgId: (id) => orgOf(id)?.roleId ?? '', orgName: nameOf, network, brandingId: brand?.id ?? '',
       stopName, quayPosition, setName: (set) => setName(set, orgOf) });
     for (const set of draft.tree.sets) if (isSettled(draft.tree, set)) for (const c of setCalendars(draft, set)) usedCalendars.add(c.id);
     const code = uuid();

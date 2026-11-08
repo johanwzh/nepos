@@ -152,7 +152,7 @@ describe('the Import tab', () => {
     /** @type {HTMLElement} */ (q('#imp-nav [data-line="TST:Line:1"]')).click();
     await settle();
     expect(text('.imp-line-head')).toContain('Alfa – Gamma');
-    expect(all('.imp-sets tbody tr').map((r) => r.querySelector('b')?.textContent)).toEqual(['Tur', 'Retur']);
+    expect(all('.imp-ts .imp-ts-head b').map((b) => b.textContent)).toEqual(['Tur', 'Retur']);
     expect(text('.imp-facts')).toContain('Eksempel Buss AS');
     expect(text('.imp-facts')).toContain('Eksempelnettet → et nytt nettverk');
     expect(text('.imp-line')).toContain('Ingenting å rette opp eller se på.');
