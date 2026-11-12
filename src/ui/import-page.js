@@ -1,6 +1,6 @@
 // The Import tab (import design §4): pick a NeTEx zip, choose its lines, then the batch: the Import Lines list with the
 // Calendars and Organisations steps at the top, a line's own view, and the navigation pane on the right. Import writes
-// everything in one action; nothing is written before. Behind the IMPORT flag until the whole flow is built.
+// everything in one action; nothing is written before. Behind the IMPORT flag (on in every build from 2.7).
 import { app } from './state.js';
 import { $, onRefresh, refreshAll, runAction, currentPage, setPage, addLeaveGuard, addTabGuard, numberTabs } from './shell.js';
 import { t } from '../i18n/strings.js';
