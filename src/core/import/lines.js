@@ -355,8 +355,7 @@ export function setGrid(draft, set, transform, { stopName, ignoreTripNo = false 
   const waits = new Array(rows.length).fill(false);
   for (const i of insts) {
     const at = /** @type {number[]} */ (rowsOf.get(i.pid));
-    // A stop the trip passes without stopping does not wait there
-    i.trip.calls.forEach((c, n) => { if ((c.alight || c.board) && c.arr && c.dep && (c.arr.t !== c.dep.t || c.arr.off !== c.dep.off)) waits[at[n]] = true; });
+    i.trip.calls.forEach((c, n) => { if (waitsAt(i.trip.calls, n)) waits[at[n]] = true; });
   }
   /** @type {(Call | undefined)[]} the first call at each key row (its stop's name and quay) */
   const firstCall = [];
@@ -388,9 +387,11 @@ export function setGrid(draft, set, transform, { stopName, ignoreTripNo = false 
     const dests = new Array(stops.length).fill(null);
     /** @type {import('../destinations.js').Dest | null} */
     let dest = null, current = null;
+    const first = firstServed(inst.trip.calls), last = lastServed(inst.trip.calls);
     inst.trip.calls.forEach((c, n) => {
-      const dr = depRow[at[n]], wait = waits[at[n]] && (c.alight || c.board) && c.arr && c.dep && (c.arr.t !== c.dep.t || c.arr.off !== c.dep.off);
-      const one = c.dep ?? c.arr;
+      const dr = depRow[at[n]], wait = waitsAt(inst.trip.calls, n);
+      // the trip's last stop has no departure and its first no arrival (some data gives both)
+      const one = n === last ? c.arr ?? c.dep : c.dep ?? c.arr;
       if (!one) return;
       const suffix = !c.alight && !c.board ? '' : !c.board ? 'a' : !c.alight ? 'p' : '';
       /** @type {any} */
@@ -398,14 +399,25 @@ export function setGrid(draft, set, transform, { stopName, ignoreTripNo = false 
         : { time: (wait ? /** @type {Time} */ (c.dep) : one).t, dayOffset: (wait ? /** @type {Time} */ (c.dep) : one).off, suffix, interchange: null };
       if (c.request && cell.time !== '|') cell.req = true;
       if (c.note) cell.note = c.note;
-      cells[dr] = cell;
-      if (wait) cells[dr - 1] = { time: /** @type {Time} */ (c.arr).t, dayOffset: /** @type {Time} */ (c.arr).off, suffix: '', interchange: null };
+      const twoRows = !!stops[dr - 1]?.isDwellArr;
+      if (wait) {
+        cells[dr] = cell;
+        cells[dr - 1] = { time: /** @type {Time} */ (c.arr).t, dayOffset: /** @type {Time} */ (c.arr).off, suffix: '', interchange: null };
+      } else if (twoRows && n === last && n !== first) cells[dr - 1] = cell; // ends here: arrives
+      else {
+        cells[dr] = cell;
+        // goes on without waiting: the same time in the arrival row
+        if (twoRows && n !== first) cells[dr - 1] = { time: cell.time, dayOffset: cell.dayOffset, suffix: '', interchange: null };
+      }
       if (c.sign && cell.time !== '|' && !sameDest(c.sign, current)) {
         if (!current && dest === null && n === firstServed(inst.trip.calls)) dest = c.sign; else dests[dr] = c.sign;
         current = c.sign;
       }
     });
-    for (const x of passed.get(inst.pid) ?? []) cells[depRow[x]] ??= { time: '|', dayOffset: 0, suffix: '', interchange: null };
+    for (const x of passed.get(inst.pid) ?? []) {
+      cells[depRow[x]] ??= { time: '|', dayOffset: 0, suffix: '', interchange: null };
+      if (stops[depRow[x] - 1]?.isDwellArr) cells[depRow[x] - 1] ??= { time: '|', dayOffset: 0, suffix: '', interchange: null };
+    }
     const weekdays = inst.trip.weekdays?.length ? inst.trip.weekdays
       : dataset ? weekdaysFromDates(inst.dates, periodDays) : inst.dates.length ? weekdaysFromDates(inst.dates, spanDays(inst.dates)) : [1, 2, 3, 4, 5, 6, 7];
     const col = { dayCode: codeOf(weekdays), uid: null, note: inst.trip.note, dates: [], tripNo: ignoreTripNo ? '' : inst.trip.tripNo, label: '', vehicle: '', cells, dest, dests };
@@ -479,6 +491,21 @@ function passedRows(insts, rowsOf) {
 
 /** The index of the first call that is served (not passed). @param {Call[]} calls */
 const firstServed = (calls) => calls.findIndex((c) => (c.alight || c.board) && (c.dep || c.arr));
+/** The index of the last call that is served (not passed). @param {Call[]} calls */
+const lastServed = (calls) => {
+  for (let n = calls.length - 1; n >= 0; n--) if ((calls[n].alight || calls[n].board) && (calls[n].dep || calls[n].arr)) return n;
+  return -1;
+};
+
+/**
+ * Does the trip wait at its call n: served, with a departure later than the arrival, and neither its first nor its last stop
+ * (a first stop's arrival and a last stop's departure are not times the trip keeps). @param {Call[]} calls @param {number} n
+ */
+function waitsAt(calls, n) {
+  const c = calls[n];
+  if (!(c.alight || c.board) || !c.arr || !c.dep || (c.arr.t === c.dep.t && c.arr.off === c.dep.off)) return false;
+  return n !== firstServed(calls) && n !== lastServed(calls);
+}
 
 /**
  * How many columns a set gets with each Transform (only settled sets have columns), and `numbers`: how many Merge identical
