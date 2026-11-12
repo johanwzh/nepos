@@ -23,12 +23,17 @@ again. At release only the date goes into the changelog heading — check the ve
 - [ ] `package.json` → `"version"`
 - [ ] `package-lock.json` → `"version"` (twice: the top and `packages[""]`)
 - [ ] `src/version.js` → `VERSION` (shown in the app next to the logo)
-- [ ] `CHANGELOG.md` → a section for the new version: what changed, in plain words, newest first, with the release
-      date in its heading (`## 2.2.0 — 2026-10-19`, not "not released yet"). Help → Version history shows only dated
-      sections up to the running version.
-      Split the section in two (user 2026-10-30): a `**New features**` paragraph, then `**Bug fixes**` (oversights
-      and things that did not work as meant), each a list. Help shows both; `#` headings are skipped there.
-      A release that changes a project file adds a third paragraph, `**Your project files**` (§4).
+- [ ] `CHANGELOG.md` → a section for the new version, newest first, with the release date in its heading
+      (`## 2.7.0 — 2026-11-13`, not "not released yet"). Help → Version history shows only dated sections up to the
+      running version. `CHANGELOG.md` has no unreleased section between releases.
+      **How it is written (from 2.7):** while the version is built, the builders keep internal notes outside this
+      repository (backlog numbers and technical detail are fine there). At release a draft is written from those notes
+      for the people who use Nepos: what is new, what got better and what was fixed, benefit first, with the UI names
+      as they read in the app. The maintainer reviews and edits the draft, and only the approved text is copied
+      unchanged into `CHANGELOG.md`. Backlog numbers, file names, flags and test counts never go in.
+      Paragraphs, each only if it has content: `**New features**`, `**Improvements**`, `**Bug fixes**` (oversights
+      and things that did not work as meant), and `**Your project files**` when a project file changed (§4). Help
+      shows them; `#` headings are skipped there. Features held back or hidden are not mentioned.
 
 ## 3. What users read
 

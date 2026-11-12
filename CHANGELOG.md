@@ -2,6 +2,28 @@
 
 Newest first. Version rule: fixes and tweaks x.x.+1, new features x.+1.0, major or breaking changes +1.0.0.
 
+## 2.7.0 — 2026-11-13
+
+**New features**
+
+- **Import existing timetables from NeTEx:** the new **Import** tab reads a NeTEx zip, lists the lines it finds and lets you pick the ones you want. You arrange its table sets and trip patterns and choose how to optimise the table. Calendars can be left out, mapped to your saved calendars, or taken from the dataset's dates. Operators and authorities are matched against your Resources. The import is not a perfect transfer of information. After importing, some work must be done to turn them into Nepos style data.
+- **Vehicles and trains:** in Resources, a vehicle can now hold more data (seats, standing places, wheelchair places, boarding height, toilet, bistro, EuroClass for road vehicles and more) or point to an external register (National Vehicle Registry). Rail, metro and tram vehicles can be marked as trains with their own elements (car number, passengers, orientation), and **+ New compound train** joins several trains into one. Vehicles or Trains can be used on trips that match their modes.
+- **Fares:** the new experimental **Fares** tab lets you create fare products with calendars, coverage, purchase timing, currency and rider categories. A price matrix per table set between every pair of stops lets you create stop to stop prices. The **Fares** editor can be reached from its own tab, or directly from the timetable that uses it. If Fares are applied a new **Kr** column when you edit your timetable. Fares can be saved in the project but export to NeTEx comes in a later version.
+- **Own submode and operator per table set:** in a table set's Edit dialog you can give it its own submode (for example a school bus) and its own operator. The export writes them on the trips of that table set.
+
+**Improvements**
+
+- Alt+number follows the tabs that are shown, so the numbers stay in order whatever is shown.
+- Routing shows only the distance where a leg has no driving time, instead of «0 min».
+- The mode menu and the organisation picker now open on top of the dialog they are used from.
+- The export check has new errors and warnings for table sets with a wrong submode or operator, for empty trains and compound trains, and for vehicles without a reference.
+- Large numbers of lines are now handled faster, but Nepos may not function optimally if the dataset exceeds 500-1000 lines.
+
+**Your project files**
+
+- Fare products are saved in a new file, `data/fares.json`. A table set with fares gets a new `#TAK` line in its line file. Vehicles gain optional fields, and a table set can carry two new fields on its `#TRA` record for its own submode and operator. Existing projects open as before and you need not do anything.
+- Older Nepos versions report a line file that uses `#TAK` as damaged and open it read-only, and the same goes for a line file that uses the new submode and operator fields. Update every copy of Nepos that opens the project.
+
 ## 2.6.4 — 2026-11-07
 
 **New features**
