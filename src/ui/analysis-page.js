@@ -74,7 +74,8 @@ function receiptFor(codes) {
   const key = `${codes.join(',')}|${period?.from ?? ''}-${period?.to ?? ''}|${today}`;
   const hit = receipts.get(key);
   if (hit && hit.facts.length === per.length && hit.facts.every((f, i) => f === per[i])) return hit.r;
-  if (receipts.size > 500) receipts.clear();
+  // a receipt per line and per tree node: more than a few lines' worth of them for a big project
+  if (receipts.size > Math.max(500, 8 * app.routes.length)) receipts.clear();
   const r = receipt(per.flat(), { period, today });
   receipts.set(key, { facts: per, r });
   return r;

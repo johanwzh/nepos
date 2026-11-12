@@ -15,7 +15,7 @@ import { initRouteList } from '../../src/ui/route-list.js';
 import { initGrid } from '../../src/ui/grid.js';
 import { initRouteEditor } from '../../src/ui/route-editor.js';
 import { initImportPage, openImportLine } from '../../src/ui/import-page.js';
-import { imp, resetImport, attachOrg, transformOf, calendarsChangeAsks, draftOf, changeCalendars } from '../../src/ui/import-state.js';
+import { imp, resetImport, attachOrg, transformOf, calendarsChangeAsks, draftOf, changeCalendars, markArranged } from '../../src/ui/import-state.js';
 import { colourAt, textOn } from '../../src/ui/import-board.js';
 import { flatten } from '../../src/core/import/tree.js';
 import { setLang } from '../../src/i18n/strings.js';
@@ -324,6 +324,7 @@ describe('the Line transformer', () => {
     // as the merge marks an order it had to guess
     const draft = /** @type {NonNullable<ReturnType<typeof draftOf>>} */ (draftOf(LINE));
     for (const b of flatten(draft.tree.sets[1].layout)) /** @type {any} */ (draft.tree.blocks.get(b)).warn = true;
+    markArranged(LINE); // the board does this when the user arranges
     refreshAll();
     await settle();
     expect(setBox('Retur').querySelector('.imp-ts-state .imp-amber')?.textContent).toBe('Nepos har gjettet en del av rekkefølgen: sjekk den');

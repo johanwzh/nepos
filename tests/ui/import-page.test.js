@@ -571,7 +571,10 @@ describe('Import safety', () => {
     button('#imp-start').click();
     await settle();
     expect(text('#imp-batch .lv-c-status')).toContain('Klar');
-    expect(text('#imp-nav')).toContain('Linjen ligger allerede i prosjektet');
+    expect(text('#imp-batch .lv-c-status')).toContain('1 å se på');
+    /** @type {HTMLElement} */ (q('#imp-batch .lv-row')).dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await settle();
+    expect(text('.imp-issues')).toContain('Linjen ligger allerede i prosjektet');
     expect(button('#imp-import').disabled).toBe(false);
   });
 });

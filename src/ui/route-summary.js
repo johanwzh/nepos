@@ -9,7 +9,7 @@ import { networkFromFields } from '../core/networks.js';
 export function routeSummary(text) {
   let hit = memo.get(text);
   if (!hit) {
-    if (memo.size > 1000) memo.clear();
+    if (memo.size > 20000) memo.clear(); // keyed by text; the texts are the project's own, held anyway
     hit = summarise(text);
     memo.set(text, hit);
   }

@@ -477,6 +477,8 @@ function renderNav(nav) {
     const these = rows.filter((r) => !r.out && !r.done && r.check.status === status);
     if (!these.length) continue;
     html += `<div class="imp-nav-h">${esc(t(key, these.length))}</div>`;
+    // only the lines that must be fixed are listed, with their issues; the others are a count (hundreds of lines: the list is in the middle)
+    if (status === 'amber') continue;
     for (const r of these) {
       const open = at.kind === 'line' && at.id === r.id;
       html += item(`data-line="${esc(r.id)}"`, status, `${r.ld.line.publicCode} ${r.ld.line.name}`.trim(), open);
@@ -497,8 +499,12 @@ function renderNav(nav) {
     html += `<div class="imp-nav-h">${esc(t('impNavOut', out.length))}</div>`;
     for (const r of out) html += item(`data-line="${esc(r.id)}"`, 'out', `${r.ld.line.publicCode} ${r.ld.line.name}`.trim(), at.kind === 'line' && at.id === r.id);
   }
-  nav.innerHTML = html;
+  // not rebuilt when nothing in it changed (hundreds of lines)
+  if (navHtml.get(nav) !== html) { nav.innerHTML = html; navHtml.set(nav, html); }
 }
+
+/** @type {WeakMap<HTMLElement, string>} what each navigation pane shows now */
+const navHtml = new WeakMap();
 
 // ─── The settings ───────────────────────────────────────────────────────────
 

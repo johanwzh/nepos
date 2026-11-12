@@ -174,7 +174,18 @@ export function coverage() {
  * The batch's calendar issues. Without the dataset's dates (discard, apply saved) there is nothing to cover: only "apply saved"
  * with none ticked is red. With them (red: a date in two calendars, a trip with no date in any, a new calendar without a name).
  */
-export function calendarStep() {
+export const calendarStep = () => once('cal', calendarStepNow);
+
+/** @type {Map<string, any>} answers worked out in the redraw going on (cleared when it is over) */
+const oncePerRedraw = new Map();
+/** @template T @param {string} key @param {() => T} work @returns {T} */
+function once(key, work) {
+  if (!oncePerRedraw.size) queueMicrotask(() => oncePerRedraw.clear());
+  if (!oncePerRedraw.has(key)) oncePerRedraw.set(key, work());
+  return oncePerRedraw.get(key);
+}
+
+function calendarStepNow() {
   if (imp.batch && imp.batch.calendarMode !== 'dataset') {
     /** @type {Issue[]} */
     const issues = imp.batch.calendarMode === 'saved' && !chosenCalendars().length ? [{ level: 'red', code: 'no-calendars' }] : [];
@@ -259,6 +270,7 @@ export function setTransform(id, transform) {
 
 /** The user arranged a line's table sets: a change of calendars, which rebuilds them, asks first. @param {string} id */
 export function markArranged(id) {
+  forgetCheck(id);
   imp.batch?.arranged.add(id);
   imp.batch?.rebuilt.delete(id);
 }
@@ -268,6 +280,14 @@ export const orgFor = (incomingId) => resolveOrg(app.orgs, imp.batch?.attach ?? 
 
 /** The public and private codes in use: the project's lines and the batch's. */
 function codesInUse() {
+  if (!codesMemo) codesMemo = codesNow();
+  return codesMemo;
+}
+
+/** @type {ReturnType<typeof codesNow> | null} the codes in use, worked out once until the project's lines or the batch change */
+let codesMemo = null;
+
+function codesNow() {
   const own = app.routes.map((r) => { const s = routeSummary(r.text); return { publicCode: s.publicCode ?? '', privateCode: s.privateCode ?? '', line: r.code, name: s.name ?? '', project: true }; });
   const batch = (imp.batch?.lines ?? []).map((ld) => ({ publicCode: ld.line.publicCode, privateCode: ld.line.privateCode, line: ld.line.id, name: ld.line.name, project: false }));
   return [...own, ...batch];
@@ -295,9 +315,24 @@ export function networkFor(draft) {
 /** @type {Map<string, { draft: LineDraft, issues: Issue[], status: 'green' | 'amber' | 'red' }>} each line's check in this redraw */
 let checks = new Map();
 
-/** A new redraw: the project may have changed since the last one (organisations, stops, codes), so lines are checked again. */
+/** What a line's check reads besides its draft: the organisations (the project's and the batch's attached), the project's lines (codes) and brandings, the stop data. */
+let readKey = /** @type {unknown[]} */ ([]);
+
+/**
+ * A new redraw: line checks are kept until something they read has changed (organisations, stops, codes, brandings, the batch's
+ * lines), and the codes in use are worked out again then.
+ */
 export function newRound() {
+  const key = [app.orgs, imp.batch?.attach, app.routes, app.brandings, quayInfo.size, imp.batch?.lines];
+  if (key.length === readKey.length && key.every((v, i) => v === readKey[i])) return;
+  readKey = key;
   checks = new Map();
+  codesMemo = null;
+}
+
+/** The user arranged a line (its table sets changed in place): its check is worked out again. @param {string} id */
+function forgetCheck(id) {
+  checks.delete(id);
 }
 
 /**
@@ -324,7 +359,9 @@ export function lineCheck(id) {
 // ─── Organisations ──────────────────────────────────────────────────────────
 
 /** The Organisations step: every incoming operator and authority of the counted lines, with the Nepos one it maps to. */
-export function orgStep() {
+export const orgStep = () => once('org', orgStepNow);
+
+function orgStepNow() {
   const lines = importedLines();
   const orgs = incomingOrgs(lines).map((o) => ({ ...o, nepos: orgFor(o.id) }));
   const missing = orgs.filter((o) => !o.nepos);
