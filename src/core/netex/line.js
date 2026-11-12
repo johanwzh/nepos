@@ -182,9 +182,8 @@ export function genLineXml(routeCode, rs, data, { timestamp } = {}) {
                     const tnId = `${cs}:TrainNumber:${uuid5(`${sjId}|train`)}`;
                     if (isTrain) trainNumbers.push(`      <TrainNumber id="${tnId}" version="1">\n        <ForAdvertisement>${xe(col.tripNo)}</ForAdvertisement>\n      </TrainNumber>`);
                     const sjTrain = isTrain ? `\n        <trainNumbers>\n          <TrainNumberRef ref="${tnId}" version="1"/>\n        </trainNumbers>` : '';
-                    const vehRef = col.vehicle ? data.vehicleRefFor?.(String(col.vehicle)) : '';
-                    const sjVeh = vehRef ? `
-        <VehicleTypeRef ref="${xe(vehRef)}"/>` : '';
+                    const vr = col.vehicle ? data.vehicleRefFor?.(String(col.vehicle)) : null;
+                    const sjVeh = vr ? `\n        <${vr.el} ref="${xe(vr.ref)}"/>` : '';
                     // The trip's booking, else the line's (booking spec 2026-10-22). Provisional until Entur answers how a
                     // fixed line where every trip is booked is delivered: the line's booking on every trip without its own
                     const fspEls = bookingElements(col.booking ?? rs.booking, '          ');

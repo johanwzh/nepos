@@ -11,6 +11,7 @@ import { profileFor } from '../../routing/profiles.js';
 import { isExportable } from '../link-state.js';
 import { linkForTrip, groupOfKey } from '../vehicle-links.js';
 import { networkIsValid } from '../networks.js';
+import { tripVehicleRef, normalizeVehicle } from '../vehicles.js';
 
 /**
  * Collect everything the NeTEx files need from the parsed routes. Stops are identified by their
@@ -154,9 +155,19 @@ export function collectNeTExData({ codespace, routes: inputRoutes, orgs: orgList
         const groups = stopList.slice(1).map((s, i) => groupOfKey(linkForTrip(`${stopList[i].stopId}|${s.stopId}|bus`, vehicle, own, { vehicles, lineMode: String(rs?.mode ?? '') }).key ?? ''));
         return groups.some(Boolean) ? groups.join(',') : '';
     }
+    const allVehicles = vehicles.filter(Boolean).map(normalizeVehicle);
+    /** @type {Set<string>} */
+    const usedVehicleIds = new Set();
     // Every ServiceJourney the line files will write, so Knutepunkt links can refer to another line's trips
     const journeys = journeyIndex(cs, routes, colDays);
     return { cs, routes, networks, groups, orgs, orgFor, orgMode, brandings, usedStops, destDisps, destDispId, operDays, colDays, overallFrom, overallTo, usedLinks, linkRefsFor, linkVariantsFor, journeys,
-        /** The national register id of a trip's vehicle (backlog 121), or ''. @param {string} name */
-        vehicleRefFor: (name) => String(vehicles.find((v) => v?.name === name)?.vehicleTypeRef ?? '').trim() };
+        /** The trip's vehicle reference (design 108+123 §5), remembering the vehicle as used. @param {string} name */
+        vehicleRefFor: (name) => {
+            const v = allVehicles.find((x) => x.name === name);
+            const r = v ? tripVehicleRef(v, cs) : null;
+            if (r && v) usedVehicleIds.add(v.id);
+            return r;
+        },
+        usedVehicleIds, // filled while the line files are written (they are written before the shared file)
+        vehicles: allVehicles };
 }

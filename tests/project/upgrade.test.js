@@ -180,6 +180,23 @@ describe('format-1: a project as Nepos 2.6 saves it', () => {
     const o = mustOpen(await openProject(fs));
     expect(o.vehicles.map((v) => v.transportMode)).toEqual(['bus', 'water', '']);
     expect(o.vehicles[2]).toMatchObject({ name: 'Gammel buss', shortCode: '', seats: null, vehicleTypeRef: '' });
+    expect(o.vehicles.map((v) => v.source)).toEqual(['nmr', 'project', 'project']);
+  });
+
+  it('format-1-2.7: vehicles with own data, a train with a PEN element, an NMR train and a compound train read back', async () => {
+    const { fs } = await load('format-1-2.7');
+    const o = mustOpen(await openProject(fs));
+    expect(o.vehiclesError).toBeNull();
+    const by = (/** @type {string} */ n) => o.vehicles.find((v) => v.name === n);
+    expect(by('Buss 7')?.source).toBe('nmr');
+    expect(by('Testbåten')?.source).toBe('project');
+    const t = by('Type 73');
+    expect(t).toMatchObject({ isTrain: true, source: 'project' });
+    expect(t?.elements).toHaveLength(4);
+    expect(t?.elements.filter((e) => e.source === 'pen')).toHaveLength(1);
+    expect(t?.elements.filter((e) => !e.passengers)).toHaveLength(1);
+    expect(by('Regiontog')).toMatchObject({ source: 'nmr', isTrain: true, vehicleTypeRef: 'NMR:Train:TEST-2' });
+    expect(by('73+73')?.trains).toEqual([{ vehicleId: t?.id, reversed: false }, { vehicleId: by('Regiontog')?.id, reversed: true }]);
   });
 
   it('updating line 30 rewrites its old conventions: LEV without personal data, notes as #FOT, new row layout', async () => {
