@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The Import tab stays out of the production release until its whole flow is built; a dev build has it.
+// The Import tab ships in 2.7: a production build shows it too (user 2026-11-12, backlog 98).
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { loadAppMarkup } from './dom-setup.js';
 
@@ -24,13 +24,13 @@ async function prod() {
 afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
 
 describe('the Import tab in a production build', () => {
-  it('is hidden, and Alt+9 does nothing', async () => {
+  it('is shown, and Alt+7 opens it (after Fares and Resources)', async () => {
     const { shell } = await prod();
     const tab = /** @type {HTMLElement} */ (document.querySelector('.tab[data-page="import"]'));
-    expect(tab.hidden).toBe(true);
+    expect(tab.hidden).toBe(false);
     shell.setPage('lines');
-    press('9', { altKey: true });
-    expect(shell.currentPage()).toBe('lines');
+    press('7', { altKey: true });
+    expect(shell.currentPage()).toBe('import');
   });
 
   it('the keyboard shortcuts leave Alt+9 out', async () => {

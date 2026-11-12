@@ -10,8 +10,8 @@ export const HUBS = Boolean(import.meta.env.DEV);
  */
 export const GROUPS_EXPORT = Boolean(import.meta.env.DEV);
 
-/** The NeTEx import (the Import tab): held back until its whole flow is built, the Line transformer included. */
-export const IMPORT = Boolean(import.meta.env.DEV);
+/** The NeTEx import (the Import tab): shown in every build from 2.7 (user 2026-11-12, backlog 98). */
+export const IMPORT = true;
 
 /** GroupOfLines in the UI (backlog 132): hidden for everyone, dev builds too, while the design is reassessed (user 2026-11-06). Tests switch it on. */
 export const GROUPS_UI = false;
