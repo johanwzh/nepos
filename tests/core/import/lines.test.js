@@ -106,12 +106,42 @@ describe('a line draft', () => {
     const [c1, c2] = grid.cols;
     expect(c1.cells.map((/** @type {any} */ c) => c && `${c.time}${c.suffix}${c.req ? 'x' : ''}`)).toEqual(['0700', '0710', '0715x', '0720a', '|', '0730']);
     expect(c1.cells[2].note).toBe('Waits for the ferry');
-    expect(c2.cells.map((/** @type {any} */ c) => c && `${c.time}${c.suffix}`)).toEqual(['0800', null, '0810', '0820a', '|', '0830']);
+    // T:2 does not wait at Stop 2 but goes on: the same time in both of its rows
+    expect(c2.cells.map((/** @type {any} */ c) => c && `${c.time}${c.suffix}`)).toEqual(['0800', '0810', '0810', '0820a', '|', '0830']);
     expect(c2.note).toBe('Schooldays only');
     expect(c1.dest).toEqual({ text: 'Stop 3', vias: ['Sentrum'] });
     expect(c1.dests[3]).toEqual({ text: 'Stop 4', vias: [] });
     expect(journeyStops(grid, c1).map((c) => c.ri)).toEqual([0, 2, 3]);
     expect(draft.unplacedNotices.map((n) => n.text)).toEqual(['On the stop']);
+  });
+
+  it('puts a trip that ends at a stop with two rows in the arrival row, and one that starts there in the departure row', () => {
+    const ld = lineOf({
+      patterns: [{ id: 'JP:all', route: 'R:out', points: ['S:1', 'S:2', 'S:3'] }, { id: 'JP:end', route: 'R:out', points: ['S:1', 'S:2'] }, { id: 'JP:start', route: 'R:out', points: ['S:2', 'S:3'] }],
+      trips: [
+        { id: 'T:1', pattern: 'JP:all', dayTypes: ['D:wd'], times: ['07:00:00', ['07:10:00', '07:15:00'], '07:20:00'] },
+        { id: 'T:2', pattern: 'JP:end', dayTypes: ['D:wd'], times: ['08:00:00', '08:10:00'] },
+        { id: 'T:3', pattern: 'JP:start', dayTypes: ['D:wd'], times: ['09:10:00', '09:20:00'] },
+      ],
+    });
+    const draft = draftLine(ld, { calendars: [WINTER] });
+    const set = draft.tree.sets[0];
+    expect(isSettled(draft.tree, set)).toBe(true);
+    const { grid } = setGrid(draft, set, 'as-is');
+    expect(grid.stops.map((s) => [s.stopId, s.isDwellArr])).toEqual([['NSR:Quay:1', false], ['NSR:Quay:2', true], ['NSR:Quay:2', false], ['NSR:Quay:3', false]]);
+    const times = (/** @type {any} */ col) => col.cells.map((/** @type {any} */ c) => c && c.time);
+    expect(grid.cols.map(times)).toEqual([['0700', '0710', '0715', '0720'], ['0800', '0810', null, null], [null, null, '0910', '0920']]);
+  });
+
+  it('takes a last stop\'s departure and a first stop\'s arrival for no wait', () => {
+    const ld = lineOf({
+      patterns: [{ id: 'JP:all', route: 'R:out', points: ['S:1', 'S:2', 'S:3'] }],
+      trips: [{ id: 'T:1', pattern: 'JP:all', dayTypes: ['D:wd'], times: [['06:58:00', '07:00:00'], '07:10:00', ['08:13:00', '08:15:00']] }],
+    });
+    const draft = draftLine(ld, { calendars: [WINTER] });
+    const { grid } = setGrid(draft, draft.tree.sets[0], 'as-is');
+    expect(grid.stops.map((s) => s.isDwellArr)).toEqual([false, false, false]);
+    expect(grid.cols[0].cells.map((/** @type {any} */ c) => c.time)).toEqual(['0700', '0710', '0813']);
   });
 
   it('merges columns that differ only in their days, or also in their day code', () => {
