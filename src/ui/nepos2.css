@@ -1297,7 +1297,7 @@ details.n2-group > div.n2-issue { margin-left: 22px; opacity: .9; }
 .re-chip-x { border: none; background: transparent; color: var(--text); cursor: pointer; padding: 0 5px; font-size: 13px; line-height: 1; }
 
 /* ─── Fares (backlog 125): the Takster page, the editor's fares view, the price matrix ─────────────── */
-.fares-body { height: 100%; overflow: auto; }
+.fares-body { position: absolute; inset: 0; overflow: auto; padding: 0; display: flex; flex-direction: column; }
 .fr-page .fr-main { overflow: auto; padding-bottom: 24px; }
 .fr-main, .fv-bar, .fv-tools { color: var(--text); }
 .fr-note { font-size: 12px; color: var(--text-m); margin: 0 0 10px; }
@@ -1353,3 +1353,10 @@ details.n2-group > div.n2-issue { margin-left: 22px; opacity: .9; }
 .fv-matrix { margin: 8px 0 12px; overflow: auto; }
 .fv-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .fv-fill { width: 70px; }
+/* The page frame is the calendars editor's (editor left, navigator right); its rules are scoped to #calendars-body, so the same here */
+#fares-body .ce-switch { border-right: none; border-left: 1px solid var(--border-lt); order: 2; }
+#fares-body .ce-add { border: 1px dashed var(--border); border-radius: 999px; background: transparent; color: var(--text-m); padding: 4px 12px; cursor: pointer; }
+#fares-body .ce-add:hover { border-color: var(--accent); color: var(--accent); background: transparent; }
+#fares-body .ce-name { font-size: 18px; font-weight: 600; height: 36px; padding: 0 10px; min-width: 260px; }
+#fares-body .ce-del { color: var(--g-dec-c); }
+#fares-body .ce-head { align-items: center; }
