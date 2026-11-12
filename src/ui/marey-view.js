@@ -5,6 +5,7 @@ import { t } from '../i18n/strings.js';
 import { gridData, onGridRender } from './grid.js';
 import { quayInfo } from './quays.js';
 import { unionDays } from '../core/calendars.js';
+import { fareViewOn, toggleFareView } from './fare-view.js';
 import { rowOffsets, periodDays, tripLines, tribes, weekdayOf } from '../core/marey.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -184,6 +185,7 @@ function draw() {
 
 /** Show or hide the chart (Alt+V on the timetable page). */
 export function toggleMarey() {
+  if (!state.on && fareViewOn()) toggleFareView();
   state.on = !state.on;
   document.body.classList.toggle('marey-on', state.on);
   // The buttons next to the table-set tabs follow: this one lit, Destinations resting

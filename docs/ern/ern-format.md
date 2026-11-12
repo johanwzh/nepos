@@ -659,6 +659,14 @@ table set's name, ID from its UUID). JourneyPatterns are worked out from the tri
 stop sequence in the table set, named `<table set name>-1`, `-2` … There is no fixed Tur/Retur
 pair and no DirectionType.
 
+### #TAK — fare product *Nepos 2.7*
+
+```
+#TAK;fare product id
+```
+
+After a table set's `#TRA` and `#UID`: one per fare product of `data/fares.json` that applies to the set. Not part of ERN 2.0; a reader that does not know it must keep it.
+
 ### #PER and #KAL — period and calendars *Nepos 2*
 
 ```

@@ -1,6 +1,6 @@
 // The timetable grid, ported from Nepos 1.5.7 (nepos.html lines 3914–4672). Rows are stops,
 // columns are departures. Differences from 1.5.7:
-// - no price column and no vehicle row (both hidden in Nepos 2; the data stays in the file);
+// - no price column (the Kr column shows the fare products' prices, backlog 125, never edited) and no vehicle row (hidden in Nepos 2; the data stays in the file);
 // - no stop search list: a stop is a name, and an existing stop ID is kept when the name is
 //   corrected (picking NSR stops arrives in Plan 3);
 // - no distance interpolation and no map updates (both need stop coordinates — Plan 3);
@@ -844,6 +844,8 @@ export function render() {
   clearTimeout(jogTimer); jogTimer = null;
   targetsNow = ixTargets();
   tbl.innerHTML = '';
+  krNow = priceColumn(grid.stops);
+  tbl.classList.toggle('has-kr', !!krNow);
   tdAt = [];
   pendingCols.clear();
   renderInsertRow(tbl);
@@ -1213,11 +1215,37 @@ function smallButton(label, cls, title, fn) {
   return s;
 }
 
+/**
+ * The Kr column (backlog 125): what the fare products say each row costs from the first stop. The fares view hands over the
+ * data for the stops on screen; the grid only shows it. null = no column.
+ * @typedef {{ title: string, head: string, orange: boolean, cells: ({ text: string, red: boolean } | null)[], open?: () => void }} PriceColumn
+ * @type {(stops: any[]) => PriceColumn | null}
+ */
+let priceColumn = () => null;
+/** @type {PriceColumn | null} */
+let krNow = null;
+
+/** @param {(stops: any[]) => PriceColumn | null} fn */
+export function setPriceColumn(fn) { priceColumn = fn; }
+
+/** A cell of the Kr column in this row, when there is one. @param {HTMLTableRowElement} tr @param {'' | 'head' | 'stop'} kind @param {number} [ri] */
+function krCell(tr, kind, ri = -1) {
+  if (!krNow) return;
+  const td = tr.insertCell();
+  td.className = 'cw-kr g-sticky-price' + (krNow.orange ? ' kr-orange' : '');
+  if (kind === 'head') { td.textContent = krNow.head; td.title = krNow.title; }
+  if (kind !== 'stop') return;
+  const c = krNow.cells[ri];
+  if (c) { td.textContent = c.text; if (c.red) td.classList.add('kr-red'); }
+  td.addEventListener('dblclick', () => krNow?.open?.());
+}
+
 /** @param {HTMLTableElement} tbl */
 function renderInsertRow(tbl) {
   const tr = tbl.insertRow();
   tr.className = 'g-row-ins';
   tr.insertCell().className = 'cw-ins g-sticky0';
+  krCell(tr, '');
   tr.insertCell().className = 'cw-name g-sticky1';
   grid.cols.forEach((_, ci) => {
     const td = tr.insertCell();
@@ -1235,6 +1263,7 @@ function renderFootRow(tbl) {
   const tr = tbl.insertRow();
   tr.className = 'g-row-foot';
   tr.insertCell().className = 'cw-ins g-sticky0';
+  krCell(tr, '');
   tr.insertCell().className = 'cw-name g-sticky1';
   grid.cols.forEach((col, ci) => {
     const td = tr.insertCell();
@@ -1307,6 +1336,7 @@ function renderLabelRow(tbl, kind) {
   const tr = tbl.insertRow();
   tr.className = tag.cls;
   tr.insertCell().className = 'cw-ins g-sticky0';
+  krCell(tr, '');
   const th = tr.insertCell();
   th.className = 'cw-name g-sticky1 g-lb-label';
   th.textContent = t(tag.title);
@@ -1394,6 +1424,7 @@ function renderTripRow(tbl) {
   const tr = tbl.insertRow();
   tr.className = 'g-row-tn';
   tr.insertCell().className = 'cw-ins g-sticky0';
+  krCell(tr, '');
   const th = tr.insertCell();
   th.className = 'cw-name g-sticky1 g-tn-label';
   th.textContent = t(app.routeState?.mode === 'rail' ? 'tnTrain' : 'tnTrip');
@@ -1475,6 +1506,7 @@ function renderDayCodeRow(tbl) {
   const tr = tbl.insertRow();
   tr.className = 'g-row-dc';
   tr.insertCell().className = 'cw-ins g-sticky0';
+  krCell(tr, 'head');
   const th = tr.insertCell();
   th.className = 'cw-name g-sticky1';
   th.textContent = t('stopHeader');
@@ -1558,6 +1590,7 @@ function renderStopRow(tbl, stop, ri, linked) {
   const tdi = tr.insertCell();
   tdi.className = 'cw-ins g-sticky0 g-td-btn g-td-ins';
   if (!grid.readOnly) tdi.appendChild(smallButton('+', 'g-ibtn', t('insRowAbove'), () => insertRow(ri)));
+  krCell(tr, 'stop', ri);
 
   const tdn = tr.insertCell();
   if (inStopEdit && stopEditRow === ri) {
@@ -1650,6 +1683,7 @@ function renderBottomRow(tbl) {
   const ti = tr.insertCell();
   ti.className = 'cw-ins g-sticky0 g-td-btn g-td-ins g-add';
   if (!grid.readOnly) ti.appendChild(smallButton('+', 'g-ibtn g-ibtn-end', t('addRowEnd'), () => insertRow(grid.stops.length)));
+  krCell(tr, '');
   tr.insertCell().className = 'cw-name g-sticky1 g-add';
   grid.cols.forEach((col, ci) => {
     const td = tr.insertCell();

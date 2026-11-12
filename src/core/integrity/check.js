@@ -12,7 +12,7 @@ import { isValidMode } from '../modes.js';
  */
 
 // Records the Nepos parser reads and writes back. Anything else would be dropped on save.
-const KNOWN = new Set(['#LEV', '#RUT', '#SEK', '#NTV', '#VAL', '#TRA', '#KOM', '#PER', '#TAB', '#TUR', '#TRL', '#TRC', '#FOT', '#UNT', '#TTL', '#TTC', '#TRM', '#MRK', '#EKS', '#OFF', '#UID', '#KAL', '#DSS', '#DST', '#DSK', '#BOD', '#BOF', '#INT', '#MVT', '#KNP', '#KNL', '#DSJ',
+const KNOWN = new Set(['#LEV', '#RUT', '#SEK', '#NTV', '#VAL', '#TRA', '#KOM', '#PER', '#TAB', '#TUR', '#TRL', '#TRC', '#FOT', '#UNT', '#TTL', '#TTC', '#TRM', '#MRK', '#EKS', '#OFF', '#UID', '#TAK', '#KAL', '#DSS', '#DST', '#DSK', '#BOD', '#BOF', '#INT', '#MVT', '#KNP', '#KNL', '#DSJ',
   // Nepos's older names and the deprecated comment records: read, and updated to ERN 2.0
   '#MOD', '#BRA', '#CUR', '#KON', '#KOE', '#KOT']);
 
@@ -38,6 +38,7 @@ export function checkRouteFile(text) {
   let seenLEV = false, seenRUT = false, seenPER = false, inTAB = false, haveTUR = false, haveTRL = false;
   /** @type {Set<string>} */ const komLangs = new Set();
   let lastRec = ''; // #UID belongs to the record directly before it
+  let uidOfSet = false; // the last #UID came right after a #TRA (a #TAK may follow it)
   const dwellRows = dwellArrivalRows(text);
   let per = -1, tab = -1;
   /** @type {Set<string>} notes already given once */ const noted = new Set();
@@ -132,6 +133,10 @@ export function checkRouteFile(text) {
         break;
       case '#UID':
         if (lastRec !== '#TUR' && lastRec !== '#TRA') damaged('out-of-order', n, rec);
+        uidOfSet = lastRec === '#TRA';
+        break;
+      case '#TAK': // a fare product of the table set: right after its #UID (or another #TAK)
+        if (!(lastRec === '#UID' && uidOfSet) && lastRec !== '#TAK') damaged('out-of-order', n, rec);
         break;
       case '#DSK': // on a waiting stop's arrival row: saved on the departure row (ERN 2.0 rule)
         if (dwellRows.has(`P${per}T${tab}R${(f[2] ?? '').trim()}C${(f[1] ?? '').trim()}`)) outdated('dest-on-arrival-row', n);

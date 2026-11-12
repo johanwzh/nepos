@@ -1,0 +1,249 @@
+// The fares view of the timetable editor (backlog 125, design §6): the "Fares" button next to the table-set tabs swaps the
+// table for the fare products of the open table set (a chip bar) and the selected product's price matrix; the Kr column in the
+// grid shows the same prices from the first stop. Matrix edits are held here until Apply, which writes them into the product,
+// accepts the matrix for these stops and saves data/fares.json (the line itself stays as it is, saved with the line).
+import { app } from './state.js';
+import { t } from '../i18n/strings.js';
+import { FARES } from './features.js';
+import { onGridRender, setPriceColumn, render as renderGrid } from './grid.js';
+import { lineState } from './line-info.js';
+import { markDirty, refreshAll } from './shell.js';
+import { isRouteReadOnly } from './route-editor.js';
+import { mareyOn, toggleMarey } from './marey-view.js';
+import { renderMatrix, fillEmpty } from './fare-matrix.js';
+import { currentFares, currentProduct, setProductDraft, saveAllFares, stopPlaceOf } from './fare-drafts.js';
+import { matrixStops, squareMate, matrixStatus, signature, requiredCells, setPrice } from '../core/fares.js';
+
+/** @typedef {import('../core/fares.js').FareProduct} FareProduct */
+
+const state = { on: false, chip: /** @type {string | null} */ (null), edits: /** @type {FareProduct | null} */ (null), all: false, fill: '', pop: false };
+let wired = false;
+/** Which product and table the held edits belong to (`${product id}|${table key}`), so they never reach another table. */
+let editsKey = '';
+
+/** @param {string} tag @param {string} cls @param {string} [text] */
+const el = (tag, cls, text = '') => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
+
+export const fareViewOn = () => state.on;
+
+/** Whether the view holds matrix edits that were not applied. */
+export const fareViewDirty = () => state.on && state.edits != null;
+
+/** Show or hide the view; leaving with unapplied matrix edits asks first. */
+export function toggleFareView() {
+  if (state.on && state.edits && !confirm(t('fareLeaveUnapplied'))) return;
+  state.on = !state.on;
+  state.edits = null;
+  state.pop = false;
+  document.body.classList.toggle('fare-on', state.on);
+  document.querySelector('.ts-fare-toggle')?.classList.toggle('on', state.on);
+  if (state.on && mareyOn()) toggleMarey();
+  if (state.on) draw();
+}
+
+/** Open the view on a product's matrix (the fare page's "Open in timetable"). @param {string} [productId] */
+export function showFareView(productId) {
+  if (!state.on) toggleFareView();
+  if (productId) state.chip = productId;
+  state.edits = null;
+  draw();
+}
+
+/** The open line's state (an unsaved stop edit counts), its active table set and the key of a matrix. */
+function open() {
+  const code = app.activeRoute;
+  const rs = code ? lineState(code) : null;
+  const set = rs?.tableSets?.find((/** @type {any} */ s) => s.id === rs.activeSet) ?? null;
+  return { code, rs, set };
+}
+
+/** The matrix facts of a product on the open table set. @param {string} productId */
+function matrixFor(productId) {
+  const { code, rs, set } = open();
+  if (!code || !rs || !set) return null;
+  const stops = matrixStops(rs, set);
+  const m = squareMate(rs, set, stopPlaceOf);
+  const mate = m && (m.fareIds ?? []).includes(productId) ? m : null;
+  return { code, rs, set, stops, mate, key: `${code}|${set.uid}`, mateStops: mate ? matrixStops(rs, mate) : null };
+}
+
+/** @param {HTMLElement} host */
+function chipBar(host, /** @type {any} */ set, /** @type {boolean} */ ro) {
+  const bar = el('div', 'fv-bar');
+  bar.appendChild(el('span', 'cal-bar-label', t('faresLabel')));
+  const f = currentFares();
+  /** @type {HTMLElement} */
+  let list;
+  if (!ro) {
+    const sel = el('button', 'cal-add fv-select', t('fareSelect'));
+    sel.addEventListener('click', () => { state.pop = !state.pop; draw(); });
+    bar.appendChild(sel);
+  }
+  for (const id of set.fareIds ?? []) {
+    const p = f.products.find((x) => x.id === id);
+    const m = p ? matrixFor(id) : null;
+    const status = p && m ? matrixStatus(p, m.stops, m.key, m.mateStops) : 'ok';
+    const chip = el('span', `cal-chip fv-chip${p ? '' : ' n2-missing'}${status === 'red' ? ' fr-red' : status === 'orange' ? ' fr-orange' : ''}${state.chip === id ? ' on' : ''}`, p?.name ?? `⚠ ${id}`);
+    chip.dataset.fare = id;
+    chip.addEventListener('click', () => { if (state.chip === id) return; if (state.edits && !confirm(t('fareLeaveUnapplied'))) return; state.edits = null; state.chip = id; draw(); });
+    if (!ro) {
+      const x = el('button', 'cal-chip-x', '×');
+      x.addEventListener('click', (e) => { e.stopPropagation(); unlink(set, id, false); });
+      chip.appendChild(x);
+    }
+    bar.appendChild(chip);
+  }
+  if (!(set.fareIds ?? []).length) bar.appendChild(el('span', 'cal-bar-none', t('fareNoProductsHere')));
+  host.appendChild(bar);
+  if (state.pop && !ro) {
+    list = el('div', 'fv-pop');
+    const allBox = el('label', 'fr-check fv-all');
+    const all = /** @type {HTMLInputElement} */ (el('input', ''));
+    all.type = 'checkbox'; all.checked = state.all; all.id = 'fare-all-sets';
+    all.addEventListener('change', () => { state.all = all.checked; });
+    allBox.append(all, document.createTextNode(` ${t('fareAllSets')}`));
+    list.appendChild(allBox);
+    if (!f.products.length) list.appendChild(el('div', 'fr-note', t('fareNoProducts')));
+    for (const p of [...f.products].sort((a, b) => a.name.localeCompare(b.name, 'nb'))) {
+      const lab = el('label', 'fr-check');
+      const cb = /** @type {HTMLInputElement} */ (el('input', ''));
+      cb.type = 'checkbox'; cb.value = p.id; cb.checked = (set.fareIds ?? []).includes(p.id);
+      cb.addEventListener('change', () => { if (cb.checked) link(set, p.id, state.all); else unlink(set, p.id, state.all); });
+      lab.append(cb, document.createTextNode(` ${p.name}`));
+      list.appendChild(lab);
+    }
+    host.appendChild(list);
+  }
+}
+
+/** The table sets a change reaches: this one, or every set of the line. @param {any} set @param {boolean} all */
+function targets(set, all) { return all ? (open().rs?.tableSets ?? []) : [set]; }
+
+/** @param {any} set @param {string} id @param {boolean} all */
+function link(set, id, all) {
+  for (const s of targets(set, all)) if (!(s.fareIds ??= []).includes(id)) s.fareIds.push(id);
+  if (!state.chip) state.chip = id;
+  markDirty();
+  renderGrid();
+  draw();
+}
+
+/** @param {any} set @param {string} id @param {boolean} all */
+function unlink(set, id, all) {
+  for (const s of targets(set, all)) s.fareIds = (s.fareIds ?? []).filter((/** @type {string} */ x) => x !== id);
+  if (state.chip === id) { state.chip = null; state.edits = null; }
+  markDirty();
+  renderGrid();
+  draw();
+}
+
+function draw() {
+  const host = document.getElementById('fare-view');
+  if (!host || !state.on) return;
+  host.innerHTML = '';
+  const { rs, set } = open();
+  if (!rs || !set) return;
+  if (!set.uid) { host.appendChild(el('p', 'fr-note', t('fareSaveLineFirst'))); return; }
+  const ro = isRouteReadOnly();
+  chipBar(host, set, ro);
+  const ids = /** @type {string[]} */ (set.fareIds ?? []);
+  if (!state.chip || !ids.includes(state.chip)) state.chip = ids[0] ?? null;
+  const saved = state.chip ? currentProduct(state.chip) : null;
+  const m = state.chip && saved ? matrixFor(state.chip) : null;
+  if (!saved || !m || !state.chip) return;
+  const chipId = state.chip;
+  if (state.edits && editsKey !== `${chipId}|${m.key}`) state.edits = null;
+  const product = state.edits ?? saved;
+  const mirror = product.mirror[m.code] ?? true;
+  const wrap = el('div', 'fv-matrix');
+  const mhost = el('div', 'fr-matrix');
+  wrap.appendChild(mhost);
+  renderMatrix(mhost, { product, stops: m.stops, mateStops: m.mateStops, mirror, editable: !ro, onPrice: (from, to, value, mp) => {
+    let n = setPrice(state.edits ?? saved, from, to, value);
+    if (mp) n = setPrice(n, mp.from, mp.to, value);
+    state.edits = n;
+    editsKey = `${chipId}|${m.key}`;
+    return n;
+  } });
+  host.appendChild(wrap);
+  if (ro) return;
+  const tools = el('div', 'fv-tools');
+  if (m.mateStops) {
+    const lab = el('label', 'fr-check');
+    const cb = /** @type {HTMLInputElement} */ (el('input', ''));
+    cb.type = 'checkbox'; cb.checked = mirror; cb.id = 'fare-mirror';
+    cb.addEventListener('change', () => { state.edits = { ...(state.edits ?? saved), mirror: { ...(state.edits ?? saved).mirror, [m.code]: cb.checked } }; editsKey = `${chipId}|${m.key}`; draw(); });
+    lab.append(cb, document.createTextNode(` ${t('fareMirror')}`));
+    tools.appendChild(lab);
+  }
+  const fill = /** @type {HTMLInputElement} */ (el('input', 'fv-fill'));
+  fill.type = 'text'; fill.inputMode = 'decimal'; fill.value = state.fill; fill.id = 'fare-fill';
+  fill.addEventListener('keydown', (e) => e.stopPropagation());
+  fill.addEventListener('input', () => { state.fill = fill.value; });
+  const fillBtn = el('button', 'fv-fill-btn', t('fareFill'));
+  fillBtn.addEventListener('click', () => {
+    const v = Number(state.fill.trim().replace(',', '.'));
+    if (state.fill.trim() === '' || !Number.isFinite(v) || v < 0) return;
+    state.edits = fillEmpty(state.edits ?? saved, requiredCells(m.stops, m.mateStops), v);
+    editsKey = `${chipId}|${m.key}`;
+    draw();
+  });
+  tools.append(el('span', 'fr-label', t('fareFillEmpty')), fill, fillBtn);
+  const apply = /** @type {HTMLButtonElement} */ (el('button', 'fv-apply ef-save-btn dirty', t('fareApply')));
+  apply.addEventListener('click', () => { void applyEdits(chipId, m); });
+  const discard = /** @type {HTMLButtonElement} */ (el('button', 'fv-discard ef-discard', t('fareDiscard')));
+  discard.disabled = !state.edits;
+  discard.addEventListener('click', () => { state.edits = null; draw(); });
+  tools.append(el('span', 'ef-spacer'), discard, apply);
+  host.appendChild(tools);
+}
+
+/** Write the held edits into the product, accept the matrix for these stops and save the fares. @param {string} productId @param {NonNullable<ReturnType<typeof matrixFor>>} m */
+async function applyEdits(productId, m) {
+  const base = state.edits ?? currentProduct(productId);
+  if (!base) return;
+  const confirmed = { ...base.confirmed, [m.key]: signature(m.stops) };
+  if (m.mate) confirmed[`${m.code}|${m.mate.uid}`] = signature(matrixStops(m.rs, m.mate));
+  setProductDraft({ ...base, confirmed });
+  state.edits = null;
+  if (await saveAllFares()) refreshAll();
+  renderGrid();
+  draw();
+}
+
+/** The Kr column of the open table set: the first chip's (or the chosen chip's) price from the first stop to each row. */
+function priceColumn(/** @type {any[]} */ stops) {
+  // cheap test first: this runs on every redraw of the table
+  const live = app.routeState;
+  if (!live || !app.activeRoute || !(live.tableSets?.find((/** @type {any} */ x) => x.id === live.activeSet)?.fareIds ?? []).length) return null;
+  const { code, rs, set } = open();
+  if (!code || !rs || !set || !(set.fareIds ?? []).length) return null;
+  const f = currentFares();
+  const ids = /** @type {string[]} */ (set.fareIds);
+  const id = state.chip && ids.includes(state.chip) ? state.chip : ids[0];
+  const product = f.products.find((p) => p.id === id) ?? f.products.find((p) => ids.includes(p.id));
+  if (!product) return null;
+  const rows = stops.filter((s) => !s.isDwellArr && s.stopId);
+  if (!rows.length) return null;
+  const first = rows[0].stopId;
+  const stopsForMatrix = rows.map((s) => ({ stopId: s.stopId, name: s.name }));
+  const m = matrixFor(product.id);
+  const cells = stops.map((s, i) => {
+    if (s.isDwellArr || !s.stopId) return null;
+    if (s === rows[0]) return { text: '0', red: false };
+    if (s.stopId === first) return { text: '×', red: false };
+    const v = product.prices[`${first}>${s.stopId}`];
+    return v == null ? { text: '', red: true } : { text: Number.isInteger(v) ? String(v) : v.toFixed(2), red: false };
+  });
+  const status = m ? matrixStatus(product, stopsForMatrix, m.key, m.mateStops) : 'ok';
+  return { title: `${product.name}${status === 'red' ? ` · ${t('fareStatusRed')}` : status === 'orange' ? ` · ${t('fareStatusOrange')}` : ''}`,
+    head: product.currency === 'NOK' ? t('farePriceCol') : product.currency, orange: status === 'orange', cells, open: () => showFareView(product.id) };
+}
+
+/** Wire the view once: redraw with the table, and give the grid its Kr column. */
+export function initFareView() {
+  if (wired || !FARES) return;
+  wired = true;
+  setPriceColumn(priceColumn);
+  onGridRender(() => { if (state.on) draw(); });
+}

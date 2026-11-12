@@ -15,3 +15,6 @@ export const IMPORT = Boolean(import.meta.env.DEV);
 
 /** GroupOfLines in the UI (backlog 132): hidden for everyone, dev builds too, while the design is reassessed (user 2026-11-06). Tests switch it on. */
 export const GROUPS_UI = false;
+
+/** Fare products and price matrices (backlog 125): the Fares tab, the editor's fares view and the Kr column. */
+export const FARES = true;

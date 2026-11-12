@@ -32,6 +32,14 @@ export const app = {
   groups: [],
   /** @type {null | 'unreadable'} */
   groupsError: null,
+  /** @type {import('../core/fares.js').Fares} the project's fare products and rider categories (backlog 125) */
+  fares: { categories: [], products: [] },
+  /** @type {null | 'unreadable'} */
+  faresError: null,
+  /** @type {string | null} the open fare product (p:<id>) or rider category (c:<id>) */
+  fareSelected: null,
+  /** @type {Map<string, { kind: 'product' | 'category', value: any }>} unsaved fare edits */
+  fareDrafts: new Map(),
   /** @type {Map<string, import('../core/networks.js').Network>} the Networks created this session (the lines carry the saved ones, in #NTV) */
   networks: new Map(),
   /** @type {import('../project/exports-store.js').ExportRecords} when each line was last exported (Oversikt) */

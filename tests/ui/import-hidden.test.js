@@ -24,20 +24,20 @@ async function prod() {
 afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
 
 describe('the Import tab in a production build', () => {
-  it('is hidden, and Alt+8 does nothing', async () => {
+  it('is hidden, and Alt+9 does nothing', async () => {
     const { shell } = await prod();
     const tab = /** @type {HTMLElement} */ (document.querySelector('.tab[data-page="import"]'));
     expect(tab.hidden).toBe(true);
     shell.setPage('lines');
-    press('8', { altKey: true });
+    press('9', { altKey: true });
     expect(shell.currentPage()).toBe('lines');
   });
 
-  it('the keyboard shortcuts leave Alt+8 out', async () => {
+  it('the keyboard shortcuts leave Alt+9 out', async () => {
     const { help } = await prod();
     help.showShortcuts();
     const keys = [...document.querySelectorAll('#help-body kbd')].map((k) => k.textContent);
     expect(keys).toContain('Alt+L');
-    expect(keys).not.toContain('Alt+8');
+    expect(keys).not.toContain('Alt+9');
   });
 });

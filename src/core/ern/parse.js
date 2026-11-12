@@ -128,7 +128,7 @@ export function parseERN(text, { lang: _lang = 'en' } = {}) {
                 // A table set: a master pattern the user navigates between (spec §2).
                 finalizeTAB();
                 // field 1: NeTEx DirectionType; 2–7: trip-number template; 8–9: the set's own submode and operator
-                curSet = { id: rs.nextId++, name: f[1]||'', uid: null, direction: readDirection(f[2]), numbering: readNumbering(f.slice(3, 9)), ...readSetOwn(f.slice(9, 11)) };
+                curSet = { id: rs.nextId++, name: f[1]||'', uid: null, direction: readDirection(f[2]), numbering: readNumbering(f.slice(3, 9)), ...readSetOwn(f.slice(9, 11)), fareIds: [] };
                 rs.tableSets.push(curSet);
                 if (rs.activeSet == null) rs.activeSet = curSet.id;
                 curPer = null;
@@ -167,6 +167,9 @@ export function parseERN(text, { lang: _lang = 'en' } = {}) {
                 else if (lastRec === '#TUR') { const last = cols[cols.length - 1]; if (last && last.uid == null) last.uid = uid; }
                 break;
             }
+            case '#TAK': // a fare product of the table set above (backlog 125)
+                if (curSet && (f[1]||'').trim()) (curSet.fareIds ??= []).push(f[1].trim());
+                break;
             case '#KAL':
                 if (curPer && (f[1]||'').trim()) curPer.calendarIds.push(f[1].trim());
                 break;

@@ -95,7 +95,7 @@ function tabName(rs) {
 
 export function addTableSet(rs, name, { reversed, from = rs.activeSet }) {
   const setId = rs.nextId++;
-  rs.tableSets.push({ id: setId, name: name.trim() || tabName(rs), uid: crypto.randomUUID(), numbering: newNumbering() });
+  rs.tableSets.push({ id: setId, name: name.trim() || tabName(rs), uid: crypto.randomUUID(), numbering: newNumbering(), fareIds: [] });
   for (const per of periodsOf(rs, from)) {
     const id = rs.nextId++;
     rs.periods.push({ id, setId, calendarIds: [...per.calendarIds] });
@@ -117,7 +117,7 @@ export function addTableSet(rs, name, { reversed, from = rs.activeSet }) {
 export function duplicateTableSet(rs, setId, name) {
   const src = rs.tableSets.find((/** @type {any} */ s) => s.id === setId);
   const newId = rs.nextId++;
-  rs.tableSets.splice(rs.tableSets.indexOf(src) + 1, 0, { ...src, id: newId, name, uid: crypto.randomUUID() });
+  rs.tableSets.splice(rs.tableSets.indexOf(src) + 1, 0, { ...src, id: newId, name, uid: crypto.randomUUID(), fareIds: [...(src.fareIds ?? [])] });
   for (const per of periodsOf(rs, setId)) {
     const id = rs.nextId++;
     rs.periods.push({ id, setId: newId, calendarIds: [...per.calendarIds] });

@@ -28,6 +28,7 @@ import { networkIsValid } from '../core/networks.js';
 import { showProjectCheck } from './project-ui.js';
 import { renderTimeline } from './timeline.js';
 import { unsavedCalendarCount, saveAllCalendars, discardAllCalendars } from './calendar-drafts.js';
+import { unsavedFareCount, saveAllFares, discardAllFares } from './fare-drafts.js';
 import { issueMessage } from './messages.js';
 import { placeMenu } from './place-menu.js';
 import { parkOpenLine, takeDraft, unsavedCodes } from './drafts.js';
@@ -161,10 +162,10 @@ function currentText() {
 /** @param {string} [reason] */
 async function confirmLeave(reason) {
   if (app.routeState) storeGrid(); // a half-typed time or name counts as a change
-  const n = unsavedCodes().length + unsavedCalendarCount();
+  const n = unsavedCodes().length + unsavedCalendarCount() + unsavedFareCount();
   if (!n) return true;
   if (!confirm(t(reason === 'export' ? 'saveAllBeforeExport' : 'saveAllBeforeLeave', n))) return false;
-  return (await saveAllRoutes()) && (await saveAllCalendars());
+  return (await saveAllRoutes()) && (await saveAllCalendars()) && (await saveAllFares());
 }
 
 /**
@@ -207,9 +208,10 @@ export async function saveRoutes(codes, trigger = null) {
 
 /** Throw away every unsaved change, after asking; the open line is read again from its file. */
 export function discardAllChanges() {
-  const n = unsavedCodes().length + unsavedCalendarCount();
+  const n = unsavedCodes().length + unsavedCalendarCount() + unsavedFareCount();
   if (!n || !confirm(t('discardAllConfirm', n))) return;
   discardAllCalendars();
+  discardAllFares();
   discardLineChanges();
 }
 
@@ -645,6 +647,6 @@ export function initRouteEditor() {
   }, true);
   onBeforeViewChange(() => { commitFocusedField(); if (app.routeState) commitPending(); });
   window.addEventListener('beforeunload', (e) => {
-    if (unsavedCodes().length || unsavedCalendarCount() || app.resourceDrafts.size) { e.preventDefault(); e.returnValue = ''; }
+    if (unsavedCodes().length || unsavedCalendarCount() || unsavedFareCount() || app.resourceDrafts.size) { e.preventDefault(); e.returnValue = ''; }
   });
 }

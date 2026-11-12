@@ -957,6 +957,11 @@ table#tbl { border-collapse: collapse; table-layout: fixed; }
 
 .g-sticky0     { position: sticky; left: 0px;  z-index: 2; }
 .g-sticky-price{ position: sticky; left: 20px; z-index: 2; }
+/* The Kr column (backlog 125) sits between the + column and the stop name, which moves right of it */
+.cw-kr { width: 44px; min-width: 44px; max-width: 44px; text-align: right; padding-right: 6px; font-variant-numeric: tabular-nums; background: var(--bg-hdr, #f3f3f3); }
+.has-kr .g-sticky1 { left: 64px; }
+.cw-kr.kr-orange { background: color-mix(in srgb, orange 22%, var(--bg-hdr, #f3f3f3)); }
+.cw-kr.kr-red { background: color-mix(in srgb, var(--g-dec-c, red) 22%, var(--bg-hdr, #f3f3f3)); }
 /* The stop column sits right after the 20px insert column (Nepos 2 has no price column). The header rows'
    top offsets are set by the grid from their real heights (grid.js layoutFrozen). */
 .g-sticky1     { position: sticky; left: 20px; z-index: 2; }
@@ -1802,3 +1807,8 @@ body.marey-on .marey { display: block; }
 [data-theme="dark"] .nv-date { color-scheme: dark; }
 .nv-map { flex: 1; min-height: 0; position: relative; }
 .nv-none { padding: 24px; }
+
+/* Fares view (backlog 125) replaces the table, like the visual timetable */
+.fare-view { display: none; flex: 1; min-height: 0; overflow: auto; padding: 8px 12px; }
+body.fare-on #tbl-wrap { display: none !important; }
+body.fare-on .fare-view { display: block; }

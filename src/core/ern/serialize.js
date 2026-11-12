@@ -101,6 +101,7 @@ export function serializeERN(rs, routeCode, { delivery = {}, orgs = [] } = {}) {
         if (!set.uid || !UUID_PATTERN.test(set.uid) || usedUids.has(set.uid)) set.uid = crypto.randomUUID();
         usedUids.add(set.uid);
         lines.push(`#UID;${set.uid}`);
+        for (const id of set.fareIds ?? []) lines.push(`#TAK;${esc(id)}`);
         for (const per of rs.periods.filter((/** @type {any} */ p) => p.setId === set.id)) {
             lines.push('#PER;;;;;;');
             for (const id of per.calendarIds) lines.push(`#KAL;${esc(id)}`);
