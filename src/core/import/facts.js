@@ -5,7 +5,8 @@ import { importedLinks } from './route-state.js';
 import { hasViaWord } from '../destinations.js';
 
 /**
- * @typedef {{ text: string, vias: string[], trips: number, viaWord: boolean }} SignFact viaWord: "via" in the text and no via stops
+ * @typedef {{ text: string, vias: string[], trips: number, viaWord: boolean, rewrittenFrom: string }} SignFact viaWord: "via" in the text and no via stops;
+ *   rewrittenFrom: the text before the via rewrite ('' when it was not rewritten)
  * @typedef {{ text: string, trips: number, stops: number }} NoticeFact trips: on trips; stops: on a trip's stop (a cell)
  * @typedef {{ signs: SignFact[], notices: NoticeFact[], unplaced: { notice: string, object: string, text: string }[],
  *   numbers: { trips: number, numbered: number, distinct: number, first: string, last: string },
@@ -29,7 +30,7 @@ export function lineFacts(draft) {
       if (c.note) notice(c.note).stops++;
       if (!c.sign) continue;
       const key = JSON.stringify([c.sign.text, c.sign.vias]);
-      if (!signs.has(key)) signs.set(key, { text: c.sign.text, vias: [...c.sign.vias], trips: 0, viaWord: !c.sign.vias.length && hasViaWord(c.sign.text) });
+      if (!signs.has(key)) signs.set(key, { text: c.sign.text, vias: [...c.sign.vias], trips: 0, viaWord: !c.sign.vias.length && hasViaWord(c.sign.text), rewrittenFrom: c.signFrom });
       mine.add(key);
     }
     for (const k of mine) /** @type {SignFact} */ (signs.get(k)).trips++;

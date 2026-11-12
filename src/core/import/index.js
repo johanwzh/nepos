@@ -20,7 +20,7 @@
  *    Attaching: `attachIncoming(companies, roleId, incomingId)` (add the company to the project copy first with
  *    `addToCopy` from core/orgs.js); `detachIncoming` undoes it. Org role entries carry `incoming: string[]` in orgs.json.
  *    Networks: `lineNetwork(ld)` (the dataset's), `matchNetwork(incoming, projectNetworks)` by name; else create one.
- * 5. **A line (transformer).** `draftLine(ld, { calendars, labels, orgName })` → a `LineDraft`: the line's trips
+ * 5. **A line (transformer).** `draftLine(ld, { calendars, labels, orgName, calendarMode, via })` → a `LineDraft`: the line's trips
  *    (`ImportTrip`, with problems), `instances` (a trip once per calendar group it runs in), and `tree`: the initial table
  *    sets (direction or Route × calendar group × own submode/operator), each a `TreeSet` with a layout of blocks.
  *    Tree operations for the screen (tree.js): `validGaps`, `tryMove` (stack within a set), `stackFork` (stack one fork's
@@ -28,18 +28,24 @@
  *    `newSetFrom` (the dashed box), `isSettled`, `setRows`, `hasWarnBlock`. Blocks: { keys, pids, tone (0 = all patterns,
  *    black), warn }; `tree.pats.get(pid).trips` for badges; stop names via the draft's trips' calls (`call.key` →
  *    `call.name`). A set's calendars follow its trips: `setCalendars(draft, set)`.
- *    Transform: `columnCounts(draft, set)` → { 'as-is', merge, join, numbers } for a settled set (numbers: Merge identical
- *    without trip numbers); `setGrid(draft, set, transform)` → the Nepos grid (rows, columns with day code and own dates)
- *    and which instances each column holds.
+ *    Calendar mode (`calendarMode`): 'discard' (the default of the screen and the checker: no dates, no calendars, one table
+ *    set per direction or Route, every trip in, day codes from the weekdays, no own dates), 'saved' (as discard, with `calendars`
+ *    on every set) or 'dataset' (the default of the core: the dates of the dataset, sets per calendar group, own dates).
+ *    `via`: rewrite signs "Xxxx via Yyyy" into a text and via stops (via.js, `rewriteVia`).
+ *    Optimise table: `columnCounts(draft, set, { ignoreTripNo })` → { 'as-is', merge, join, numbers } for a settled set
+ *    (numbers: Merge identical without trip numbers); `setGrid(draft, set, transform, { ignoreTripNo })` → the Nepos grid (rows,
+ *    columns with day code and own dates) and which instances each column holds; ignoreTripNo strips the trip numbers.
+ *    A stop a trip runs past (another pattern serves it between two stops the trip serves) gets `|`; a branch not taken stays empty.
  *    Check: `lineIssues(draft, ctx)` → red and amber issues as data (codes in issues.js); `statusOf(issues)`;
  *    `lineFacts(draft)` → the line's signs, notices, trip numbers and drawn routes as they will land.
  * 6. **Import.** `planImport` (plan.js) takes one Transform for every line or a function giving each line's own.
  *    `toRouteState(draft, { transform, orgId, orgName, network, brandingId, stopName, quayPosition })` →
  *    `{ rs, links, unsettled, linkStats }`: `rs` for `serializeERN(rs, newUuid)`, `links` for data/links/<code>.json
- *    (status 'imported'). Calendars to write: the batch's new ones that a line uses.
+ *    (status 'imported'). Calendars to write: the batch's new ones that a line uses (dataset mode only).
  *
- * Days are exact: for every column, `tripDays(unionDays(set calendars), col)` is the union of its trips' incoming dates
- * within the chosen calendars (`dayMismatches(setGrid(...))` checks it). The import never writes holiday day codes.
+ * In dataset mode days are exact: for every column, `tripDays(unionDays(set calendars), col)` is the union of its trips' incoming
+ * dates within the chosen calendars (`dayMismatches(setGrid(...))` checks it). A holiday-aware code (DX…H) is used where it
+ * needs fewer own dates than the weekdays do.
  */
 import { readShared, readLine } from './read.js';
 import { textOf } from './zip.js';

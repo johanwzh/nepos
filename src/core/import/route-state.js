@@ -36,7 +36,7 @@ export function stackBranches(tree, set) {
 }
 
 /**
- * @typedef {{ transform?: import('./lines.js').Transform, orgId?: (incomingId: string) => string, orgName?: (id: string) => string,
+ * @typedef {{ transform?: import('./lines.js').Transform, ignoreTripNo?: boolean, orgId?: (incomingId: string) => string, orgName?: (id: string) => string,
  *   network?: import('../networks.js').Network | null, brandingId?: string, stopName?: (quay: string) => string | undefined,
  *   quayPosition?: (quay: string) => [number, number] | undefined, setName?: (set: import('./tree.js').TreeSet) => string }} RouteStateContext
  *   orgId: the Nepos role ID an incoming organisation is attached to ('' when none: the incoming ID is kept and the export
@@ -49,7 +49,7 @@ export function stackBranches(tree, set) {
  *   unsettled: sets left out because they still have a fork
  */
 export function toRouteState(draft, ctx = {}) {
-  const { transform = 'merge', orgId = () => '', orgName = () => '', network = null, brandingId = '', stopName } = ctx;
+  const { transform = 'merge', ignoreTripNo = false, orgId = () => '', orgName = () => '', network = null, brandingId = '', stopName } = ctx;
   const line = draft.line;
   const mapped = (/** @type {string} */ id) => (id ? orgId(id) || id : '');
   const net = lookup(draft.ld.scope, 'networks', line.network) ?? lookup(draft.ld.scope, 'networks', lookup(draft.ld.scope, 'groups', line.network)?.network ?? '');
@@ -68,7 +68,7 @@ export function toRouteState(draft, ctx = {}) {
   const placed = new Set();
   for (const set of draft.tree.sets) {
     if (!isSettled(draft.tree, set)) { unsettled.push(set.id); continue; }
-    const { grid, columns } = setGrid(draft, set, transform, { stopName });
+    const { grid, columns } = setGrid(draft, set, transform, { stopName, ignoreTripNo });
     const ts = { id: rs.nextId++, name: ctx.setName?.(set) ?? set.name, uid: null, direction: set.direction, numbering: null, submode: set.submode, operator: mapped(set.operator) };
     const per = { id: rs.nextId++, setId: ts.id, calendarIds: setCalendars(draft, set).map((c) => c.id) };
     rs.tableSets.push(ts);

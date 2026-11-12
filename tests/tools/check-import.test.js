@@ -28,7 +28,7 @@ async function dataset() {
 
 describe('the import checker', () => {
   it('runs the import over every line and counts what imports and what snags', async () => {
-    const r = await checkDataset(await dataset(), { name: 'test' });
+    const r = await checkDataset(await dataset(), { name: 'test', calendars: 'dataset', via: false });
     expect(r.codespace).toBe('TST');
     expect(r.lines).toEqual({ total: 2, flexible: 0, checked: 2 });
     expect(r.trips).toBe(3);
@@ -39,7 +39,7 @@ describe('the import checker', () => {
     expect(r.redLines).toEqual([{ line: 'TST:Line:2', name: 'TST:Line:2', codes: ['trip-no-calendar'] }]);
     expect(r.stopPoints).toEqual({ used: 3, noQuay: 1, notNsr: 0 });
     expect(r.signs.via).toEqual(['Stop 3 via Stop 2']);
-    expect(r.columns).toEqual({ asIs: 2, merge: 1 });
+    expect(r.columns).toEqual({ asIs: 2, merge: 1, join: 1, mergeNoNo: 1, joinNoNo: 1 });
     expect(r.dayMismatches).toBe(0);
     expect(r.dayTypes).toEqual({ 'period + weekdays': 1, dates: 1 });
     expect(r.skipped['ServiceFrame/Wibble']).toBe(1);
@@ -47,6 +47,20 @@ describe('the import checker', () => {
     expect(text).toContain('== test (TST)');
     expect(text).toContain('Lines: 0 green, 1 amber, 1 red');
     expect(text).toContain('every column exact');
+  });
+
+  it('discards calendars by default: every trip comes in, via signs are rewritten, columns count without trip numbers too', async () => {
+    const r = await checkDataset(await dataset(), { name: 'test' });
+    expect(r.calendarMode).toBe('discard');
+    expect(r.trips).toBe(3);
+    expect(r.noCalendar).toBe(0);
+    expect(r.leftOver).toEqual([]);
+    expect(r.status.red).toBe(0); // amber only for the stop without a quay
+    expect(Object.keys(r.issues).filter((k) => /calendar|dates/.test(k))).toEqual([]);
+    expect(r.signs).toMatchObject({ via: [], rewritten: 1, withVias: 1 });
+    expect(r.columns.asIs).toBe(3);
+    expect(formatReport(r)).toContain('Calendars: discarded');
+    expect(formatReport(r)).toContain('without trip numbers');
   });
 
   it('says when a file is not a NeTEx dataset', async () => {

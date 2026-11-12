@@ -54,6 +54,8 @@ async function startBatch(bytes, which = () => true) {
   }
   /** @type {HTMLButtonElement} */ (q('#imp-start')).click();
   await settle();
+  // most of these tests are about the dataset's own dates
+  if (imp.batch) { imp.batch.calendarMode = 'dataset'; refreshAll(); await settle(); }
 }
 
 /** The branching line, its organisations found, open in the transformer. */
@@ -120,11 +122,42 @@ beforeEach(async () => {
   setPage('import');
 });
 
+describe('the compact Line transformer page', () => {
+  it('puts the line info and the checks side by side at the top, then the Optimise table options, then the table sets', async () => {
+    await openBranches();
+    const top = q('.imp-tf-top');
+    expect(top.querySelector('.imp-tf-info .imp-facts')).not.toBeNull();
+    expect(top.querySelector('.imp-tf-checks .imp-check')).not.toBeNull();
+    const order = [...q('.imp-line').children].map((c) => c.className.split(' ')[1] ?? c.className);
+    expect(order).toEqual(['imp-tf-top', 'imp-tf-opts', 'imp-board-host']);
+    // the Optimise table choices sit in one row, with the column counts beside them
+    expect(all('.imp-tf-opts .imp-tf-opt')).toHaveLength(3);
+    expect(q('.imp-tf-opts .imp-tf-table')).not.toBeNull();
+    expect(q('.imp-board-host .imp-board')).not.toBeNull();
+  });
+
+  it('has drop gaps and buttons big enough to hit', () => {
+    const css = readFileSync(join(resolve(__dirname, '../../src/ui'), 'nepos2.css'), 'utf8');
+    /** The height of a rule, by its exact selector. @param {string} selector */
+    const height = (selector) => {
+      const rule = css.split('\n').find((l) => l.startsWith(`${selector} {`)) ?? '';
+      return Number(/height: (\d+)px/.exec(rule)?.[1]);
+    };
+    expect(height('.imp-gap')).toBeGreaterThanOrEqual(8);
+    expect(height('.imp-board-drag .imp-gap.imp-live')).toBeGreaterThanOrEqual(28);
+    expect(height('.imp-gap.imp-over')).toBeGreaterThanOrEqual(40);
+    for (const selector of ['.imp-stack', '.imp-order-ok']) {
+      const rule = css.split('\n').find((l) => l.startsWith(`${selector} {`)) ?? '';
+      expect(Number(/padding: (\d+)px/.exec(rule)?.[1])).toBeGreaterThanOrEqual(5);
+    }
+  });
+});
+
 describe('the Line transformer', () => {
   it('draws one stop line per table set: black shared stops, coloured blocks with their trips, branches side by side', async () => {
     await openBranches();
     expect(text('.imp-line-head')).toContain('Nordby – Sørhavn');
-    expect(all('.imp-line h3').map((h) => h.textContent)).toEqual(['Linje', 'Tabellsett', 'Kolonner', 'Kontroll']);
+    expect(all('.imp-line h3').map((h) => h.textContent)).toEqual(['Linje', 'Kontroll', 'Optimaliser tabell', 'Tabellsett']);
     expect(setNames()).toEqual(['Tur', 'Retur']);
     const out = setBox('Tur');
     expect(out.querySelector('.imp-ts-meta')?.textContent).toContain('24 turer');

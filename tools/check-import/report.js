@@ -1,5 +1,5 @@
-// The import checker's analysis: runs the import core over a whole dataset with the defaults (every line, suggested
-// calendars, Merge identical, branches stacked in the order shown where the stops allow it) and counts what imports
+// The import checker's analysis: runs the import core over a whole dataset with the defaults (every line, calendars discarded
+// or the dataset's own with suggested calendars, Merge identical, via signs rewritten, branches stacked in the order shown where the stops allow it) and counts what imports
 // cleanly and what snags. One line file at a time, so the largest datasets fit in memory.
 import { listLines, readShared, readLine, textOf, linePeriods, suggestFromPeriods, draftLine, setGrid, dayMismatches,
   toRouteState, stackBranches, lineIssues, statusOf, lookup, hasWarnBlock, isSettled } from '../../src/core/import/index.js';
@@ -12,16 +12,17 @@ const bump = (m, k, n = 1) => { if (m instanceof Map) m.set(k, (m.get(k) ?? 0) +
 
 /**
  * @param {import('../../src/core/import/zip.js').ImportSource} source
- * @param {{ name?: string, onLine?: (done: number, total: number) => void, memory?: () => number }} [opts] memory: the process's
- *   memory in bytes now (sampled after each line)
+ * @param {{ name?: string, onLine?: (done: number, total: number) => void, memory?: () => number, calendars?: 'discard' | 'dataset', via?: boolean }} [opts]
+ *   memory: the process's memory in bytes now (sampled after each line); calendars: 'discard' (default: no dates are used) or
+ *   'dataset' (the dataset's dates with suggested calendars); via: rewrite "Xxxx via Yyyy" signs (default on)
  */
-export async function checkDataset(source, { name = '', onLine, memory } = {}) {
+export async function checkDataset(source, { name = '', onLine, memory, calendars: mode = 'discard', via = true } = {}) {
   const t0 = Date.now();
   let peak = 0;
   const sample = () => { if (memory) peak = Math.max(peak, memory()); };
   const list = await listLines(source);
   const report = {
-    name, problem: list.problem, codespace: list.codespace,
+    name, problem: list.problem, codespace: list.codespace, calendarMode: mode,
     files: { total: source.names.length, shared: list.shared.length, lines: list.lineFiles.length },
     lines: { total: list.lines.length, flexible: list.lines.filter((l) => l.flexible).length, checked: 0 },
     trips: 0, tripsImported: 0, dateRange: ['', ''],
@@ -32,13 +33,13 @@ export async function checkDataset(source, { name = '', onLine, memory } = {}) {
     calendars: /** @type {{ name: string, ranges: [string, string][] }[]} */ ([]), wholePeriod: false,
     leftOver: /** @type {{ date: string, trips: number }[]} */ ([]), twice: /** @type {{ date: string, trips: number }[]} */ ([]), noCalendar: 0,
     other: { operator: 0, submode: 0, mode: 0, cancelled: 0, replaced: 0, windowOnly: 0, seconds: 0 },
-    signs: { used: 0, via: /** @type {string[]} */ ([]), withVias: 0 },
+    signs: { used: 0, via: /** @type {string[]} */ ([]), withVias: 0, rewritten: 0 },
     notices: { byTarget: /** @type {Record<string, number>} */ ({}), unplaced: /** @type {Record<string, number>} */ ({}) },
     links: { pairs: 0, imported: 0, missing: 0 },
     status: { green: 0, amber: 0, red: 0 },
     issues: /** @type {Record<string, number>} */ ({}),
     redLines: /** @type {{ line: string, name: string, codes: string[] }[]} */ ([]),
-    columns: { asIs: 0, merge: 0 },
+    columns: { asIs: 0, merge: 0, join: 0, mergeNoNo: 0, joinNoNo: 0 },
     dayMismatches: 0, ernErrors: /** @type {string[]} */ ([]), lineErrors: /** @type {string[]} */ ([]),
     skipped: /** @type {Record<string, number>} */ ({}),
     seconds: 0, peakMB: 0,
@@ -53,7 +54,7 @@ export async function checkDataset(source, { name = '', onLine, memory } = {}) {
   /** @type {ReturnType<typeof linePeriods>[]} */
   const periods = [];
   let from = '', to = '';
-  for (const h of fixed) {
+  for (const h of mode === 'dataset' ? fixed : []) {
     const ld = readLine(shared, textOf(await source.read(h.file)), h.file);
     periods.push(linePeriods(ld));
     const dated = datedIndex(ld);
@@ -64,7 +65,8 @@ export async function checkDataset(source, { name = '', onLine, memory } = {}) {
     }
     sample();
   }
-  let calendars = suggestFromPeriods(periods);
+  /** @type {import('../../src/core/calendars.js').Calendar[]} */
+  let calendars = mode === 'dataset' ? suggestFromPeriods(periods) : [];
   // A dataset with dates only gets no suggestion; the user makes calendars. To check the rest, the checker takes one
   // calendar over the whole period, the least a user would do.
   if (!calendars.length && from) { calendars = [{ id: 'whole', name: 'whole period', ranges: [[from, to]] }]; report.wholePeriod = true; }
@@ -81,7 +83,7 @@ export async function checkDataset(source, { name = '', onLine, memory } = {}) {
       for (const [k, v] of ld.scope.skipped) bump(report.skipped, k, v);
       for (const a of ld.noticeAssignments) bump(report.notices.byTarget, a.object.split(':')[1] ?? '?');
       for (const t of ld.trips) for (const dt of t.dayTypes) if (!shapes.has(dt)) { shapes.add(dt); bump(report.dayTypes, dayTypeShape(ld, dt)); }
-      const draft = draftLine(ld, { calendars });
+      const draft = draftLine(ld, { calendars, calendarMode: mode, via });
       report.lines.checked++;
       report.trips += draft.trips.length;
       for (const t of draft.trips) {
@@ -95,14 +97,14 @@ export async function checkDataset(source, { name = '', onLine, memory } = {}) {
           if (!ssps.has(c.ssp)) { ssps.add(c.ssp); report.stopPoints.used++; if (!c.quay) report.stopPoints.noQuay++; else if (!/^NSR:Quay:\d+$/.test(c.quay)) report.stopPoints.notNsr++; }
           if (c.sign) {
             const k = `${c.sign.text}|${c.sign.vias.join(',')}`;
-            if (!signs.has(k)) { signs.add(k); report.signs.used++; if (c.sign.vias.length) report.signs.withVias++; }
+            if (!signs.has(k)) { signs.add(k); report.signs.used++; if (c.sign.vias.length) report.signs.withVias++; if (c.signFrom) report.signs.rewritten++; }
           }
         }
       }
       report.other.cancelled += draft.cancelled;
       report.other.replaced += draft.replaced;
       report.noCalendar += draft.noCalendar.length;
-      for (const t of draft.trips) {
+      for (const t of mode === 'dataset' ? draft.trips : []) {
         if (t.mode !== ld.line.mode) continue;
         for (const d of t.dates) if (!calendars.some((c) => c.ranges.some(([a, b]) => a <= d && d <= b))) bump(leftOver, d);
         /** @type {Map<string, number>} */
@@ -123,6 +125,9 @@ export async function checkDataset(source, { name = '', onLine, memory } = {}) {
           const g = setGrid(draft, set, 'merge');
           report.dayMismatches += dayMismatches(g).length;
           report.columns.merge += g.grid.cols.length;
+          report.columns.join += setGrid(draft, set, 'join').grid.cols.length;
+          report.columns.mergeNoNo += setGrid(draft, set, 'merge', { ignoreTripNo: true }).grid.cols.length;
+          report.columns.joinNoNo += setGrid(draft, set, 'join', { ignoreTripNo: true }).grid.cols.length;
           report.columns.asIs += g.columns.reduce((s, c) => s + c.instances.length, 0);
           for (const c of g.columns) for (const i of c.instances) placed.add(/** @type {any} */ (draft.instances.get(i)).trip.id);
         }
@@ -184,15 +189,16 @@ export function formatReport(r, { skippedTop = 15 } = {}) {
   out.push(`  Lines: ${r.status.green} green, ${r.status.amber} amber, ${r.status.red} red · trips in a settled set ${r.tripsImported} of ${r.trips}`);
   out.push(`  Patterns by direction: ${list(r.patterns)}`);
   out.push(`  Table sets ${r.sets.total}: ${r.sets.settledAsProposed} settled as proposed, ${r.sets.settledByStacking} by stacking branches, ${r.sets.forks} need a hand; fallback order ${r.sets.fallback}`);
-  out.push(`  Columns: ${r.columns.asIs} as is → ${r.columns.merge} with Merge identical · day check: ${r.dayMismatches ? `${r.dayMismatches} COLUMNS WRONG` : 'every column exact'}`);
+  out.push(`  Columns: ${r.columns.asIs} as is → Merge identical ${r.columns.merge} (without trip numbers ${r.columns.mergeNoNo}) → Join day codes ${r.columns.join} (without trip numbers ${r.columns.joinNoNo}) · day check: ${r.dayMismatches ? `${r.dayMismatches} COLUMNS WRONG` : 'every column exact'}`);
   out.push(`  Stop points used ${r.stopPoints.used}: ${r.stopPoints.noQuay} without a quay, ${r.stopPoints.notNsr} with a non-NSR quay`);
   out.push(`  DayTypes: ${list(r.dayTypes)}`);
-  out.push(r.wholePeriod ? `  Suggested calendars: none (dates only); checked with one calendar ${dmy(r.calendars[0].ranges[0][0])}–${dmy(r.calendars[0].ranges[0][1])}`
+  if (r.calendarMode === 'discard') out.push('  Calendars: discarded (no dates used; every trip comes in)');
+  else out.push(r.wholePeriod ? `  Suggested calendars: none (dates only); checked with one calendar ${dmy(r.calendars[0].ranges[0][0])}–${dmy(r.calendars[0].ranges[0][1])}`
     : `  Suggested calendars: ${r.calendars.map((c) => c.ranges.map(([a, b]) => `${dmy(a)}–${dmy(b)}`).join('+')).join(', ') || 'none'}`);
   const lo = r.leftOver.length > 8 ? `${r.leftOver.slice(0, 8).map((x) => `${dmy(x.date)} (${x.trips})`).join(', ')} … ${r.leftOver.length} dates` : r.leftOver.map((x) => `${dmy(x.date)} (${x.trips})`).join(', ');
   out.push(`  Dates left over (trip-dates): ${lo || 'none'} · trips with no calendar ${r.noCalendar}${r.twice.length ? ` · ${r.twice.length} dates in two calendars` : ''}`);
   out.push(`  Trips with another operator ${r.other.operator}, submode ${r.other.submode}, mode ${r.other.mode} · dated trips skipped: ${r.other.cancelled} cancelled, ${r.other.replaced} replaced · window-only times ${r.other.windowOnly} · seconds dropped ${r.other.seconds}`);
-  out.push(`  Signs ${r.signs.used} (${r.signs.withVias} with vias) · "via" in the text: ${r.signs.via.length}`);
+  out.push(`  Signs ${r.signs.used} (${r.signs.withVias} with vias, ${r.signs.rewritten} rewritten from "via" in the text) · "via" left in the text: ${r.signs.via.length}`);
   out.push(`  Notices by target: ${list(r.notices.byTarget)} · not placed: ${list(r.notices.unplaced)}`);
   out.push(`  Links: ${r.links.imported} of ${r.links.pairs} stop pairs (${r.links.missing} without a usable ServiceLink)`);
   out.push(`  Issues (lines): ${list(r.issues)}`);

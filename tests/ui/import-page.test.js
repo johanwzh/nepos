@@ -41,14 +41,15 @@ async function pick(bytes, name = 'tst-netex.zip') {
   await settle();
 }
 
-/** The ticked line → Start import → the batch. */
-async function startWithLine() {
+/** The ticked line → Start import → the batch (using the dataset's dates unless told otherwise: most tests are about that flow). @param {'discard' | 'saved' | 'dataset'} [mode] */
+async function startWithLine(mode = 'dataset') {
   await pick(simpleZip());
   const box = /** @type {HTMLInputElement} */ (all('.lv-row').find((r) => r.textContent?.includes('Alfa – Gamma'))?.querySelector('.imp-tick'));
   box.checked = true;
   box.dispatchEvent(new Event('change', { bubbles: true }));
   button('#imp-start').click();
   await settle();
+  if (mode !== 'discard' && imp.batch) { imp.batch.calendarMode = mode; refreshAll(); await settle(); }
 }
 
 /** Pick an organisation in a picker of the Organisations step. @param {number} row @param {string} name */
@@ -83,11 +84,11 @@ beforeEach(async () => {
 });
 
 describe('the Import tab', () => {
-  it('is a main tab, Alt+8, that starts by asking for a zip', () => {
+  it('is a main tab, Alt+6 (left of Export), that starts by asking for a zip', () => {
     const tab = /** @type {HTMLElement} */ (document.querySelector('.tab[data-page="import"]'));
     expect(tab.hidden).toBe(false);
     setPage('lines');
-    press('8', { altKey: true });
+    press('6', { altKey: true });
     expect(currentPage()).toBe('import');
     expect(text('h2')).toBe('Importer et NeTEx-datasett');
     expect(q('#imp-file')).not.toBeNull();
@@ -123,11 +124,11 @@ describe('the Import tab', () => {
     expect(text('#imp-batch .lv-c-status')).toBe('Må utbedres · 2');
     expect(button('#imp-import').disabled).toBe(true);
     const steps = all('.imp-step');
-    expect(steps.map((s) => s.querySelector('b')?.textContent)).toEqual(['Kalendere', 'Organisasjoner']);
-    expect(steps[0].textContent).toContain('1 kalender');
-    expect(steps[0].querySelector('.imp-green')).not.toBeNull();
-    expect(steps[1].textContent).toContain('0 av 2 funnet i Nepos');
-    expect(steps[1].querySelector('.imp-red')).not.toBeNull();
+    expect(steps.map((s) => s.querySelector('b')?.textContent)).toEqual(['Importinnstillinger', 'Kalendere', 'Organisasjoner']);
+    expect(steps[1].textContent).toContain('1 kalender');
+    expect(steps[1].querySelector('.imp-green')).not.toBeNull();
+    expect(steps[2].textContent).toContain('0 av 2 funnet i Nepos');
+    expect(steps[2].querySelector('.imp-red')).not.toBeNull();
     // the navigation pane: the line under "must be fixed", with its issues; an organisation issue leads to its step
     expect(text('#imp-nav')).toContain('Må utbedres (1)');
     expect(text('#imp-nav')).toContain('TST:Operator:1 har ingen organisasjon i Nepos');
@@ -327,6 +328,9 @@ describe('the Import tab', () => {
     box.dispatchEvent(new Event('change', { bubbles: true }));
     button('#imp-start').click();
     await settle();
+    /** @type {NonNullable<typeof imp.batch>} */ (imp.batch).calendarMode = 'dataset';
+    refreshAll();
+    await settle();
     /** @type {HTMLElement} */ (q('[data-go="calendars"]')).click();
     await settle();
     expect(all('.imp-cal-row').map((r) => [r.querySelector('b')?.textContent, r.classList.contains('new')])).toEqual([['05.01.2026–01.02.2026', false]]);
@@ -384,5 +388,190 @@ describe('the Import tab', () => {
     await closeProject();
     expect(app.meta).toBeNull();
     expect(imp.batch).toBeNull();
+  });
+});
+
+describe('the import settings', () => {
+  /** Organisations found, so the batch can be imported. */
+  async function orgsDone() {
+    if (!q('[data-go="orgs"]')) { /** @type {HTMLElement} */ (q('[data-go="list"]')).click(); await settle(); }
+    /** @type {HTMLElement} */ (q('[data-go="orgs"]')).click();
+    await settle();
+    await pickOrg(0, 'Eksempel fylkeskommune');
+    await pickOrg(1, 'Eksempel Buss AS');
+    /** @type {HTMLElement} */ (q('[data-go="list"]')).click();
+    await settle();
+  }
+  const written = async () => {
+    const code = (await fs.list('data/routes'))[0].name.replace(/\.txt$/, '');
+    return parseERN(decodeWin1252(/** @type {Uint8Array} */ (await fs.readBytes(`data/routes/${code}.txt`))));
+  };
+  /** Click a settings choice. @param {string} sel */
+  const choose = async (sel) => { /** @type {HTMLInputElement} */ (q(sel)).click(); await settle(); };
+
+  it('discard calendars by default: no Calendars step, the line comes in with no calendar and no own dates', async () => {
+    await startWithLine('discard');
+    expect(all('.imp-step').map((s) => s.querySelector('b')?.textContent)).toEqual(['Importinnstillinger', 'Organisasjoner']);
+    expect(text('.imp-step')).toContain('Kalendere forkastes');
+    expect(text('#imp-nav')).not.toContain('Kalendere');
+    await orgsDone();
+    expect(button('#imp-import').disabled).toBe(false);
+    button('#imp-import').click();
+    await settle();
+    const rs = await written();
+    expect(rs.periods.map((/** @type {any} */ p) => p.calendarIds)).toEqual([[], []]);
+    expect(JSON.parse(/** @type {string} */ (await readText(fs, 'data/calendars.json'))).map((/** @type {any} */ c) => c.name)).toEqual(['Hele året']);
+    const grid = rs.grids[`${rs.periods[0].id}:${rs.tableSets[0].id}`];
+    expect(grid.cols.every((/** @type {any} */ c) => !c.dates.length)).toBe(true);
+  });
+
+  it('apply saved calendars: red until one is ticked; then every table set gets it', async () => {
+    await startWithLine('discard');
+    /** @type {HTMLElement} */ (q('[data-go="settings"]')).click();
+    await settle();
+    await choose('input[name="imp-cal-mode"][value="saved"]');
+    expect(text('.imp-st-line')).toContain('Kryss av for minst én lagret kalender');
+    await orgsDone();
+    expect(button('#imp-import').disabled).toBe(true);
+    /** @type {HTMLElement} */ (q('[data-go="settings"]')).click();
+    await settle();
+    const box = /** @type {HTMLInputElement} */ (q('[data-saved="cal-saved"]'));
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    await settle();
+    expect(q('.imp-st-line')).toBeNull();
+    await orgsDone();
+    button('#imp-import').click();
+    await settle();
+    expect((await written()).periods.map((/** @type {any} */ p) => p.calendarIds)).toEqual([['cal-saved'], ['cal-saved']]);
+  });
+
+  it('Optimise table and Ignore trip numbers are set once for the batch, and a line may choose its own', async () => {
+    await startWithLine('discard');
+    /** @type {HTMLElement} */ (q('[data-go="settings"]')).click();
+    await settle();
+    expect(text('h3')).toBeTruthy();
+    await choose('#imp-set-ignore');
+    expect(imp.batch?.ignoreTripNo).toBe(true);
+    await choose('input[name="imp-set-tf"][value="join"]');
+    expect(imp.batch?.transform).toBe('join');
+    // the line follows the batch, and a choice in its own view wins
+    /** @type {HTMLElement} */ (q('[data-go="list"]')).click();
+    await settle();
+    expect(text('.imp-step')).toContain('uten turnumre');
+    /** @type {HTMLElement} */ (q('#imp-nav [data-line="TST:Line:1"]')).click();
+    await settle();
+    expect(text('.imp-line')).toContain('Optimaliser tabell');
+    expect(/** @type {HTMLInputElement} */ (q('.imp-tf-ignore')).checked).toBe(true);
+    await choose('.imp-tf-ignore');
+    expect(imp.batch?.ignores.get('TST:Line:1')).toBe(false);
+    expect(/** @type {HTMLInputElement} */ (q('.imp-tf-ignore')).checked).toBe(false);
+  });
+
+  it('changing a setting that builds the lines again asks first when a line was arranged', async () => {
+    await startWithLine('discard');
+    imp.batch?.arranged.add('TST:Line:1');
+    /** @type {HTMLElement} */ (q('[data-go="settings"]')).click();
+    await settle();
+    window.confirm = vi.fn(() => false);
+    await choose('#imp-set-via');
+    expect(window.confirm).toHaveBeenCalled();
+    expect(imp.batch?.via).toBe(true);
+    window.confirm = vi.fn(() => true);
+    await choose('#imp-set-via');
+    expect(imp.batch?.via).toBe(false);
+  });
+});
+
+describe('Import safety', () => {
+  async function ready() {
+    await startWithLine('discard');
+    /** @type {HTMLElement} */ (q('[data-go="orgs"]')).click();
+    await settle();
+    await pickOrg(0, 'Eksempel fylkeskommune');
+    await pickOrg(1, 'Eksempel Buss AS');
+    /** @type {HTMLElement} */ (q('[data-go="list"]')).click();
+    await settle();
+  }
+  /** Hold the writes of ERN files until released. */
+  function holdWrites() {
+    const real = fs.writeBytes.bind(fs);
+    /** @type {() => void} */ let release = () => {};
+    const gate = new Promise((r) => { release = /** @type {() => void} */ (r); });
+    let writes = 0;
+    fs.writeBytes = async (/** @type {string} */ path, /** @type {Uint8Array} */ bytes) => {
+      if (path.startsWith('data/routes/')) { writes++; await gate; }
+      return real(path, bytes);
+    };
+    return { release, writes: () => writes };
+  }
+
+  it('shows progress while writing, disables Import and Discard, and cannot start a second write', async () => {
+    await ready();
+    const held = holdWrites();
+    button('#imp-import').click();
+    await settle();
+    expect(imp.writing).toEqual({ done: 0, total: 1 });
+    expect(text('.imp-foot-state')).toBe('Skriver linje 1 av 1 …');
+    expect(button('#imp-import').disabled).toBe(true);
+    expect(button('#imp-discard').disabled).toBe(true);
+    // a redraw in the middle of it (the stop data arrives, say) keeps them disabled
+    refreshAll();
+    expect(button('#imp-import').disabled).toBe(true);
+    expect(button('#imp-discard').disabled).toBe(true);
+    // a second click, even from a script, starts nothing
+    button('#imp-import').disabled = false;
+    button('#imp-import').click();
+    await settle();
+    expect(held.writes()).toBe(1);
+    held.release();
+    await settle();
+    expect(await fs.list('data/routes')).toHaveLength(1);
+    expect(imp.writing).toBeNull();
+    expect(imp.batch).toBeNull();
+  });
+
+  it('asks before another tab is opened while writing, and goes on when the user agrees', async () => {
+    await ready();
+    const held = holdWrites();
+    button('#imp-import').click();
+    await settle();
+    window.confirm = vi.fn(() => false);
+    document.querySelector('.tab[data-page="lines"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(window.confirm).toHaveBeenCalledTimes(1);
+    expect(currentPage()).toBe('import');
+    window.confirm = vi.fn(() => true);
+    document.querySelector('.tab[data-page="lines"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(currentPage()).toBe('lines');
+    held.release();
+    await settle();
+    expect(await fs.list('data/routes')).toHaveLength(1);
+  });
+
+  it('warns before the page is closed while writing', async () => {
+    await ready();
+    const held = holdWrites();
+    button('#imp-import').click();
+    await settle();
+    const e = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(true);
+    held.release();
+    await settle();
+  });
+
+  it('marks a line that is already in the project amber', async () => {
+    await ready();
+    button('#imp-import').click();
+    await settle();
+    // the same dataset again: the line is in the project now
+    const box = /** @type {HTMLInputElement} */ (all('.lv-row')[0].querySelector('.imp-tick'));
+    box.checked = true;
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+    button('#imp-start').click();
+    await settle();
+    expect(text('#imp-batch .lv-c-status')).toContain('Klar');
+    expect(text('#imp-nav')).toContain('Linjen ligger allerede i prosjektet');
+    expect(button('#imp-import').disabled).toBe(false);
   });
 });

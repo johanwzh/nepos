@@ -2,12 +2,12 @@
 // Calendars and Organisations steps at the top, a line's own view, and the navigation pane on the right. Import writes
 // everything in one action; nothing is written before. Behind the IMPORT flag until the whole flow is built.
 import { app } from './state.js';
-import { $, onRefresh, refreshAll, runAction, currentPage, setPage, addLeaveGuard } from './shell.js';
+import { $, onRefresh, refreshAll, runAction, currentPage, setPage, addLeaveGuard, addTabGuard, numberTabs } from './shell.js';
 import { t } from '../i18n/strings.js';
 import { IMPORT } from './features.js';
 import { imp, resetImport, batchOpen, openDataset, startBatch, discardBatch, chosenCalendars, importedLines, calendarStep, changeCalendars,
   calendarsChangeAsks, lineCheck, newRound, orgStep, orgFor, attachOrg, canImport, importPlan, tripDays, filesUnreadable, transformOf, setTransform,
-  markArranged } from './import-state.js';
+  markArranged, changeSettings, ignoreOf, setIgnore, offersJoin } from './import-state.js';
 import { setName as setNameOf } from '../core/import/plan.js';
 import { renderImportLine } from './import-line.js';
 import { lineNetwork } from '../core/import/orgs.js';
@@ -63,6 +63,7 @@ export function issueText(i, draft = null) {
     case 'no-trips': return t('impIss_no-trips');
     case 'stop-unplaced': return t('impIss_stop-unplaced', i.stops.length, list(i.stops.map((/** @type {any} */ s) => s.name || s.ssp)));
     case 'via-in-sign': return t('impIss_via-in-sign', i.signs.length, list(i.signs.map((/** @type {string} */ s) => `«${s}»`)));
+    case 'already-in-project': return t('impIss_already-in-project');
     case 'code-shared': return t('impIss_code-shared', i.field === 'publicCode' ? t('impPublicCode') : t('impPrivateCode'), i.value, i.lines.length);
     case 'dates-outside': return Array.isArray(i.dates) && typeof i.dates[0] === 'object'
       ? t('impIss_dates-left', i.dates.length, list(i.dates.map((/** @type {any} */ d) => dmy(d.date))))
@@ -74,7 +75,7 @@ export function issueText(i, draft = null) {
     case 'trip-no-days': return t('impIss_trip-no-days', i.trips.length);
     case 'date-two-calendars': return t('impIss_date-two-calendars', i.dates.length, list(i.dates.map((/** @type {any} */ d) => dmy(d.date))));
     case 'calendar-unnamed': return t('impIss_calendar-unnamed', i.calendars.length);
-    case 'no-calendars': return t('impIss_no-calendars');
+    case 'no-calendars': return t(imp.batch?.calendarMode === 'saved' ? 'impIss_no-saved' : 'impIss_no-calendars');
     default: return i.code;
   }
 }
@@ -93,13 +94,13 @@ export function openImportLine(id, issue) {
   imp.batch.view = { kind: 'line', id };
   render();
   if (issue != null) {
-    const el = /** @type {HTMLElement | null} */ (document.querySelector(`#import-body [data-issue="${issue}"]`));
+    const el = /** @type {HTMLElement | null} */ ((document.querySelector(`#import-body .imp-ts[data-issue="${issue}"]`) ?? document.querySelector(`#import-body [data-issue="${issue}"]`)));
     el?.classList.add('imp-hit');
     el?.scrollIntoView?.({ block: 'nearest' });
   }
 }
 
-/** @param {'list' | 'calendars' | 'orgs'} kind */
+/** @param {'list' | 'settings' | 'calendars' | 'orgs'} kind */
 function openView(kind) {
   if (!imp.batch) return;
   imp.batch.view = { kind };
@@ -279,7 +280,7 @@ function renderBatch(body) {
       <aside class="imp-nav" id="imp-nav"></aside>
     </div>`;
     q(body, '#imp-discard').addEventListener('click', () => {
-      if (!confirm(t('impDiscardConfirm'))) return;
+      if (imp.writing || !confirm(t('impDiscardConfirm'))) return;
       discardBatch();
       render();
     });
@@ -308,7 +309,8 @@ function renderBatch(body) {
   if (kind === 'list') {
     if (!view.firstElementChild) { const host = document.createElement('div'); host.className = 'imp-lv'; host.id = 'imp-batch'; view.appendChild(host); batchView = makeBatchView(host); }
     batchView?.render();
-  } else if (kind === 'calendars') renderCalendarsStep(view);
+  } else if (kind === 'settings') renderSettingsStep(view);
+  else if (kind === 'calendars') renderCalendarsStep(view);
   else if (kind === 'orgs') renderOrgsStep(view);
   else if (b.view.kind === 'line') {
     const id = b.view.id;
@@ -316,7 +318,9 @@ function renderBatch(body) {
     if (check) {
       renderImportLine(view, {
         id, check, issueText: (i) => issueText(i, check.draft), orgFor, leftOut: b.leftOut.has(id), rebuilt: b.rebuilt.has(id), transform: transformOf(id),
+        ignoreTripNo: ignoreOf(id), offersJoin: offersJoin(check.draft),
         setTransform: (tf) => { setTransform(id, tf); render(); },
+        setIgnoreTripNo: (on) => { setIgnore(id, on); render(); },
         changed: () => { markArranged(id); render(); },
         redraw: render,
       });
@@ -330,7 +334,7 @@ function renderBatch(body) {
 function renderBand(band) {
   const b = /** @type {import('./import-state.js').Batch} */ (imp.batch);
   if (b.view.kind !== 'list') {
-    const title = b.view.kind === 'calendars' ? t('impStepCalendars') : b.view.kind === 'orgs' ? t('impStepOrgs') : '';
+    const title = b.view.kind === 'settings' ? t('impStepSettings') : b.view.kind === 'calendars' ? t('impStepCalendars') : b.view.kind === 'orgs' ? t('impStepOrgs') : '';
     band.innerHTML = `<button class="imp-back" data-go="list">← ${esc(t('impBackToList'))}</button>${title ? `<span class="imp-band-title">${esc(title)}</span>` : ''}`;
     return;
   }
@@ -339,34 +343,43 @@ function renderBand(band) {
   const calText = cal.status === 'red' ? cal.issues.filter((i) => i.level === 'red').map((i) => issueText(i)).join(' · ')
     : `${t('impCalCount', cals)}${left ? ` · ${t('impCalLeft', left)}` : ''}`;
   const matched = org.orgs.filter((o) => o.nepos).length;
-  band.innerHTML = `<button class="imp-step" data-go="calendars">${dot(cal.status)}<b>${esc(t('impStepCalendars'))}</b><span>${esc(calText)}</span></button>`
+  const dataset = b.calendarMode === 'dataset';
+  const setText = `${t(`impCalShort_${b.calendarMode}`, chosenCalendars().length)} · ${t(`impTf_${b.transform}`)}${b.ignoreTripNo ? ` · ${t('impSetIgnoreShort')}` : ''}`;
+  band.innerHTML = `<button class="imp-step" data-go="settings">${dot(dataset ? 'green' : cal.status)}<b>${esc(t('impStepSettings'))}</b><span>${esc(setText)}</span></button>`
+    + (dataset ? `<button class="imp-step" data-go="calendars">${dot(cal.status)}<b>${esc(t('impStepCalendars'))}</b><span>${esc(calText)}</span></button>` : '')
     + `<button class="imp-step" data-go="orgs">${dot(org.status)}<b>${esc(t('impStepOrgs'))}</b><span>${esc(t('impOrgCount', matched, org.orgs.length))}</span></button>`;
 }
+
+/** The progress of Import: the line being written, of all. */
+const writingText = () => t('impWriting', Math.min((imp.writing?.done ?? 0) + 1, imp.writing?.total ?? 0), imp.writing?.total ?? 0);
 
 /** Import and Discard at the bottom right, with what Import will do. @param {HTMLElement} body */
 function renderFoot(body) {
   const b = /** @type {import('./import-state.js').Batch} */ (imp.batch);
   const n = importedLines().length;
   const ok = canImport();
-  q(body, '.imp-foot-state').textContent = !n ? t(b.written.size ? 'impNothingLeft' : 'impNoneToImport') : filesUnreadable() ? t('impBlockedFile')
+  // writing: the buttons wait, and the text counts the lines
+  const writing = !!imp.writing;
+  q(body, '.imp-foot-state').textContent = writing ? writingText() : !n ? t(b.written.size ? 'impNothingLeft' : 'impNoneToImport') : filesUnreadable() ? t('impBlockedFile')
     : ok ? t('impWillImport', n, b.lines.length) : t('impBlocked', n, b.lines.length);
   q(body, '#imp-discard').textContent = t('impDiscard');
   q(body, '#imp-import').textContent = t('impImport');
   const go = /** @type {HTMLButtonElement} */ (q(body, '#imp-import'));
-  go.disabled = !ok;
-  go.classList.toggle('dirty', ok);
+  go.disabled = !ok || writing;
+  go.classList.toggle('dirty', ok && !writing);
+  /** @type {HTMLButtonElement} */ (q(body, '#imp-discard')).disabled = writing;
 }
 
 /** Clicks anywhere in the batch frame: steps, the way back, the navigation pane, the switches. @param {MouseEvent} e */
 function onBatchClick(e) {
   const el = /** @type {HTMLElement} */ (e.target);
   const go = /** @type {HTMLElement | null} */ (el.closest('[data-go]'));
-  if (go) { openView(/** @type {'list' | 'calendars' | 'orgs'} */ (go.dataset.go)); return; }
+  if (go) { openView(/** @type {'list' | 'settings' | 'calendars' | 'orgs'} */ (go.dataset.go)); return; }
   const nav = /** @type {HTMLElement | null} */ (el.closest('[data-line]'));
   if (nav && el.closest('#imp-nav')) {
     const issue = nav.dataset.issue != null ? Number(nav.dataset.issue) : undefined;
     const step = nav.dataset.step;
-    if (step) openView(/** @type {'calendars' | 'orgs'} */ (step));
+    if (step) openView(/** @type {'settings' | 'calendars' | 'orgs'} */ (step));
     else openImportLine(/** @type {string} */ (nav.dataset.line), issue);
     return;
   }
@@ -455,7 +468,8 @@ function renderNav(nav) {
   const item = (/** @type {string} */ attrs, /** @type {string} */ status, /** @type {string} */ text, on = false) =>
     `<div class="imp-nav-item${on ? ' active' : ''}" ${attrs}>${dot(status)}<span>${esc(text)}</span></div>`;
   let html = `<div class="imp-nav-h">${esc(t('impNavBatch'))}</div>`
-    + item('data-line="" data-step="calendars"', cal.status, t('impStepCalendars'), at.kind === 'calendars')
+    + item('data-line="" data-step="settings"', b.calendarMode === 'dataset' ? 'green' : cal.status, t('impStepSettings'), at.kind === 'settings')
+    + (b.calendarMode === 'dataset' ? item('data-line="" data-step="calendars"', cal.status, t('impStepCalendars'), at.kind === 'calendars') : '')
     + item('data-line="" data-step="orgs"', org.status, t('impStepOrgs'), at.kind === 'orgs');
   const rows = batchRows();
   const groups = /** @type {const} */ ([['red', 'impNavRed'], ['amber', 'impNavAmber'], ['green', 'impNavGreen']]);
@@ -484,6 +498,53 @@ function renderNav(nav) {
     for (const r of out) html += item(`data-line="${esc(r.id)}"`, 'out', `${r.ld.line.publicCode} ${r.ld.line.name}`.trim(), at.kind === 'line' && at.id === r.id);
   }
   nav.innerHTML = html;
+}
+
+// ─── The settings ───────────────────────────────────────────────────────────
+
+/** Change a setting that builds the lines again, asking first when that throws away arranging the user did. @param {(b: import('./import-state.js').Batch) => void} fn */
+function editSettings(fn) {
+  if (calendarsChangeAsks() && !confirm(t('impSetRebuild'))) { render(); return; }
+  changeSettings(fn);
+  render();
+}
+
+/** The settings of a batch, before its lines are drafted (a change that matters drafts them again). @param {HTMLElement} host */
+function renderSettingsStep(host) {
+  const b = /** @type {import('./import-state.js').Batch} */ (imp.batch);
+  const step = calendarStep();
+  const modes = /** @type {const} */ (['discard', 'saved', 'dataset']);
+  const tfs = /** @type {const} */ (['as-is', 'merge', 'join']);
+  const radio = (/** @type {string} */ name, /** @type {string} */ value, /** @type {boolean} */ on, /** @type {string} */ label, /** @type {string} */ hint) =>
+    `<label class="imp-tf-opt"><input type="radio" name="${name}" value="${value}"${on ? ' checked' : ''}><b>${esc(label)}</b><span class="imp-hint">${esc(hint)}</span></label>`;
+  const saved = [...app.calendars].sort((x, y) => x.name.localeCompare(y.name, 'nb'));
+  host.innerHTML = `<div class="imp-step-page imp-settings">
+    ${step.issues.length ? `<div class="imp-st-line">${step.issues.map((i) => `<div class="imp-${i.level}">${dot(i.level)}${esc(issueText(i))}</div>`).join('')}</div>` : ''}
+    <h3>${esc(t('impSetCalendars'))}</h3>
+    <div class="imp-tf-choice" role="radiogroup" aria-label="${esc(t('impSetCalendars'))}">${modes.map((m) => radio('imp-cal-mode', m, b.calendarMode === m, t(`impCal_${m}`), t(`impCalHint_${m}`))).join('')}</div>
+    ${b.calendarMode === 'saved' ? `<h4>${esc(t('impSetSavedPick'))}</h4>${saved.length ? `<div class="imp-cal-saved">${saved.map((c) =>
+      `<label class="n2-check"><input type="checkbox" data-saved="${esc(c.id)}"${b.modeSaved.includes(c.id) ? ' checked' : ''}> <span>${esc(c.name)} · ${esc(spanText(c))}</span></label>`).join('')}</div>` : `<p class="imp-hint">${esc(t('impSetNoSaved'))}</p>`}` : ''}
+    <h3>${esc(t('impTfSection'))}</h3>
+    <p class="imp-hint">${esc(t('impSetTfIntro'))}</p>
+    <div class="imp-tf-choice" role="radiogroup" aria-label="${esc(t('impTfSection'))}">${tfs.map((tf) => radio('imp-set-tf', tf, b.transform === tf, t(`impTf_${tf}`), t(`impTfHint_${tf}`))).join('')}</div>
+    <label class="n2-check"><input type="checkbox" id="imp-set-ignore"${b.ignoreTripNo ? ' checked' : ''}> <span><b>${esc(t('impSetIgnore'))}</b> <span class="imp-hint">${esc(t('impSetIgnoreHint'))}</span></span></label>
+    <h3>${esc(t('impSetVia'))}</h3>
+    <label class="n2-check"><input type="checkbox" id="imp-set-via"${b.via ? ' checked' : ''}> <span><b>${esc(t('impSetViaOn'))}</b> <span class="imp-hint">${esc(t('impSetViaHint'))}</span></span></label>
+  </div>`;
+  host.querySelectorAll('input[name="imp-cal-mode"]').forEach((r) => r.addEventListener('change', () => {
+    const v = /** @type {import('../core/import/lines.js').CalendarMode} */ (/** @type {HTMLInputElement} */ (r).value);
+    if (v !== b.calendarMode) editSettings((x) => { x.calendarMode = v; });
+  }));
+  host.querySelectorAll('[data-saved]').forEach((box) => box.addEventListener('change', () => {
+    const id = /** @type {string} */ (/** @type {HTMLInputElement} */ (box).dataset.saved), on = /** @type {HTMLInputElement} */ (box).checked;
+    editSettings((x) => { x.modeSaved = on ? [...x.modeSaved, id] : x.modeSaved.filter((s) => s !== id); });
+  }));
+  host.querySelectorAll('input[name="imp-set-tf"]').forEach((r) => r.addEventListener('change', () => {
+    b.transform = /** @type {import('../core/import/lines.js').Transform} */ (/** @type {HTMLInputElement} */ (r).value);
+    render();
+  }));
+  q(host, '#imp-set-ignore').addEventListener('change', (e) => { b.ignoreTripNo = /** @type {HTMLInputElement} */ (e.target).checked; render(); });
+  q(host, '#imp-set-via').addEventListener('change', (e) => { const on = /** @type {HTMLInputElement} */ (e.target).checked; editSettings((x) => { x.via = on; }); });
 }
 
 // ─── The Calendars step ─────────────────────────────────────────────────────
@@ -661,22 +722,38 @@ function renderOrgsStep(host) {
 /** Write the batch: calendars, organisations, then each line and its links; the app's state follows each write. @param {HTMLButtonElement} trigger */
 async function runImport(trigger) {
   const fs = app.fs, b = imp.batch;
-  if (!fs || !b || !canImport()) return;
+  if (imp.writing || !fs || !b || !canImport()) return; // a second click while writing starts nothing
   const plan = importPlan();
   /** @type {string[]} */
   const done = [];
+  imp.writing = { done: 0, total: plan.lines.length };
+  const bodyEl = $('import-body');
+  if (bodyEl) renderFoot(bodyEl);
+  let painted = Date.now();
   const ok = await runAction(async () => {
-    if (plan.calendars) { await writeCalendars(fs, plan.calendars); app.calendars = plan.calendars; }
-    if (plan.companies) { await writeOrgs(fs, plan.companies); app.orgs = plan.companies; }
-    for (const l of plan.lines) {
-      await writeRoute(fs, l.code, l.text);
-      // written: the line is in the project, and a second try must not write it again
-      const { status, issues } = checkRouteFile(l.text);
-      app.routes = [...app.routes, { code: l.code, text: l.text, status, issues }].sort((x, y) => compareRouteCodes(x.code, y.code));
-      b.written.add(l.id);
-      imp.imported.add(l.id);
-      done.push(l.id);
-      if (l.links) { await writeLineLinks(fs, l.code, l.links); app.lineLinks = new Map(app.lineLinks).set(l.code, l.links); }
+    try {
+      if (plan.calendars) { await writeCalendars(fs, plan.calendars); app.calendars = plan.calendars; }
+      if (plan.companies) { await writeOrgs(fs, plan.companies); app.orgs = plan.companies; }
+      for (const l of plan.lines) {
+        await writeRoute(fs, l.code, l.text);
+        // written: the line is in the project, and a second try must not write it again
+        const { status, issues } = checkRouteFile(l.text);
+        app.routes = [...app.routes, { code: l.code, text: l.text, status, issues }].sort((x, y) => compareRouteCodes(x.code, y.code));
+        b.written.add(l.id);
+        imp.imported.add(l.id);
+        done.push(l.id);
+        if (l.links) { await writeLineLinks(fs, l.code, l.links); app.lineLinks = new Map(app.lineLinks).set(l.code, l.links); }
+        if (imp.writing) imp.writing.done++;
+        // let the count be painted now and then (not after every line: hundreds of lines)
+        if (Date.now() - painted > 80) {
+          const el = document.querySelector('#import-body .imp-foot-state');
+          if (el && imp.writing) el.textContent = writingText();
+          await new Promise((r) => setTimeout(r, 0));
+          painted = Date.now();
+        }
+      }
+    } finally {
+      imp.writing = null;
     }
   }, trigger);
   if (ok) {
@@ -708,12 +785,14 @@ async function leaveGuard(reason) {
 export function initImportPage() {
   const tab = /** @type {HTMLElement | null} */ (document.querySelector('.tab[data-page="import"]'));
   if (tab) tab.hidden = !IMPORT;
+  numberTabs();
   if (!IMPORT) return;
   const body = $('import-body');
   if (body) delete body.dataset.stage; // the markup was loaded again (tests)
   onRefresh(render);
   onQuaysLoaded(quaysLoaded);
   addLeaveGuard(leaveGuard);
+  addTabGuard(() => !imp.writing || confirm(t('impWritingLeave')));
   if (wired) return;
   wired = true;
   window.addEventListener('beforeunload', (e) => { if (batchOpen()) { e.preventDefault(); e.returnValue = ''; } });

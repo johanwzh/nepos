@@ -8,6 +8,7 @@ import { initProjectUi, openFs } from '../../src/ui/project-ui.js';
 import { initGrid } from '../../src/ui/grid.js';
 import { initFootnoteEditor } from '../../src/ui/footnote-editor.js';
 import { initRouteEditor, selectRoute } from '../../src/ui/route-editor.js';
+import { initImportPage } from '../../src/ui/import-page.js';
 import { createMemoryFs } from '../../src/project/fs.js';
 import { createProject } from '../../src/project/create.js';
 import { writeRoute, readRoute } from '../../src/project/routes.js';
@@ -32,6 +33,7 @@ beforeEach(async () => {
   await initProjectUi({ restoreLast: false });
   if (!wired) { initGrid(); initFootnoteEditor(); wired = true; }
   initRouteEditor();
+  initImportPage();
   window.confirm = vi.fn(() => true);
   fs = createMemoryFs();
   await createProject(fs, { name: 'Test', codespace: 'TST' });
@@ -52,7 +54,7 @@ describe('keys', () => {
     key('2', { altKey: true });
     expect(currentPage()).toBe('edit');
     // the header was re-rendered: use the field that is on the page now
-    key('6', { altKey: true }, /** @type {HTMLElement} */ (document.getElementById('rh-name')));
+    key('7', { altKey: true }, /** @type {HTMLElement} */ (document.getElementById('rh-name')));
     expect(currentPage()).toBe('export');
     key('4', { altKey: true });
     expect(currentPage()).toBe('calendars');
@@ -60,10 +62,10 @@ describe('keys', () => {
     expect(currentPage()).toBe('lines');
     key('1', { altKey: true });
     expect(currentPage()).toBe('tasks');
-    key('7', { altKey: true });
+    key('8', { altKey: true });
     expect(currentPage()).toBe('home');
     expect([...document.querySelectorAll('.tab[data-page]')].map((t) => [/** @type {HTMLElement} */ (t).dataset.page, t.getAttribute('title')]))
-      .toEqual([['tasks', 'Alt+1'], ['edit', 'Alt+2'], ['lines', 'Alt+3'], ['calendars', 'Alt+4'], ['assets', 'Alt+5'], ['export', 'Alt+6'], ['home', 'Alt+7'], ['import', 'Alt+8']]);
+      .toEqual([['tasks', 'Alt+1'], ['edit', 'Alt+2'], ['lines', 'Alt+3'], ['calendars', 'Alt+4'], ['assets', 'Alt+5'], ['import', 'Alt+6'], ['export', 'Alt+7'], ['home', 'Alt+8']]);
   });
 
   it('has no map tab: the map belongs to the timetable, with a strip to open it and Alt+M', () => {
