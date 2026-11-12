@@ -970,6 +970,28 @@ select option { background: var(--bg-panel); color: var(--text); }
 .re-field { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .re-hint { font-size: 11px; color: var(--text-m); }
 .re-check { width: 16px; height: 16px; margin: 0; justify-self: start; }
+/* Vehicles, trains and compound trains (backlog 108 + 123): switches, the source radios, the train's element grid */
+.re-switch { appearance: none; -webkit-appearance: none; position: relative; width: 30px; height: 16px; margin: 0; border-radius: 8px; background: var(--border); cursor: pointer; justify-self: start; flex: none; transition: background .12s; }
+.re-switch::before { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--bg-raised); transition: left .12s; }
+.re-switch:checked { background: var(--accent); }
+.re-switch:checked::before { left: 16px; }
+.re-switch:disabled { opacity: .4; cursor: default; }
+.re-radios { display: inline-flex; gap: 16px; flex-wrap: wrap; color: var(--text); }
+.re-radio, .re-inline { display: inline-flex; align-items: center; gap: 6px; color: var(--text); }
+.re-inline { margin-left: 12px; }
+.re-sub { margin-top: 10px; font-weight: 600; color: var(--text); }
+.re-train { display: grid; gap: 6px 8px; align-items: center; overflow-x: auto; padding-bottom: 6px; color: var(--text); }
+.re-train-label { font-size: 12px; color: var(--text); white-space: nowrap; padding-right: 6px; }
+.re-train .re-in { width: 100%; box-sizing: border-box; padding: 2px 4px; min-width: 0; }
+.re-car { position: relative; border: 2px solid var(--border); border-radius: 8px 8px 4px 4px; padding: 4px 4px 9px; background: var(--bg-raised); }
+.re-car::before, .re-car::after { content: ''; position: absolute; bottom: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--text); }
+.re-car::before { left: 12px; }
+.re-car::after { right: 12px; }
+.re-car input { text-align: center; }
+.re-car-wide { min-width: 110px; }
+.re-ct-col { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.re-orient { border: 1px solid var(--border); border-radius: 4px; background: var(--bg-raised); color: var(--text); cursor: pointer; font-size: 14px; line-height: 1; padding: 3px 0; }
+.re-orient:hover { border-color: var(--accent); }
 /* The note row's cells can be selected (user 2026-10-21), marked like a selected day code */
 .g-fn-cell { cursor: cell; }
 .g-fn-cell.fn-sel { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--accent-bg) !important; }

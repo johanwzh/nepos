@@ -14,8 +14,8 @@ import { writeOrgs } from '../project/orgs-store.js';
 import { writeBrandings, newBranding } from '../project/brandings-store.js';
 import { writeLabels, newLabel, LABEL_COLOURS } from '../project/labels-store.js';
 import { writeVehicles, newVehicle, vehicleTypeIdFor } from '../project/vehicles-store.js';
-import { FUEL_TYPES, VEHICLE_TYPE_REF_PREFIX, SHORT_CODE_MAX, vehicleProblems } from '../core/vehicles.js';
-import { NORDIC_MODES } from '../core/modes.js';
+import { vehicleProblems, normalizeVehicle, withDerived, isTrainNow, vehicleExportId } from '../core/vehicles.js';
+import { sourceField, vehicleBody, idRow } from './vehicle-form.js';
 import { modeLabel } from '../i18n/modes.js';
 import { getLang } from '../i18n/strings.js';
 import { refreshRegister } from './org-register.js';
@@ -144,7 +144,7 @@ const aliasPrefix = (role) => `${app.meta?.codespace ?? ''}:${role === 'authorit
 /** @param {Resource} r */
 function exportIds(r) {
   if (r.kind === 'branding') return r.branding.id;
-  if (r.kind === 'vehicle') return /** @type {any} */ (r.tag).vehicleTypeRef || /** @type {any} */ (r.tag).vehicleTypeId || '';
+  if (r.kind === 'vehicle') { const v = normalizeVehicle(r.tag); return v.source !== 'project' && v.vehicleKind !== 'compoundTrain' ? v.vehicleTypeRef : vehicleExportId(v, app.meta?.codespace ?? ''); }
   if (isTag(r)) return '';
   return r.entry.alias || generatedAlias(r.entry.id, app.meta?.codespace ?? '');
 }
@@ -159,9 +159,9 @@ function statusCell(r) {
 }
 
 /** @param {Resource} r */
-const typeKey = (r) => (r.kind === 'org' ? r.role : r.kind);
+const typeKey = (r) => (r.kind === 'org' ? r.role : r.kind === 'vehicle' && /** @type {any} */ (r.tag).vehicleKind === 'compoundTrain' ? 'compoundTrain' : r.kind);
 /** @param {Resource} r */
-const typeText = (r) => t(r.kind === 'branding' ? 'rsTypeBranding' : isTag(r) ? TAGS[r.kind].type : r.role === 'authority' ? 'roleAuthority' : 'roleOperator');
+const typeText = (r) => t(r.kind === 'branding' ? 'rsTypeBranding' : r.kind === 'vehicle' && /** @type {any} */ (r.tag).vehicleKind === 'compoundTrain' ? 'rsTypeCompound' : isTag(r) ? TAGS[r.kind].type : r.role === 'authority' ? 'roleAuthority' : 'roleOperator');
 /** The name, with the role when the company has both (the navigator). @param {Resource} r */
 const navName = (r) => (r.kind === 'org' && r.company.authority && r.company.operator ? `${r.name} · ${typeText(r)}` : r.name || t('tableSetUnnamed'));
 
@@ -203,8 +203,9 @@ async function saveTags(kind, ids) {
     if (!d || tagNameProblem(kind, id, d.name, list, false) || kind === 'vehicle' && Object.keys(vehicleProblems(d)).length) continue;
     drafts().delete(id); // checked against what is saved so far: a second new one with the same name is refused
     const at = list.findIndex((l) => tagKey(kind, l) === id);
-    const saved = { ...d, name: d.name.trim() };
+    let saved = { ...d, name: d.name.trim() };
     if (kind === 'vehicle' && !saved.vehicleTypeId) saved.vehicleTypeId = vehicleTypeIdFor(app.meta?.codespace ?? '');
+    if (kind === 'vehicle') saved = withDerived(normalizeVehicle(saved), list.map(normalizeVehicle));
     if (at >= 0) list[at] = saved; else list = [...list, saved];
   }
   await runAction(() => tag.write(fs, list));
@@ -228,9 +229,9 @@ async function deleteTags(kind, ids) {
   renderResourcesPage();
 }
 
-/** @param {TagKind} kind */
-function newTagDraft(kind) {
-  const l = TAGS[kind].make(TAGS[kind].list().length);
+/** @param {TagKind} kind @param {object} [extra] fields to start with (a compound train) */
+function newTagDraft(kind, extra = {}) {
+  const l = { ...TAGS[kind].make(TAGS[kind].list().length), ...extra };
   drafts().set(tagKey(kind, l), l);
   open(tagKey(kind, l));
   /** @type {HTMLInputElement | null} */ (document.querySelector('#re-name'))?.focus();
@@ -338,7 +339,7 @@ function makeView(host) {
     renderFinders: (box, state, changed) => {
       box.innerHTML = `<input id="rs-search" type="search" autocomplete="off" placeholder="${esc(t('rsSearch'))}">
         <select id="rs-f-type"><option value="">${esc(t('rsAllTypes'))}</option><option value="branding">${esc(t('rsTypeBranding'))}</option>
-          <option value="authority">${esc(t('roleAuthority'))}</option><option value="operator">${esc(t('roleOperator'))}</option><option value="label">${esc(t('rsTypeLabel'))}</option><option value="vehicle">${esc(t('rsTypeVehicle'))}</option></select>`;
+          <option value="authority">${esc(t('roleAuthority'))}</option><option value="operator">${esc(t('roleOperator'))}</option><option value="label">${esc(t('rsTypeLabel'))}</option><option value="vehicle">${esc(t('rsTypeVehicle'))}</option><option value="compoundTrain">${esc(t('rsTypeCompound'))}</option></select>`;
       for (const id of ['rs-search', 'rs-f-type']) {
         const f = /** @type {HTMLInputElement} */ (box.querySelector('#' + id));
         if (state[id] != null) f.value = state[id];
@@ -354,6 +355,7 @@ function makeView(host) {
       { id: 'rs-new', label: () => t('brandAdd'), enabled: () => !app.brandingsError, run: newBrandingDraft },
       { id: 'rs-new-label', label: () => t('labelAdd'), enabled: () => !app.labelsError, run: () => newTagDraft('label') },
       { id: 'rs-new-vehicle', label: () => t('vehicleAdd'), enabled: () => !app.vehiclesError, run: () => newTagDraft('vehicle') },
+      { id: 'rs-new-compound', label: () => t('compoundAdd'), enabled: () => !app.vehiclesError, run: () => newTagDraft('vehicle', { vehicleKind: 'compoundTrain', trains: [{ vehicleId: '', reversed: false }] }) },
       { id: 'rs-edit', label: () => t('lvEdit'), enabled: (sel) => sel.length === 1, run: (sel) => open(sel[0]) },
       { id: 'rs-del', label: () => t('ltDelete'), danger: true, enabled: (sel) => sel.length > 0 && deletable(sel), run: (sel) => deleteSome(sel) },
       { id: 'rs-refresh', label: () => t('rsRefresh'), enabled: () => app.orgRegisterStatus !== 'loading', run: () => { void refreshRegister(); } },
@@ -457,91 +459,27 @@ function brandingForm(main, r) {
   }
 }
 
-/** The list's detail for a vehicle: short code, mode, fuel. @param {any} v */
+/** The list's detail for a vehicle: short code, train or compound train, mode, fuel (a register vehicle: its reference). @param {any} v */
 function vehicleDetail(v) {
-  return [v.shortCode, v.transportMode ? modeLabel(v.transportMode, getLang()) : '', v.fuelType ? t(`fuel_${v.fuelType}`) : ''].filter(Boolean).join(' · ');
-}
-
-/** A typed number: empty is none, a comma is a decimal point; anything else stays as typed so the check can refuse it. @param {string} text */
-const typedNumber = (text) => { const x = text.trim().replace(',', '.'); return x === '' ? null : Number(x); };
-
-/**
- * A vehicle's own fields (user 2026-10-20): short code, mode, fuel, low floor, seats, size and weight (backlog 93).
- * @param {HTMLElement} main @param {string} id @param {() => any} cur @param {() => boolean} valid
- */
-function vehicleFields(main, id, cur, valid) {
-  /** @param {string} key @param {any} value */
-  const set = (key, value) => { drafts().set(id, { ...cur(), [key]: value }); };
-  /** Mark every field the check refuses. */
-  const mark = () => { const p = vehicleProblems(cur()); for (const k of ['shortCode', 'seats', 'length', 'width', 'height', 'weight']) main.querySelector(`#re-${k}`)?.classList.toggle('invalid', !!p[k]); };
-  /** @param {string} key @param {string} label @param {(text: string) => any} parse @param {string} [note] */
-  const text = (key, label, parse, note = '') => {
-    const input = /** @type {HTMLInputElement} */ (el('input', 're-in'));
-    input.id = `re-${key}`;
-    const v = cur()[key];
-    input.value = v == null ? '' : String(v);
-    input.autocomplete = 'off';
-    input.addEventListener('keydown', (e) => e.stopPropagation());
-    input.addEventListener('input', () => { set(key, parse(input.value)); mark(); touched(main, valid()); });
-    if (note) { const box = el('span', 're-field'); box.append(input, el('span', 're-hint', note)); row(main, label, box); } else row(main, label, input);
-  };
-  /** @param {string} key @param {string} label @param {[string, string][]} options value → text */
-  const choose = (key, label, options) => {
-    const sel = /** @type {HTMLSelectElement} */ (el('select', 're-in'));
-    sel.id = `re-${key}`;
-    for (const [value, shown] of options) { const o = document.createElement('option'); o.value = value; o.textContent = shown; sel.appendChild(o); }
-    sel.value = cur()[key] ?? '';
-    sel.addEventListener('change', () => { set(key, sel.value); touched(main, valid()); });
-    row(main, label, sel);
-  };
-  text('shortCode', t('vehShortCode'), (x) => x.trim(), t('vehShortCodeNote'));
-  const shortCode = /** @type {HTMLInputElement} */ (main.querySelector('#re-shortCode'));
-  shortCode.maxLength = SHORT_CODE_MAX + 4; // room to see that it is too long
-  choose('transportMode', t('vehMode'), [['', t('vehModeNone')], ...NORDIC_MODES.map((m) => /** @type {[string, string]} */ ([m.mode, modeLabel(m.mode, getLang())]))]);
-  choose('fuelType', t('vehFuel'), [['', '—'], ...FUEL_TYPES.map((x) => /** @type {[string, string]} */ ([x, t(`fuel_${x}`)]))]);
-  const low = /** @type {HTMLInputElement} */ (el('input', 're-check'));
-  low.type = 'checkbox';
-  low.id = 're-lowFloor';
-  low.checked = !!cur().lowFloor;
-  low.addEventListener('change', () => { set('lowFloor', low.checked); touched(main, valid()); });
-  row(main, t('vehLowFloor'), low);
-  text('seats', t('vehSeats'), typedNumber);
-  text('length', t('vehLength'), typedNumber);
-  text('width', t('vehWidth'), typedNumber);
-  text('height', t('vehHeight'), typedNumber);
-  text('weight', t('vehWeight'), typedNumber, t('vehWeightHint'));
-  mark();
-}
-
-/** The VehicleTypeRef: the fixed NMR:VehicleType: prefix, then what is typed. @param {HTMLElement} main @param {string} id @param {() => any} cur @param {() => boolean} valid */
-function vehicleRefField(main, id, cur, valid) {
-  const input = /** @type {HTMLInputElement} */ (el('input', 're-alias'));
-  input.id = 're-vehicleTypeRef';
-  const ref = String(cur().vehicleTypeRef ?? '');
-  input.value = ref.startsWith(VEHICLE_TYPE_REF_PREFIX) ? ref.slice(VEHICLE_TYPE_REF_PREFIX.length) : ref;
-  input.autocomplete = 'off';
-  input.spellcheck = false;
-  const check = () => input.classList.toggle('invalid', !!vehicleProblems(cur()).vehicleTypeRef);
-  input.addEventListener('keydown', (e) => e.stopPropagation());
-  input.addEventListener('input', () => {
-    const typed = input.value.trim();
-    drafts().set(id, { ...cur(), vehicleTypeRef: typed ? VEHICLE_TYPE_REF_PREFIX + typed : '' });
-    check();
-    touched(main, valid());
-  });
-  check();
-  const field = el('span', 're-alias-field');
-  field.append(el('span', 're-alias-prefix', VEHICLE_TYPE_REF_PREFIX), input);
-  row(main, t('vehTypeRef'), field);
+  v = normalizeVehicle(v);
+  const compound = v.vehicleKind === 'compoundTrain';
+  return [v.shortCode, compound ? t('rsTypeCompound') : isTrainNow(v) ? t('rsTypeTrain') : '', v.transportMode ? modeLabel(v.transportMode, getLang()) : '',
+    !compound && v.source !== 'project' ? v.vehicleTypeRef : v.fuelType ? t(`fuel_${v.fuelType}`) : ''].filter(Boolean).join(' · ');
 }
 
 /** A label's or a vehicle's editor: name and colour (a vehicle also has its own data). @param {HTMLElement} main @param {Resource & { kind: TagKind }} r */
 function tagForm(main, r) {
   const kind = r.kind, tag = TAGS[kind];
-  main.appendChild(el('div', 're-title', `${t(tag.type)} · ${r.name || t('tableSetUnnamed')}`));
+  const compound = kind === 'vehicle' && /** @type {any} */ (r.tag).vehicleKind === 'compoundTrain';
+  const base = kind === 'vehicle' ? normalizeVehicle(r.tag) : r.tag;
+  const heading = compound ? 'rsTypeCompound' : kind === 'vehicle' && isTrainNow(drafts().get(r.id) ?? base) ? 'rsTypeTrain' : tag.type;
+  main.appendChild(el('div', 're-title', `${t(heading)} · ${r.name || t('tableSetUnnamed')}`));
   if (tag.error()) main.appendChild(el('p', 'assets-status bad', t(tag.unreadable)));
-  const cur = () => drafts().get(r.id) ?? r.tag;
+  const cur = () => drafts().get(r.id) ?? base;
   const valid = () => !tagNameProblem(kind, r.id, cur().name) && !tag.error() && (kind !== 'vehicle' || !Object.keys(vehicleProblems(cur())).length);
+  /** @type {any} */
+  const ctx = { main, id: r.id, cur, valid, drafts, touched, row, el, redraw: () => open(r.id), codespace: app.meta?.codespace ?? '', vehicles: (app.vehicles ?? []).map(normalizeVehicle), colourRow: () => {} };
+  if (kind === 'vehicle' && !compound) sourceField(ctx);
   const name = /** @type {HTMLInputElement} */ (el('input', 're-in'));
   name.id = 're-name';
   name.value = r.tag.name;
@@ -554,8 +492,8 @@ function tagForm(main, r) {
     touched(main, valid());
   });
   row(main, t('labelName'), name);
-  if (kind === 'vehicle') vehicleFields(main, r.id, cur, valid);
   // The colour: a picker and a few ready ones
+  const colourRow = () => {
   const colour = /** @type {HTMLInputElement} */ (el('input', 're-colour'));
   colour.type = 'color';
   colour.id = 're-colour';
@@ -572,12 +510,13 @@ function tagForm(main, r) {
     field.appendChild(sw);
   }
   row(main, t(kind === 'vehicle' ? 'vehColour' : 'labelColour'), field);
+  if (kind === 'vehicle') main.appendChild(el('div', 're-note', t('vehColourNote')));
+  };
+  ctx.colourRow = colourRow;
   if (kind === 'vehicle') {
-    main.appendChild(el('div', 're-note', t('vehColourNote')));
-    const v = /** @type {any} */ (cur());
-    row(main, t('vehTypeId'), el('span', 're-static', v.vehicleTypeId || t('vehTypeIdOnSave')));
-    vehicleRefField(main, r.id, cur, valid);
-  }
+    vehicleBody(ctx);
+    idRow(ctx, compound ? t('compoundId') : isTrainNow(cur()) ? t('vehTrainId') : t('vehTypeId'));
+  } else colourRow();
   main.appendChild(el('div', 're-note', `${t('orgUsedBy', r.used)} · ${t('labelRenameNote')}`));
   main.appendChild(footer(r, valid()));
   if (!r.isNew) {
