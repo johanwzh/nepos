@@ -94,7 +94,7 @@ export function openImportLine(id, issue) {
   imp.batch.view = { kind: 'line', id };
   render();
   if (issue != null) {
-    const el = /** @type {HTMLElement | null} */ (document.querySelector(`#import-body [data-issue="${issue}"]`));
+    const el = /** @type {HTMLElement | null} */ ((document.querySelector(`#import-body .imp-ts[data-issue="${issue}"]`) ?? document.querySelector(`#import-body [data-issue="${issue}"]`)));
     el?.classList.add('imp-hit');
     el?.scrollIntoView?.({ block: 'nearest' });
   }

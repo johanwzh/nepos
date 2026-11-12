@@ -1199,10 +1199,10 @@ details.n2-group > div.n2-issue { margin-left: 22px; opacity: .9; }
 .imp-tf .imp-red { color: var(--g-dec-c); }
 .imp-tf .imp-amber { color: #b26a00; }
 [data-theme="dark"] .imp-tf .imp-amber, [data-theme="dark"] .imp-guessed { color: #e0a040; }
-.imp-merge { font-size: 12px; color: var(--text-m); border: 1px dashed transparent; border-radius: 6px; padding: 3px 6px; margin: 0 0 6px -6px; }
+.imp-merge { font-size: 12px; color: var(--text-m); border: 1px dashed transparent; border-radius: 6px; padding: 9px 6px; margin: 0 0 6px -6px; }
 .imp-board-drag .imp-merge.imp-live { border-color: var(--text-f); color: var(--text); }
 .imp-merge.imp-over { border-color: var(--accent); background: var(--accent-bg); color: var(--accent); }
-.imp-newset { border: 2px dashed var(--text-f); border-radius: 10px; width: 200px; min-height: 160px; display: flex; align-items: center; justify-content: center;
+.imp-newset { border: 2px dashed var(--text-f); border-radius: 10px; width: 220px; min-height: 240px; display: flex; align-items: center; justify-content: center;
   color: var(--text-m); font-size: 14px; text-align: center; padding: 10px; flex: none; }
 .imp-newset.imp-over { border-color: var(--accent); color: var(--accent); background: var(--accent-bg); }
 .imp-col { display: flex; flex-direction: column; }
@@ -1222,16 +1222,16 @@ details.n2-group > div.n2-issue { margin-left: 22px; opacity: .9; }
 .imp-forkw { margin: 2px 0; }
 .imp-fork-h { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #b26a00; margin: 4px 0 2px 10px; font-weight: 600; }
 [data-theme="dark"] .imp-fork-h { color: #e0a040; }
-.imp-order-ok { font: inherit; font-size: 12px; font-weight: 400; color: var(--text); background: var(--bg-raised); border: 1px solid var(--border); border-radius: 4px; padding: 1px 8px; margin-left: 6px; cursor: pointer; }
+.imp-order-ok { font: inherit; font-size: 13px; font-weight: 400; color: var(--text); background: var(--bg-raised); border: 1px solid var(--border); border-radius: 5px; padding: 6px 14px; margin-left: 6px; cursor: pointer; }
 .imp-order-ok:hover { border-color: var(--accent); }
 .imp-rebuilt { margin: 8px 0 0; padding: 6px 10px; border-radius: 6px; color: var(--text); background: color-mix(in srgb, #ef9f27 16%, transparent); }
-.imp-stack { font: inherit; font-size: 12px; font-weight: 400; color: var(--text); background: var(--bg-raised); border: 1px solid var(--border); border-radius: 4px; padding: 1px 8px; cursor: pointer; }
+.imp-stack { font: inherit; font-size: 13px; font-weight: 400; color: var(--text); background: var(--bg-raised); border: 1px solid var(--border); border-radius: 5px; padding: 6px 14px; cursor: pointer; }
 .imp-stack:hover:not(:disabled) { border-color: var(--accent); }
 .imp-stack:disabled { opacity: .5; cursor: default; }
 .imp-fork { display: flex; gap: 18px; margin: 2px 0 2px 4px; align-items: flex-start; }
-.imp-gap { height: 4px; margin: 0 0 0 4px; border-radius: 4px; }
-.imp-board-drag .imp-gap.imp-live { height: 12px; background: var(--accent-bg); outline: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent); }
-.imp-gap.imp-over { height: 22px; background: var(--accent-bg); outline: 2px dashed var(--accent); }
+.imp-gap { height: 8px; margin: 0 0 0 4px; border-radius: 4px; }
+.imp-board-drag .imp-gap.imp-live { height: 30px; background: var(--accent-bg); outline: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent); }
+.imp-gap.imp-over { height: 44px; background: var(--accent-bg); outline: 2px dashed var(--accent); }
 .imp-tf-choice { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 10px; }
 .imp-tf-opt { display: flex; align-items: baseline; gap: 8px; cursor: pointer; color: var(--text); }
 .imp-tf-opt input { margin: 0; align-self: center; }
@@ -1247,6 +1247,28 @@ details.n2-group > div.n2-issue { margin-left: 22px; opacity: .9; }
 .imp-chk-n { color: var(--text-m); font-size: 12px; }
 .imp-chk-do { flex-basis: 100%; font-size: 12px; }
 .imp-check p { margin: 4px 0; }
+/* The compact transformer page (import design §18.2): less to scroll through. The line's facts and the checks side by side, the
+   Optimise table choices in one row with the counts beside them; the table sets are the rest of the page. */
+.imp-tf-sec.imp-tf-top { width: min(1320px, calc(100cqw - 32px)); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 28px; align-items: start; }
+.imp-tf-top h3, .imp-tf-opts h3 { margin: 8px 0 3px; }
+.imp-tf .imp-line-head { font-size: 16px; }
+.imp-tf .imp-hint { font-size: 12px; margin: 2px 0; }
+.imp-tf .imp-facts { grid-template-columns: repeat(2, max-content minmax(0, 1fr)); gap: 2px 12px; font-size: 12px; }
+.imp-tf .imp-check { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; font-size: 12px; }
+.imp-tf .imp-chk-issues { grid-column: 1 / -1; }
+.imp-tf .imp-check h4 { margin: 4px 0 2px; font-size: 11px; }
+.imp-tf .imp-check p { margin: 2px 0; }
+.imp-tf .imp-chk-list { max-height: 7.5em; overflow-y: auto; }
+.imp-tf .imp-chk-list li { padding: 1px 4px; }
+.imp-tf .imp-issues { margin: 2px 0; padding-left: 18px; }
+.imp-tf .imp-tf-row { display: flex; flex-wrap: wrap; gap: 6px 28px; align-items: flex-start; }
+.imp-tf .imp-tf-pick { display: flex; flex-direction: column; gap: 4px; }
+.imp-tf .imp-tf-choice { flex-direction: row; flex-wrap: wrap; gap: 4px 18px; margin: 2px 0; }
+.imp-tf .imp-tf-table td, .imp-tf .imp-tf-table th { padding: 2px 10px; }
+.imp-tf .imp-tf-table { min-width: 0; }
+.imp-tf .imp-tf-note p { margin: 4px 0 0; }
+.imp-tf .imp-board-hint { max-width: 1040px; }
+@media (max-width: 900px) { .imp-tf-sec.imp-tf-top { grid-template-columns: minmax(0, 1fr); } }
 /* Resources: an organisation's incoming IDs (a NeTEx import matches on them) */
 .re-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .re-chip { display: inline-flex; align-items: center; gap: 2px; padding: 1px 2px 1px 8px; border: 1px solid var(--border); border-radius: 999px; font-size: 12px; }

@@ -81,24 +81,30 @@ export function renderImportLine(host, ctx) {
   const { draft, issues, status } = ctx.check;
   const line = draft.line;
   const keep = { top: host.scrollTop, left: host.scrollLeft };
+  // Compact, to scroll less (import design §18.2): the line's facts and the checks side by side at the top, then the
+  // Optimise table choices, and the rest of the page is the table sets.
   host.innerHTML = `<div class="imp-line imp-tf">
-    <div class="imp-tf-sec">
-      <div class="imp-line-head"><span class="lt-mode">${modeIconSvg(line.mode, line.submode)}</span><b>${esc(line.publicCode)}</b><span>${esc(line.name)}</span>
-        <span class="imp-status"><span class="imp-dot imp-${ctx.leftOut ? 'out' : esc(status)}" aria-hidden="true"></span>${esc(ctx.leftOut ? t('impLeftOut') : t(`impLineStatus_${status}`))}</span></div>
-      <p class="imp-hint">${esc(t('impLineSummary'))}</p>
-      ${ctx.rebuilt ? `<p class="imp-rebuilt">${esc(t('impRebuilt'))}</p>` : ''}
-      <h3>${esc(t('impLineSection'))}</h3>
-      ${lineSection(ctx)}
+    <div class="imp-tf-sec imp-tf-top">
+      <div class="imp-tf-info">
+        <div class="imp-line-head"><span class="lt-mode">${modeIconSvg(line.mode, line.submode)}</span><b>${esc(line.publicCode)}</b><span>${esc(line.name)}</span>
+          <span class="imp-status"><span class="imp-dot imp-${ctx.leftOut ? 'out' : esc(status)}" aria-hidden="true"></span>${esc(ctx.leftOut ? t('impLeftOut') : t(`impLineStatus_${status}`))}</span></div>
+        <p class="imp-hint">${esc(t('impLineSummary'))}</p>
+        ${ctx.rebuilt ? `<p class="imp-rebuilt">${esc(t('impRebuilt'))}</p>` : ''}
+        <h3>${esc(t('impLineSection'))}</h3>
+        ${lineSection(ctx)}
+      </div>
+      <div class="imp-tf-checks">
+        <h3>${esc(t('impCheckSection'))}</h3>
+        ${checkSection(ctx, issues)}
+      </div>
+    </div>
+    <div class="imp-tf-sec imp-tf-opts">
+      <h3>${esc(t('impTfSection'))}</h3>
+      ${transformSection(ctx)}
       <h3>${esc(t('impSetsSection'))}</h3>
       <p class="imp-hint imp-board-hint">${esc(t('impBoardHint'))}</p>
     </div>
     <div class="imp-board-host"></div>
-    <div class="imp-tf-sec">
-      <h3>${esc(t('impTfSection'))}</h3>
-      ${transformSection(ctx)}
-      <h3>${esc(t('impCheckSection'))}</h3>
-      ${checkSection(ctx, issues)}
-    </div>
   </div>`;
   const setIssue = (/** @type {TreeSet} */ set) => {
     const n = issues.findIndex((i) => i.set === set.id && (i.code === 'fork' || i.code === 'stop-order' || i.code === 'order-check'));
@@ -145,8 +151,8 @@ function transformSection(ctx) {
   // Join day codes needs day codes from the dataset (DaysOfWeek); without them each trip's code comes from its dates
   const offered = TRANSFORMS.filter((tf) => tf !== 'join' || ctx.offersJoin);
   const chosen = offered.includes(ctx.transform) ? ctx.transform : 'merge';
-  const choice = offered.map((tf) => `<label class="imp-tf-opt"><input type="radio" name="imp-tf" value="${tf}"${tf === chosen ? ' checked' : ''}>`
-    + `<b>${esc(t(`impTf_${tf}`))}</b><span class="imp-hint">${esc(t(`impTfHint_${tf}`))}</span></label>`).join('');
+  const choice = offered.map((tf) => `<label class="imp-tf-opt" title="${esc(t(`impTfHint_${tf}`))}"><input type="radio" name="imp-tf" value="${tf}"${tf === chosen ? ' checked' : ''}>`
+    + `<b>${esc(t(`impTf_${tf}`))}</b></label>`).join('');
   /** @type {string[]} */
   const notes = [];
   const rows = draft.tree.sets.map((set) => {
@@ -156,11 +162,12 @@ function transformSection(ctx) {
     if (!ctx.ignoreTripNo && counts.merge === counts['as-is'] && counts.numbers < counts.merge) notes.push(t('impTfNumbers', setName(set, ctx.orgFor), counts.numbers));
     return `<tr>${name}${offered.map((tf) => `<td${tf === chosen ? ' class="on"' : ''}>${counts[tf]}</td>`).join('')}</tr>`;
   }).join('');
-  return `<p class="imp-hint">${esc(t('impTfIntro'))}</p>
+  return `<div class="imp-tf-row"><div class="imp-tf-pick">
     <div class="imp-tf-choice" role="radiogroup" aria-label="${esc(t('impTfSection'))}">${choice}</div>
-    <label class="n2-check"><input type="checkbox" class="imp-tf-ignore"${ctx.ignoreTripNo ? ' checked' : ''}> <span><b>${esc(t('impSetIgnore'))}</b> <span class="imp-hint">${esc(t('impSetIgnoreHint'))}</span></span></label>
+    <label class="n2-check" title="${esc(t('impSetIgnoreHint'))}"><input type="checkbox" class="imp-tf-ignore"${ctx.ignoreTripNo ? ' checked' : ''}> <b>${esc(t('impSetIgnore'))}</b></label>
+    </div>
     <table class="imp-tf-table"><thead><tr><th>${esc(t('impSetName'))}</th>${offered.map((tf) => `<th>${esc(t(`impTf_${tf}`))}</th>`).join('')}</tr></thead>
-      <tbody>${rows}</tbody></table>
+      <tbody>${rows}</tbody></table></div>
     ${notes.length ? `<div class="imp-tf-note">${notes.map((n) => `<p>${esc(n)}</p>`).join('')}</div>` : ''}`;
 }
 
@@ -185,10 +192,10 @@ function checkSection(ctx, issues) {
   const linkText = !links.pairs ? `<p>${esc(t('impChkLinksNone'))}</p>`
     : `<p>${esc(t('impChkLinksText', links.imported, links.pairs))}</p>${links.missing ? `<p class="imp-amber">${esc(t('impChkLinksMissing', links.missing))}</p>` : ''}`;
   return `<div class="imp-check">
-    <h4>${esc(t('impChkIssues'))}</h4>${issueList}
-    <h4>${esc(t('impChkSigns'))}</h4>${signs}
-    <h4>${esc(t('impChkNotices'))}</h4>${notices}
-    <h4>${esc(t('impChkNumbers'))}</h4><p>${esc(t('impChkNumbersText', nb.numbered, nb.trips, nb.first, nb.last))}</p>
-    <h4>${esc(t('impChkLinks'))}</h4>${linkText}
+    <div class="imp-chk-sec imp-chk-issues"><h4>${esc(t('impChkIssues'))}</h4>${issueList}</div>
+    <div class="imp-chk-sec"><h4>${esc(t('impChkSigns'))}</h4>${signs}</div>
+    <div class="imp-chk-sec"><h4>${esc(t('impChkNotices'))}</h4>${notices}</div>
+    <div class="imp-chk-sec"><h4>${esc(t('impChkNumbers'))}</h4><p>${esc(t('impChkNumbersText', nb.numbered, nb.trips, nb.first, nb.last))}</p></div>
+    <div class="imp-chk-sec"><h4>${esc(t('impChkLinks'))}</h4>${linkText}</div>
   </div>`;
 }
