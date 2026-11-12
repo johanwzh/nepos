@@ -45,7 +45,7 @@ export function linkedTables(productId) {
       const mate = m && (m.fareIds ?? []).includes(productId) ? m : null;
       if (mate && set.direction === 'inbound') continue;
       const key = `${r.code}|${set.uid}`;
-      out.push({ code: r.code, lineName: lineLabel(r.code), set, rs, stops, mate, key, status: matrixStatus(product, stops, key, !!mate) });
+      out.push({ code: r.code, lineName: lineLabel(r.code), set, rs, stops, mate, key, status: matrixStatus(product, stops, key, mate ? matrixStops(rs, mate) : null) });
     }
   }
   return out;

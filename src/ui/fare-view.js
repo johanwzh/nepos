@@ -18,6 +18,8 @@ import { matrixStops, squareMate, matrixStatus, signature, requiredCells, setPri
 
 const state = { on: false, chip: /** @type {string | null} */ (null), edits: /** @type {FareProduct | null} */ (null), all: false, fill: '', pop: false };
 let wired = false;
+/** Which product and table the held edits belong to (`${product id}|${table key}`), so they never reach another table. */
+let editsKey = '';
 
 /** @param {string} tag @param {string} cls @param {string} [text] */
 const el = (tag, cls, text = '') => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
@@ -80,7 +82,7 @@ function chipBar(host, /** @type {any} */ set, /** @type {boolean} */ ro) {
   for (const id of set.fareIds ?? []) {
     const p = f.products.find((x) => x.id === id);
     const m = p ? matrixFor(id) : null;
-    const status = p && m ? matrixStatus(p, m.stops, m.key, !!m.mate) : 'ok';
+    const status = p && m ? matrixStatus(p, m.stops, m.key, m.mateStops) : 'ok';
     const chip = el('span', `cal-chip fv-chip${p ? '' : ' n2-missing'}${status === 'red' ? ' fr-red' : status === 'orange' ? ' fr-orange' : ''}${state.chip === id ? ' on' : ''}`, p?.name ?? `⚠ ${id}`);
     chip.dataset.fare = id;
     chip.addEventListener('click', () => { if (state.chip === id) return; if (state.edits && !confirm(t('fareLeaveUnapplied'))) return; state.edits = null; state.chip = id; draw(); });
@@ -149,8 +151,9 @@ function draw() {
   const saved = state.chip ? currentProduct(state.chip) : null;
   const m = state.chip && saved ? matrixFor(state.chip) : null;
   if (!saved || !m || !state.chip) return;
-  const product = state.edits ?? saved;
   const chipId = state.chip;
+  if (state.edits && editsKey !== `${chipId}|${m.key}`) state.edits = null;
+  const product = state.edits ?? saved;
   const mirror = product.mirror[m.code] ?? true;
   const wrap = el('div', 'fv-matrix');
   const mhost = el('div', 'fr-matrix');
@@ -159,6 +162,7 @@ function draw() {
     let n = setPrice(state.edits ?? saved, from, to, value);
     if (mp) n = setPrice(n, mp.from, mp.to, value);
     state.edits = n;
+    editsKey = `${chipId}|${m.key}`;
     return n;
   } });
   host.appendChild(wrap);
@@ -168,7 +172,7 @@ function draw() {
     const lab = el('label', 'fr-check');
     const cb = /** @type {HTMLInputElement} */ (el('input', ''));
     cb.type = 'checkbox'; cb.checked = mirror; cb.id = 'fare-mirror';
-    cb.addEventListener('change', () => { state.edits = { ...(state.edits ?? saved), mirror: { ...(state.edits ?? saved).mirror, [m.code]: cb.checked } }; draw(); });
+    cb.addEventListener('change', () => { state.edits = { ...(state.edits ?? saved), mirror: { ...(state.edits ?? saved).mirror, [m.code]: cb.checked } }; editsKey = `${chipId}|${m.key}`; draw(); });
     lab.append(cb, document.createTextNode(` ${t('fareMirror')}`));
     tools.appendChild(lab);
   }
@@ -180,7 +184,8 @@ function draw() {
   fillBtn.addEventListener('click', () => {
     const v = Number(state.fill.trim().replace(',', '.'));
     if (state.fill.trim() === '' || !Number.isFinite(v) || v < 0) return;
-    state.edits = fillEmpty(state.edits ?? saved, requiredCells(m.stops, !!m.mateStops), v);
+    state.edits = fillEmpty(state.edits ?? saved, requiredCells(m.stops, m.mateStops), v);
+    editsKey = `${chipId}|${m.key}`;
     draw();
   });
   tools.append(el('span', 'fr-label', t('fareFillEmpty')), fill, fillBtn);
@@ -230,7 +235,7 @@ function priceColumn(/** @type {any[]} */ stops) {
     const v = product.prices[`${first}>${s.stopId}`];
     return v == null ? { text: '', red: true } : { text: Number.isInteger(v) ? String(v) : v.toFixed(2), red: false };
   });
-  const status = m ? matrixStatus(product, stopsForMatrix, m.key, !!m.mate) : 'ok';
+  const status = m ? matrixStatus(product, stopsForMatrix, m.key, m.mateStops) : 'ok';
   return { title: `${product.name}${status === 'red' ? ` · ${t('fareStatusRed')}` : status === 'orange' ? ` · ${t('fareStatusOrange')}` : ''}`,
     head: product.currency === 'NOK' ? t('farePriceCol') : product.currency, orange: status === 'orange', cells, open: () => showFareView(product.id) };
 }

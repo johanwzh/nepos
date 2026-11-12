@@ -87,6 +87,16 @@ describe('fares: status, prices, discounts', () => {
   const cats = defaultCategories({ adult: 'V', child: 'B', senior: 'H' });
   const stops = stopsOf(['a', 'b', 'c']);
 
+  it('a square matrix with different stop IDs each way needs the other direction pairs, and is complete when they are filled', () => {
+    const out = stopsOf(['a1', 'b1', 'c1']), back = stopsOf(['c2', 'b2', 'a2']);
+    const pairs = requiredCells(out, back).map((p) => pairKey(p.from, p.to)).sort();
+    expect(pairs).toEqual(['a1>b1', 'a1>c1', 'b1>c1', 'b2>a2', 'c2>a2', 'c2>b2']);
+    let p = newProduct('P', cats);
+    for (const k of pairs) { const [f, t] = k.split('>'); p = setPrice(p, f, t, 5); }
+    p = { ...p, confirmed: { 'L|u': signature(out) } };
+    expect(matrixStatus(p, out, 'L|u', back)).toBe('ok');
+  });
+
   it('red while a required price is missing, orange until accepted for these stops, then no colour', () => {
     let p = newProduct('P', cats);
     expect(matrixStatus(p, stops, 'L|u', false)).toBe('red');

@@ -114,22 +114,30 @@ export function squareMate(rs, set, stopPlaceOf) {
   return set === out[0] ? inb[0] : out[0];
 }
 
-/** Every directed pair that needs a price: the lower cells that are not 'same' (and the upper ones when square), once each.
- *  @param {MatrixStop[]} stops @param {boolean} square @returns {{ from: string, to: string }[]} */
-export function requiredCells(stops, square) {
+/** Every directed pair that needs a price: the lower cells that are not 'same' (and, in a square, the upper ones, which are the
+ *  mate's pairs: cell (r, c) is from mateStops[n-1-c] to mateStops[n-1-r]), once each. `true` stands for a mate with the same stop IDs reversed.
+ *  @param {MatrixStop[]} stops @param {MatrixStop[] | boolean | null} [mate] @returns {{ from: string, to: string }[]} */
+export function requiredCells(stops, mate = null) {
+  const n = stops.length;
+  const mateStops = mate === true ? [...stops].reverse() : Array.isArray(mate) && mate.length === n ? mate : null;
   /** @type {Map<string, { from: string, to: string }>} */
   const seen = new Map();
   for (let r = 0; r < stops.length; r++) for (let c = 0; c < stops.length; c++) {
     const cell = cellOf(stops, r, c);
-    if (cell.kind === 'lower' || (square && cell.kind === 'upper')) { const k = pairKey(cell.from, cell.to); if (!seen.has(k)) seen.set(k, { from: cell.from, to: cell.to }); }
+    let { from, to } = cell;
+    if (cell.kind === 'upper' && mateStops) { from = mateStops[n - 1 - c].stopId; to = mateStops[n - 1 - r].stopId; }
+    else if (cell.kind !== 'lower') continue;
+    if (from === to) continue;
+    const k = pairKey(from, to);
+    if (!seen.has(k)) seen.set(k, { from, to });
   }
   return [...seen.values()];
 }
 
 /** red: a required price is missing; orange: complete, but the stops changed since the matrix was last accepted (or never);
- *  else ok. @param {FareProduct} product @param {MatrixStop[]} stops @param {string} key `${lineCode}|${setUid}` @param {boolean} square @returns {MatrixStatus} */
-export function matrixStatus(product, stops, key, square) {
-  if (requiredCells(stops, square).some((p) => product.prices[pairKey(p.from, p.to)] == null)) return 'red';
+ *  else ok. @param {FareProduct} product @param {MatrixStop[]} stops @param {string} key `${lineCode}|${setUid}` @param {MatrixStop[] | boolean | null} [mate] the square mate's stops @returns {MatrixStatus} */
+export function matrixStatus(product, stops, key, mate = null) {
+  if (requiredCells(stops, mate).some((p) => product.prices[pairKey(p.from, p.to)] == null)) return 'red';
   return product.confirmed[key] !== signature(stops) ? 'orange' : 'ok';
 }
 
