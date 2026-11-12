@@ -1,0 +1,141 @@
+// @vitest-environment jsdom
+// Takster (backlog 125): the fare product editor, rider categories, drafts and the linked matrices.
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { loadAppMarkup, flush } from './dom-setup.js';
+import { app } from '../../src/ui/state.js';
+import { initShell, setPage, refreshAll } from '../../src/ui/shell.js';
+import { initFaresPage } from '../../src/ui/fares-page.js';
+import { createMemoryFs, readText } from '../../src/project/fs.js';
+import { parseERN } from '../../src/core/ern/parse.js';
+import { newProduct, defaultCategories, setPrice, signature } from '../../src/core/fares.js';
+import { writeRoute } from '../../src/project/routes.js';
+import { miniErn } from '../fixtures/mini-line.js';
+
+/** @type {any} */ let fs;
+const page = () => /** @type {HTMLElement} */ (document.getElementById('fares-body'));
+const q = (/** @type {string} */ sel) => /** @type {HTMLElement} */ (page().querySelector(sel));
+const qa = (/** @type {string} */ sel) => /** @type {HTMLElement[]} */ ([...page().querySelectorAll(sel)]);
+const saved = async () => JSON.parse((await readText(fs, 'data/fares.json')) ?? 'null');
+const typeIn = (/** @type {HTMLInputElement} */ i, /** @type {string} */ v) => { i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); };
+const cats = defaultCategories({ adult: 'Voksen', child: 'Barn', senior: 'Honnør' });
+
+beforeEach(() => {
+  loadAppMarkup();
+  initShell(); initFaresPage();
+  fs = createMemoryFs();
+  Object.assign(app, { fs, meta: { formatVersion: 1, name: 'X', codespace: 'TST' }, calendars: [{ id: 'h1', name: 'Vinter', ranges: [['20260101', '20260630']] }],
+    fares: { categories: [], products: [] }, faresError: null, fareDrafts: new Map(), fareSelected: null, routes: [], drafts: new Map(), activeRoute: null, routeState: null });
+  window.confirm = vi.fn(() => true);
+  window.alert = vi.fn();
+  setPage('fares');
+});
+
+describe('Takster: the page', () => {
+  it('seeds Adult, Child and Senior as unsaved categories, and offers a first product', () => {
+    expect(qa('.ce-item').map((e) => e.textContent)).toEqual(['Voksen ●', 'Barn ●', 'Honnør ●']);
+    expect(q('.fr-empty')).not.toBeNull();
+  });
+
+  it('a new product with a name is saved with the categories to data/fares.json', async () => {
+    q('#fare-new').click();
+    typeIn(/** @type {HTMLInputElement} */ (q('.fr-name')), 'Enkeltbillett');
+    q('.ce-save').click();
+    await flush(); await flush();
+    const f = await saved();
+    expect(f.products.map((/** @type {any} */ p) => p.name)).toEqual(['Enkeltbillett']);
+    expect(f.categories.map((/** @type {any} */ c) => c.name)).toEqual(['Voksen', 'Barn', 'Honnør']);
+    expect(f.products[0]).toMatchObject({ basis: 'pointToPoint', currency: 'NOK', baseCategoryId: f.categories[0].id });
+  });
+
+  it('zone and distance are disabled; time-based shows minutes', () => {
+    q('#fare-new').click();
+    expect(qa('.fr-seg-btn').filter((b) => /** @type {HTMLButtonElement} */ (b).disabled).map((b) => b.dataset.value)).toEqual(['zone', 'distance']);
+    expect(q('.fr-minutes')).toBeNull();
+    qa('.fr-seg-btn').find((b) => b.dataset.value === 'time')?.click();
+    expect(q('.fr-minutes')).not.toBeNull();
+  });
+
+  it('a discount row with Child and Senior at 50 % is saved', async () => {
+    q('#fare-new').click();
+    typeIn(/** @type {HTMLInputElement} */ (q('.fr-name')), 'Enkel');
+    q('.fr-add-discount').click();
+    for (const type of ['child', 'senior']) {
+      const sel = /** @type {HTMLSelectElement} */ (q('.fr-disc .fr-pick'));
+      const c = [...app.fareDrafts.values()].find((d) => d.kind === 'category' && d.value.userType === type);
+      sel.value = c?.value.id; sel.dispatchEvent(new Event('change'));
+    }
+    q('.ce-save').click();
+    await flush(); await flush();
+    const p = (await saved()).products[0];
+    expect(p.discounts).toHaveLength(1);
+    expect(p.discounts[0]).toMatchObject({ percent: 50 });
+    expect(p.discounts[0].categoryIds).toHaveLength(2);
+  });
+
+  it('Discard drops the drafts of a new product', () => {
+    q('#fare-new').click();
+    expect([...app.fareDrafts.keys()].some((k) => k.startsWith('p:'))).toBe(true);
+    q('.ce-discard').click();
+    expect([...app.fareDrafts.keys()].some((k) => k.startsWith('p:'))).toBe(false);
+  });
+
+  it('a category used by a product cannot be deleted; an unused one can', async () => {
+    const p = newProduct('Enkel', cats);
+    app.fares = { categories: cats, products: [p] };
+    refreshAll();
+    qa('.ce-item').find((e) => e.textContent?.startsWith('Voksen'))?.click();
+    q('.fr-del').click();
+    expect(window.alert).toHaveBeenCalled();
+    expect(app.fares.categories).toHaveLength(3);
+    qa('.ce-item').find((e) => e.textContent?.startsWith('Honnør'))?.click();
+    q('.fr-del').click();
+    await flush(); await flush();
+    expect(app.fares.categories.map((c) => c.name)).toEqual(['Voksen', 'Barn']);
+  });
+});
+
+describe('Takster: the linked matrices', () => {
+  const stopIds = ['NSR:Quay:1', 'NSR:Quay:2', 'NSR:Quay:3'];
+  /** A line whose only table set carries the product. @param {any} product */
+  async function withLine(product) {
+    const text = miniErn().replace('#TRA;Fram\r\n', '#TRA;Fram\r\n#UID;5f0c2e1a-1111-4aaa-8bbb-0000000000aa\r\n#TAK;' + product.id + '\r\n');
+    await writeRoute(fs, '1', text);
+    app.routes = /** @type {any} */ ([{ code: '1', status: 'ok', text, issues: [], rs: parseERN(text) }]);
+    app.fares = { categories: cats, products: [product] };
+    app.fareSelected = 'p:' + product.id;
+    refreshAll();
+  }
+
+  it('a product linked from #TAK shows its matrix; typing prices is saved with Save; the red goes', async () => {
+    const p = newProduct('Enkel', cats);
+    await withLine(p);
+    expect(qa('.fr-table')).toHaveLength(1);
+    expect(qa('.fm-in')).toHaveLength(3);
+    expect(q('.fr-status').classList.contains('fr-red')).toBe(true);
+    for (const input of qa('.fm-in')) typeIn(/** @type {HTMLInputElement} */ (input), '20');
+    q('.ce-save').click();
+    await flush(); await flush();
+    expect(Object.keys((await saved()).products[0].prices).sort()).toEqual([stopIds[0] + '>' + stopIds[1], stopIds[0] + '>' + stopIds[2], stopIds[1] + '>' + stopIds[2]].sort());
+  });
+
+  it('a complete matrix that was never accepted is orange; Accept clears it', async () => {
+    let p = newProduct('Enkel', cats);
+    for (const [a, b] of [[0, 1], [0, 2], [1, 2]]) p = setPrice(p, stopIds[a], stopIds[b], 10);
+    await withLine(p);
+    expect(q('.fr-status').classList.contains('fr-orange')).toBe(true);
+    q('.fr-accept').click();
+    expect(q('.fr-status').classList.contains('fr-orange')).toBe(false);
+    expect(Object.values(app.fareDrafts.get('p:' + p.id)?.value.confirmed)).toEqual([signature(stopIds.map((s) => ({ stopId: s, name: s })))]);
+  });
+
+  it('holding the eye shows the discounted prices', async () => {
+    let p = { ...newProduct('Enkel', cats), discounts: [{ id: 'd1', categoryIds: [cats[1].id], percent: 50 }] };
+    p = setPrice(p, stopIds[0], stopIds[1], 25);
+    await withLine(p);
+    expect(/** @type {HTMLInputElement} */ (qa('.fm-in')[0]).value).toBe('25');
+    q('.fare-eye').dispatchEvent(new Event('pointerdown'));
+    expect(/** @type {HTMLInputElement} */ (qa('.fm-in')[0]).value).toBe('13');
+    q('.fare-eye').dispatchEvent(new Event('pointerup'));
+    expect(/** @type {HTMLInputElement} */ (qa('.fm-in')[0]).value).toBe('25');
+  });
+});

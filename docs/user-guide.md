@@ -50,9 +50,10 @@ som må rettes, eller som har feil filnavn — og tilbyr å rette det som kan re
 | **Rediger rutetabell** | Alt+2 | Linjens detaljer, tabellsett, kalendere og selve rutetabellen. Kartet ligger til venstre. |
 | **Linjer** | Alt+3 | Alle linjene i én liste: finn, sorter, endre flere samtidig. |
 | **Kalendere** | Alt+4 | Prosjektets kalendere (hvilke datoer noe kjører). |
-| **Ressurser** | Alt+5 | Merkevarer og organisasjoner (autoriteter og operatører). |
-| **Eksport** | Alt+6 | Kontroll og eksport til NeTEx. |
-| **Analyse** | Alt+7 | Tallene i planen (**Statistikk**) og nettverket med turene i bevegelse (**Nettverkskart**). |
+| **Takster** | Alt+5 | Billettprodukter og prismatriser (lagres i prosjektet; eksport til NeTEx kommer senere). |
+| **Ressurser** | Alt+6 | Merkevarer og organisasjoner (autoriteter og operatører). |
+| **Eksport** | Alt+7 | Kontroll og eksport til NeTEx. |
+| **Analyse** | Alt+8 | Tallene i planen (**Statistikk**) og nettverket med turene i bevegelse (**Nettverkskart**). |
 
 ### Oppgaver
 

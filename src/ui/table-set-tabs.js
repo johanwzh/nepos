@@ -13,6 +13,8 @@ import { placeMenu } from './place-menu.js';
 import { switchTableSet, isRouteReadOnly, storeGrid } from './route-editor.js';
 import { toggleDestColumns, destColumnsOpen, onDestToggle } from './dest-columns.js';
 import { toggleMarey, mareyOn } from './marey-view.js';
+import { toggleFareView, fareViewOn } from './fare-view.js';
+import { FARES } from './features.js';
 import { openModeMenu } from './mode-menu.js';
 import { createOrgPicker } from './org-picker.js';
 import { modeIconSvg } from './mode-icons.js';
@@ -102,6 +104,14 @@ export function renderTableSetTabs() {
   marey.title = 'Alt+V';
   marey.addEventListener('click', toggleMarey);
   el.appendChild(marey);
+  // The fares view (backlog 125)
+  if (FARES) {
+    const fares = document.createElement('button');
+    fares.className = `ts-fare-toggle ts-marey-toggle${fareViewOn() ? ' on' : ''}`;
+    fares.textContent = t('fareToggle');
+    fares.addEventListener('click', toggleFareView);
+    el.appendChild(fares);
+  }
 }
 
 /** Delete a table set (the active one, after switching to it), asking when it has data. @param {number} setId */

@@ -84,11 +84,11 @@ beforeEach(async () => {
 });
 
 describe('the Import tab', () => {
-  it('is a main tab, Alt+6 (left of Export), that starts by asking for a zip', () => {
+  it('is a main tab, Alt+7 (left of Export), that starts by asking for a zip', () => {
     const tab = /** @type {HTMLElement} */ (document.querySelector('.tab[data-page="import"]'));
     expect(tab.hidden).toBe(false);
     setPage('lines');
-    press('6', { altKey: true });
+    press('7', { altKey: true });
     expect(currentPage()).toBe('import');
     expect(text('h2')).toBe('Importer et NeTEx-datasett');
     expect(q('#imp-file')).not.toBeNull();

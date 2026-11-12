@@ -46,15 +46,17 @@ beforeEach(async () => {
 const key = (/** @type {string} */ k, opts = {}, target = /** @type {EventTarget} */ (document)) => target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...opts }));
 
 describe('keys', () => {
-  it('switches pages with Alt+1…7, also from a text field (Oppgaver first, Analyse last: user 2026-11-01)', async () => {
+  it('switches pages with Alt+1…9, also from a text field (Oppgaver first, Analyse last: user 2026-11-01)', async () => {
     await selectRoute('20');
     const name = /** @type {HTMLInputElement} */ (document.getElementById('rh-name'));
-    key('5', { altKey: true }, name);
+    key('6', { altKey: true }, name);
     expect(currentPage()).toBe('assets');
+    key('5', { altKey: true });
+    expect(currentPage()).toBe('fares');
     key('2', { altKey: true });
     expect(currentPage()).toBe('edit');
     // the header was re-rendered: use the field that is on the page now
-    key('7', { altKey: true }, /** @type {HTMLElement} */ (document.getElementById('rh-name')));
+    key('8', { altKey: true }, /** @type {HTMLElement} */ (document.getElementById('rh-name')));
     expect(currentPage()).toBe('export');
     key('4', { altKey: true });
     expect(currentPage()).toBe('calendars');
@@ -62,10 +64,10 @@ describe('keys', () => {
     expect(currentPage()).toBe('lines');
     key('1', { altKey: true });
     expect(currentPage()).toBe('tasks');
-    key('8', { altKey: true });
+    key('9', { altKey: true });
     expect(currentPage()).toBe('home');
     expect([...document.querySelectorAll('.tab[data-page]')].map((t) => [/** @type {HTMLElement} */ (t).dataset.page, t.getAttribute('title')]))
-      .toEqual([['tasks', 'Alt+1'], ['edit', 'Alt+2'], ['lines', 'Alt+3'], ['calendars', 'Alt+4'], ['assets', 'Alt+5'], ['import', 'Alt+6'], ['export', 'Alt+7'], ['home', 'Alt+8']]);
+      .toEqual([['tasks', 'Alt+1'], ['edit', 'Alt+2'], ['lines', 'Alt+3'], ['calendars', 'Alt+4'], ['fares', 'Alt+5'], ['assets', 'Alt+6'], ['import', 'Alt+7'], ['export', 'Alt+8'], ['home', 'Alt+9']]);
   });
 
   it('has no map tab: the map belongs to the timetable, with a strip to open it and Alt+M', () => {

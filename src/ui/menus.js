@@ -9,6 +9,7 @@ import { newRoute, saveRoute, saveAllRoutes, discardAllChanges } from './route-e
 import { grid, render as renderGrid } from './grid.js';
 import { newDraft as newCalendarDraft, saveOpenCalendar } from './calendars-page.js';
 import { unsavedCalendarCount, saveAllCalendars } from './calendar-drafts.js';
+import { unsavedFareCount, saveAllFares } from './fare-drafts.js';
 import { unsavedResourceCount, saveAllResources } from './resources-page.js';
 import { unsavedCodes } from './drafts.js';
 import { loadRecentFolders, clearRecentFolders } from './recent-folders.js';
@@ -56,7 +57,7 @@ const MENUS = [
   { label: () => t('menuEdit'), items: () => {
     const onCalendars = currentPage() === 'calendars';
     const canSave = onCalendars ? !!app.calendarSelected && app.calendarDrafts.has(app.calendarSelected) : !!app.activeRoute && app.dirty;
-    const unsaved = unsavedCodes().length + unsavedCalendarCount() + unsavedResourceCount();
+    const unsaved = unsavedCodes().length + unsavedCalendarCount() + unsavedFareCount() + unsavedResourceCount();
     return [
       { label: t('newLine'), disabled: !app.meta, action: () => { void newRoute().then(() => setPage('edit')); } },
       { label: t('newCalendar'), disabled: !app.meta, action: () => { setPage('calendars'); newCalendarDraft(); } },
@@ -96,7 +97,7 @@ const MENUS = [
 /** Lagre alle endringer: lines, calendars and resources, in that order; stops at a failed save. */
 async function saveEverything() {
   if (await saveAllRoutes()) {
-    if ((await saveAllCalendars()) !== false) await saveAllResources();
+    if ((await saveAllCalendars()) !== false && (await saveAllFares()) !== false) await saveAllResources();
   }
   refreshAll();
 }
