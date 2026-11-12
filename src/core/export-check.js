@@ -2,7 +2,7 @@
 // wrong or surprising. Errors block the export; warnings are shown and never block. Quay status
 // from NSR is advisory, so it only ever gives warnings. Pure.
 import { quayStatus, stopLocalId, lineModeOf } from './quays.js';
-import { vehicleFitsLine } from './vehicles.js';
+import { vehicleFitsLine, normalizeVehicle, isTrainNow } from './vehicles.js';
 import { findRole, aliasIssues, orgRole } from './orgs.js';
 import { ROUTE_CODE_PATTERN } from './route-names.js';
 import { journeyStops, tripVariants } from './netex/journeys.js';
@@ -31,7 +31,7 @@ export const CHECK_CODES = [
   'col-one-stop', 'no-name', 'org-not-in-register', 'org-register-missing', 'org-alias-format', 'org-alias-duplicate', 'org-not-in-project', 'no-mode', 'branding-missing', 'brandings-unreadable', 'table-set-name', 'no-calendar',
   'calendar-missing', 'calendar-empty', 'day-code', 'no-operating-days', 'calendars-unreadable', 'stop-not-seen', 'stop-mode',
   'stop-unchecked', 'col-decreasing', 'cell-dates-also', 'cell-dates-short', 'route-no-trips',
-  'route-changed-on-disk', 'org-alias-missing', 'no-submode', 'speed-over', 'speed-limit-high', 'dest-missing', 'dest-last-dropped', 'dest-via-text', 'dest-unserved', 'dest-not-on-route', 'vehicle-mode',
+  'route-changed-on-disk', 'org-alias-missing', 'no-submode', 'speed-over', 'speed-limit-high', 'dest-missing', 'vehicle-train-empty', 'vehicle-compound-empty', 'vehicle-ref-missing', 'dest-last-dropped', 'dest-via-text', 'dest-unserved', 'dest-not-on-route', 'vehicle-mode',
   'link-missing', 'link-imported', 'hub-lost', 'hub-stale', 'hub-missing-feeder', 'vehicle-limit', 'vehicle-limit-close', 'vehicle-route-check', 'tripno-overflow', 'tripno-parity', 'tripno-duplicate',
   'network-authority-mismatch', 'network-code-duplicate', 'network-copies-differ', 'set-submode', 'set-operator',
 ];
@@ -288,6 +288,9 @@ function checkRoute(code, rs, { orgs, copy, brandings, calendars, quayInfo, add,
   return trips;
 }
 
+/** An own train with no elements, or a PEN element without its id. @param {any} v */
+const trainEmpty = (v) => !v.elements.length || v.elements.some((/** @type {any} */ e) => e.source === 'pen' && !e.penRef.trim());
+
 /**
  * A trip's vehicle must run a mode that goes with the line's (user 2026-10-20; vehicleFitsLine, backlog 70): one error
  * per vehicle and line. A vehicle without a mode, or a name no longer in the list, is not checked.
@@ -298,12 +301,23 @@ function checkVehicles(code, rs, vehicles, add) {
   if (!vehicles.length) return;
   const mode = rs.mode || /** @type {any} */ (ERN_MODES)[rs.transportMode ?? 0]?.mode || '';
   /** @type {Set<string>} */ const said = new Set();
+  /** @param {string} c @param {any} v */
+  const say = (c, v) => { if (said.has(c + '|' + v.name)) return; said.add(c + '|' + v.name); add(c === 'vehicle-ref-missing' ? 'warning' : 'error', c, { route: code, detail: v.name }); };
+  const vs = vehicles.map(normalizeVehicle);
   for (const grid of Object.values(rs.grids ?? {})) {
     for (const col of /** @type {any} */ (grid).cols ?? []) {
-      const v = col.vehicle ? vehicles.find((x) => x.name === col.vehicle) : null;
-      if (!v?.transportMode || vehicleFitsLine(v.transportMode, mode) || said.has(v.name)) continue;
-      said.add(v.name);
-      add('error', 'vehicle-mode', { route: code, detail: v.name });
+      const v = col.vehicle ? vs.find((x) => x.name === col.vehicle) : null;
+      if (!v) continue;
+      if (v.transportMode && !vehicleFitsLine(v.transportMode, mode)) say('vehicle-mode', v);
+      if (v.vehicleKind === 'compoundTrain') {
+        const bad = !v.trains.length || v.trains.some((t) => {
+          const tv = vs.find((x) => x.id === t.vehicleId);
+          return !tv || tv.vehicleKind === 'compoundTrain' || !isTrainNow(tv) || (tv.source !== 'project' && !tv.vehicleTypeRef.trim()) || (tv.source === 'project' && trainEmpty(tv));
+        });
+        if (bad) say('vehicle-compound-empty', v);
+      } else if (v.source === 'project') {
+        if (isTrainNow(v) && trainEmpty(v)) say('vehicle-train-empty', v);
+      } else if (!v.vehicleTypeRef.trim()) say('vehicle-ref-missing', v);
     }
   }
 }

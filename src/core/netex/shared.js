@@ -4,6 +4,7 @@ import { stopLocalId, quayRef } from '../quays.js';
 import { decodePolyline } from '../../routing/geometry.js';
 import { authorityNetworkLocalId } from '../orgs.js';
 import { uuid5 } from '../uuid5.js';
+import { vehicleTypesXml } from './vehicle-types.js';
 import { isoDate } from '../calendars.js';
 
 /**
@@ -70,7 +71,8 @@ export function genSharedXml(data, { deliveryName = '', timestamp } = {}) {
     const typesBody = [brandXml, pogXml].filter(Boolean).join('\n');
     const typesXml = typesBody ? `\n      <typesOfValue>\n${typesBody}\n      </typesOfValue>` : '';
     const orgsXml = orgMode === 'nog' ? '' : `\n      <organisations>\n${[...authOrgs, ...all.filter((o) => o.role === 'Operator')].map(orgXml).join('\n')}\n      </organisations>`;
-    const resFrame = typesXml || orgsXml ? `    <ResourceFrame id="${cs}:ResourceFrame:shared" version="1">${typesXml}${orgsXml}\n    </ResourceFrame>` : '';
+    const vtXml = vehicleTypesXml(data);
+    const resFrame = typesXml || orgsXml || vtXml ? `    <ResourceFrame id="${cs}:ResourceFrame:shared" version="1">${typesXml}${orgsXml}${vtXml}\n    </ResourceFrame>` : '';
 
     // Entur's import needs an AuthorityRef on the Network itself (user 2026-10-18): the first authority sits
     // there, the others on additional networks. Each line points to its own authority's network.

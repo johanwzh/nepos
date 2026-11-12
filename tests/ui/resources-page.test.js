@@ -358,7 +358,7 @@ describe('Ressurser: a vehicle\'s own data (user 2026-10-20)', () => {
   const field = (/** @type {string} */ id) => /** @type {HTMLInputElement} */ (q(`#${id}`));
   const type = (/** @type {string} */ id, /** @type {string} */ v) => { const f = field(id); f.value = v; f.dispatchEvent(new Event('input')); f.dispatchEvent(new Event('change')); };
 
-  it('saves short code, mode, fuel, low floor, seats, size and the VehicleTypeRef after its fixed prefix', async () => {
+  it('saves short code, mode, fuel, low floor, seats, size and weight', async () => {
     app.vehicles = [];
     setPage('edit'); setPage('assets');
     click(/** @type {HTMLElement} */ (document.getElementById('rs-new-vehicle')));
@@ -375,12 +375,75 @@ describe('Ressurser: a vehicle\'s own data (user 2026-10-20)', () => {
     expect(field('re-weight').classList.contains('invalid')).toBe(true);
     type('re-weight', '19,5');
     expect(field('re-weight').classList.contains('invalid')).toBe(false);
-    type('re-vehicleTypeRef', 'ABC-12');
-    expect(page().textContent).toContain('NMR:VehicleType:');
     click(q('.re-save'));
     await flush(); await flush();
     expect(app.vehicles[0]).toMatchObject({ name: 'Buss 7', shortCode: 'B7', transportMode: 'bus', fuelType: 'electricity', lowFloor: true, seats: 45,
-      length: 12.2, width: 2.55, height: 3.3, weight: 19.5, vehicleTypeRef: 'NMR:VehicleType:ABC-12', vehicleTypeId: expect.stringMatching(/^TST:VehicleType:/) });
+      length: 12.2, width: 2.55, height: 3.3, weight: 19.5, source: 'project', vehicleTypeId: expect.stringMatching(/^TST:VehicleType:/) });
+  });
+
+  const radio = (/** @type {string} */ v) => { const r = field('re-source-' + v); r.checked = true; r.dispatchEvent(new Event('change')); };
+  const sw = (/** @type {string} */ id, /** @type {boolean} */ on) => { const f = field(id); f.checked = on; f.dispatchEvent(new Event('change')); };
+  const newVeh = () => { app.vehicles = []; setPage('edit'); setPage('assets'); click(/** @type {HTMLElement} */ (document.getElementById('rs-new-vehicle'))); };
+
+  it('a register vehicle (NMR) shows only the reference; the hidden fields keep their values (108)', async () => {
+    newVeh();
+    type('re-name', 'Ferje 1');
+    type('re-transportMode', 'water');
+    type('re-seats', '120');
+    radio('nmr');
+    expect(q('#re-seats')).toBeNull();
+    expect(q('#re-fuelType')).toBeNull();
+    expect(page().textContent).toContain('NMR:VehicleType:');
+    type('re-vehicleTypeRef', 'ABC-12');
+    click(q('.re-save'));
+    await flush(); await flush();
+    expect(app.vehicles[0]).toMatchObject({ name: 'Ferje 1', source: 'nmr', vehicleTypeRef: 'NMR:VehicleType:ABC-12', seats: 120 });
+  });
+
+  it('rail offers Is train, bus does not; a train gets elements: count, passengers, PEN id, orientation, derived seats (123)', async () => {
+    newVeh();
+    type('re-name', 'Type 73');
+    type('re-transportMode', 'bus');
+    expect(q('#re-isTrain')).toBeNull();
+    type('re-transportMode', 'rail');
+    expect(q('#re-elCount')).toBeNull();
+    sw('re-isTrain', true);
+    expect(q('#re-elCount')).not.toBeNull();
+    type('re-elCount', '3');
+    expect(page().querySelectorAll('.re-car').length).toBe(3);
+    sw('re-el-0-passengers', false);
+    expect(field('re-el-0-seats').disabled).toBe(true);
+    type('re-el-1-seats', '60');
+    type('re-el-1-length', '25');
+    type('re-el-2-source', 'pen');
+    type('re-el-2-penRef', 'X1');
+    expect(field('re-el-2-penRef').value).toBe('X1');
+    click(q('#re-el-2-orientation'));
+    expect(q('#re-el-2-orientation').textContent).toBe('→');
+    click(q('.re-save'));
+    await flush(); await flush();
+    expect(app.vehicles[0]).toMatchObject({ isTrain: true, seats: 60, length: null });
+    expect(app.vehicles[0].elements[0].passengers).toBe(false);
+    expect(app.vehicles[0].elements[2]).toMatchObject({ source: 'pen', penRef: 'PEN:TrainElement:X1', orientation: 'backwards' });
+  });
+
+  it('a compound train joins two trains, the second reversed, and is listed as one (123)', async () => {
+    const train = (/** @type {string} */ id, /** @type {string} */ name) => /** @type {any} */ ({ id, name, colour: '#000', transportMode: 'rail', isTrain: true, elements: [{ id: 'e' + id }] });
+    app.vehicles = [train('t1', 'Tog A'), train('t2', 'Tog B')];
+    setPage('edit'); setPage('assets');
+    click(/** @type {HTMLElement} */ (document.getElementById('rs-new-compound')));
+    type('re-name', 'A+B');
+    type('re-ctCount', '2');
+    type('re-ct-0-train', 't1');
+    type('re-ct-1-train', 't2');
+    click(q('#re-ct-1-orient'));
+    click(q('.re-save'));
+    await flush(); await flush();
+    expect(app.vehicles[2]).toMatchObject({ name: 'A+B', vehicleKind: 'compoundTrain', transportMode: 'rail', trains: [{ vehicleId: 't1', reversed: false }, { vehicleId: 't2', reversed: true }] });
+    app.resourceSelected = null;
+    setPage('edit'); setPage('assets');
+    const rowC = rows().find((r) => r.querySelector('.lv-c-name')?.textContent === 'A+B');
+    expect(rowC?.querySelector('.lv-c-detail')?.textContent).toContain('Sammensatt tog');
   });
 
   it('says the colour is the timetable label\'s, not the vehicle\'s', () => {

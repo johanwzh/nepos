@@ -443,9 +443,32 @@ describe('vehicles on trips (user 2026-10-20)', () => {
     expect(check(snow, { vehicles: [V({})] }).filter((i) => i.code === 'vehicle-mode')).toEqual([expect.objectContaining({ level: 'error', detail: 'Buss 7' })]);
   });
 
+  it('trains, compound trains and register vehicles (backlog 108 + 123): one message per problem, none for good ones', () => {
+    const rs = route();
+    rs.mode = 'rail';
+    const codes = (/** @type {string} */ name, /** @type {any[]} */ vehicles) => { grid0(rs).cols[0].vehicle = name; return check(rs, { vehicles }).filter((i) => i.code.startsWith('vehicle-') && i.code !== 'vehicle-mode').map((i) => `${i.level}:${i.code}`); };
+    const T = (/** @type {object} */ o) => V({ id: 't1', name: 'Tog', transportMode: 'rail', isTrain: true, ...o });
+    const el = (/** @type {object} */ o) => ({ id: 'e', ...o });
+    expect(codes('Tog', [T({ elements: [] })])).toEqual(['error:vehicle-train-empty']);
+    expect(codes('Tog', [T({ elements: [el({ source: 'pen', penRef: '' })] })])).toEqual(['error:vehicle-train-empty']);
+    expect(codes('Tog', [T({ elements: [el({ source: 'pen', penRef: 'PEN:TrainElement:X' }), el({})] })])).toEqual([]);
+    const C = (/** @type {any[]} */ trains) => V({ id: 'c1', name: 'Sammensatt', vehicleKind: 'compoundTrain', transportMode: 'rail', trains });
+    const good = T({ elements: [el({})] });
+    expect(codes('Sammensatt', [good, C([])])).toEqual(['error:vehicle-compound-empty']);
+    expect(codes('Sammensatt', [good, C([{ vehicleId: 'gone' }])])).toEqual(['error:vehicle-compound-empty']);
+    expect(codes('Sammensatt', [good, C([{ vehicleId: 't1' }])])).toEqual([]);
+    expect(codes('Sammensatt', [T({ elements: [] }), C([{ vehicleId: 't1' }])])).toEqual(['error:vehicle-compound-empty']); // an own train inside it with no elements
+    expect(codes('Sammensatt', [T({ id: 't2', source: 'nmr', vehicleTypeRef: '' }), C([{ vehicleId: 't2' }])])).toEqual(['error:vehicle-compound-empty']);
+    expect(codes('Sammensatt', [T({ id: 't2', source: 'nmr', vehicleTypeRef: 'NMR:Train:1' }), C([{ vehicleId: 't2' }])])).toEqual([]);
+    expect(codes('Tog', [V({ name: 'Tog', transportMode: 'rail', source: 'nmr', vehicleTypeRef: '' })])).toEqual(['warning:vehicle-ref-missing']);
+    expect(codes('Tog', [V({ name: 'Tog', transportMode: 'rail', source: 'nmr', vehicleTypeRef: 'NMR:VehicleType:1' })])).toEqual([]);
+  });
+
   it('has texts in both languages', () => {
-    expect(CHECK_CODES).toContain('vehicle-mode');
-    for (const lang of Object.keys(STRINGS)) expect(STRINGS[lang]['chk:vehicle-mode']).toBeTruthy();
+    for (const c of ['vehicle-mode', 'vehicle-train-empty', 'vehicle-compound-empty', 'vehicle-ref-missing']) {
+      expect(CHECK_CODES).toContain(c);
+      for (const lang of Object.keys(STRINGS)) expect(STRINGS[lang]['chk:' + c]).toBeTruthy();
+    }
   });
 });
 

@@ -132,7 +132,9 @@ describe('ServiceLinks per vehicle group (backlog 93, design 2026-11-03 §11)', 
     const links = lines({ r1: [shape(1, 2)] });
     const before = buildV(run(['TB', 'LB']), links, []);
     const after = buildV(run(['TB', 'LB']), links);
-    expect(after.map((f) => f.xml)).toEqual(before.map((f) => f.xml));
+    // (the vehicles themselves are exported now, backlog 108: leave them out of the comparison)
+    const bare = (/** @type {string} */ x) => x.replace(/\n *<vehicleTypes>[\s\S]*?<\/vehicleTypes>/, '').replace(/\n *<VehicleTypeRef [^>]*\/>/g, '');
+    expect(after.map((f) => bare(f.xml))).toEqual(before.map((f) => bare(f.xml)));
   });
 });
 
@@ -144,6 +146,8 @@ describe('VehicleTypeRef on the ServiceJourney (backlog 121)', () => {
     const b = (/** @type {any[]} */ vehicles) => buildNeTExFiles({ codespace: 'TST', deliveryName: 'T', routes: [{ code: 'r1', rs }], orgs: [], brandings: [],
       calendars: [{ id: 'h1', name: 'V', ranges: [['20260101', '20260630']] }], timestamp: 'x', quayInfo, vehicles })[1].xml;
     expect(b([{ name: 'TB', vehicleTypeRef: 'NMR:VehicleType:123' }])).toContain('<VehicleTypeRef ref="NMR:VehicleType:123"/>');
-    expect(b([{ name: 'TB', vehicleTypeRef: '' }])).not.toContain('VehicleTypeRef');
+    // A vehicle with its own data (no register reference) is exported in the project's codespace (backlog 108)
+    expect(b([{ name: 'TB', vehicleTypeRef: '' }])).toMatch(/<VehicleTypeRef ref="TST:VehicleType:[0-9a-f-]+"\/>/);
+    expect(b([{ name: 'TB', source: 'nmr', vehicleTypeRef: '' }])).not.toContain('VehicleTypeRef');
   });
 });

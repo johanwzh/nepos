@@ -197,3 +197,15 @@ describe('the export probe on references across files', () => {
     expect(errors.filter((e) => e.includes('version'))).toEqual(['TST-Line-A.xml: FromJourneyRef TST:ServiceJourney:1 has a version but is in another file (the XSD keyref fails)']);
   });
 });
+
+describe('the export probe on vehicle references (backlog 108 + 123)', () => {
+  const line = (/** @type {string} */ ref) => /** @type {[string, string]} */ (['TST-Line-A.xml', `<PublicationDelivery><ServiceJourney id="TST:ServiceJourney:1" version="1"><${ref}/></ServiceJourney></PublicationDelivery>`]);
+  it('a TrainRef in the project\'s codespace must have its Train in the export; register references are not checked', () => {
+    const bare = new Map([['_TST-shared.xml', '<PublicationDelivery/>'], line('TrainRef ref="TST:Train:x"')]);
+    expect(probeExport({ files: bare }).errors.some((e) => e.includes('TST:Train:x'))).toBe(true);
+    const ok = new Map([['_TST-shared.xml', '<PublicationDelivery><Train id="TST:Train:x" version="1"/></PublicationDelivery>'], line('TrainRef ref="TST:Train:x"')]);
+    expect(probeExport({ files: ok }).errors.some((e) => e.includes('TST:Train:x'))).toBe(false);
+    const nmr = new Map([['_TST-shared.xml', '<PublicationDelivery/>'], line('TrainRef ref="NMR:Train:x"')]);
+    expect(probeExport({ files: nmr }).errors.some((e) => e.includes('NMR:Train:x'))).toBe(false);
+  });
+});

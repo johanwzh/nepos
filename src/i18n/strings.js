@@ -330,6 +330,8 @@ export const STRINGS = {
     vehShortCode: 'Short code', vehShortCodeNote: 'shown in the timetable instead of the name (at most 8 characters)', vehMode: 'Transport mode', vehModeNone: '(any)',
     vehFuel: 'Fuel', vehLowFloor: 'Low floor', vehSeats: 'Seats', vehLength: 'Length (m)', vehWidth: 'Width (m)', vehHeight: 'Height (m)', vehWeight: 'Weight (t)', vehWeightHint: 'Permitted total weight',
     vehTypeId: 'Vehicle type ID', vehTypeIdOnSave: 'made when saved', vehTypeRef: 'VehicleTypeRef', vehColour: 'Colour in the timetable',
+    vehSource: 'Data source', vehSourceProject: 'Own data', vehSourceCvt: 'CVT (contract)', vehSourceNmr: 'NMR (vehicle register)', vehRegistryNote: "The register holds this vehicle's data; Nepos keeps only what the timetable needs.", vehRef: 'Reference', vehIsTrain: 'Is a train', vehEuroClass: 'EuroClass', vehLiftOrRamp: 'Lift or ramp', vehBoardingHeight: 'Boarding height (m)', vehSeating: 'Seating capacity', vehStanding: 'Standing capacity', vehWheelchair: 'Wheelchair places', vehTotal: 'Total capacity', vehToilet: 'Toilet', vehBistro: 'Bistro', vehDraught: 'Draught (m)', vehDraughtHint: 'Not in NeTEx; exported as a key value', vehElements: 'Train elements', vehElCount: 'Number of elements', vehElCarNumber: 'Car number', vehElData: 'Data', vehElOwn: 'Own', vehElPen: 'PEN', vehElPassengers: 'Passengers', vehElOrientation: 'Orientation', vehElForwards: 'Forwards', vehElBackwards: 'Backwards', vehTrainId: 'Train ID', rsTypeTrain: 'Train', rsTypeCompound: 'Compound train', compoundAdd: '+ New compound train', compoundCount: 'Number of trains', compoundPick: '— pick a train —', compoundId: 'Compound train ID',
+    vehTotalLength: (n) => `Total length: ${n} m`, vehTotals: (s, st, w) => `In all: ${s} seats, ${st} standing, ${w} wheelchair places`,
     vehColourNote: "The colour of the vehicle's label in the timetable, not the vehicle's colour.",
     'chk:vehicle-limit': (d) => {
       const p = limitParts(d), u = p.kind === 'weight' ? 't' : 'm';
@@ -345,6 +347,9 @@ export const STRINGS = {
     },
     'chk:vehicle-route-check': (d) => `${d} ${d === '1' ? 'leg' : 'legs'} to reconfirm or not yet checked against the vehicle sizes — open Routing on the line.`,
     'chk:vehicle-mode': (d) => `The vehicle "${d}" runs another transport mode than the line.`,
+    'chk:vehicle-train-empty': (d) => `The train "${d}" has no elements, or an element without its PEN id.`,
+    'chk:vehicle-compound-empty': (d) => `The compound train "${d}" has no trains, or a train that is no longer in the list or has no reference.`,
+    'chk:vehicle-ref-missing': (d) => `The vehicle "${d}" points to a register but has no reference: its trips are exported without a vehicle.`,
     'chk:booking-no-contact': 'A booking has no phone number, e-mail or web address to book with.',
     'chk:block-empty': 'An interval block has no times on its first trip.',
     'chk:booking-access': 'Choose who can book.',
@@ -954,6 +959,8 @@ export const STRINGS = {
     vehShortCode: 'Kortkode', vehShortCodeNote: 'vises i rutetabellen i stedet for navnet (høyst 8 tegn)', vehMode: 'Transportform', vehModeNone: '(alle)',
     vehFuel: 'Drivstoff', vehLowFloor: 'Lavgulv', vehSeats: 'Sitteplasser', vehLength: 'Lengde (m)', vehWidth: 'Bredde (m)', vehHeight: 'Høyde (m)', vehWeight: 'Vekt (t)', vehWeightHint: 'Tillatt totalvekt',
     vehTypeId: 'Kjøretøytype-ID', vehTypeIdOnSave: 'lages ved lagring', vehTypeRef: 'VehicleTypeRef', vehColour: 'Farge i rutetabellen',
+    vehSource: 'Datakilde', vehSourceProject: 'Egne data', vehSourceCvt: 'CVT (kontrakt)', vehSourceNmr: 'NMR (materiellregister)', vehRegistryNote: 'Registeret har dataene om kjøretøyet; Nepos tar bare vare på det rutetabellen trenger.', vehRef: 'Referanse', vehIsTrain: 'Er et tog', vehEuroClass: 'Euroklasse', vehLiftOrRamp: 'Heis eller rampe', vehBoardingHeight: 'Innstigningshøyde (m)', vehSeating: 'Sitteplasser', vehStanding: 'Ståplasser', vehWheelchair: 'Rullestolplasser', vehTotal: 'Plasser i alt', vehToilet: 'Toalett', vehBistro: 'Bistro', vehDraught: 'Dypgang (m)', vehDraughtHint: 'Finnes ikke i NeTEx; eksporteres som nøkkelverdi', vehElements: 'Togelementer', vehElCount: 'Antall elementer', vehElCarNumber: 'Vognnummer', vehElData: 'Data', vehElOwn: 'Egne', vehElPen: 'PEN', vehElPassengers: 'Passasjerer', vehElOrientation: 'Retning', vehElForwards: 'Forlengs', vehElBackwards: 'Baklengs', vehTrainId: 'Tog-ID', rsTypeTrain: 'Tog', rsTypeCompound: 'Sammensatt tog', compoundAdd: '+ Nytt sammensatt tog', compoundCount: 'Antall tog', compoundPick: '— velg tog —', compoundId: 'ID for sammensatt tog',
+    vehTotalLength: (n) => `Total lengde: ${n} m`, vehTotals: (s, st, w) => `I alt: ${s} sitteplasser, ${st} ståplasser, ${w} rullestolplasser`,
     vehColourNote: 'Fargen på kjøretøyets merkelapp i rutetabellen, ikke kjøretøyets farge.',
     'chk:vehicle-limit': (d) => {
       const p = limitParts(d), u = p.kind === 'weight' ? 't' : 'm';
@@ -967,6 +974,9 @@ export const STRINGS = {
     },
     'chk:vehicle-route-check': (d) => `${d} ${d === '1' ? 'strekning' : 'strekninger'} må bekreftes eller er ikke sjekket mot kjøretøyets mål — åpne Ruting på linjen.`,
     'chk:vehicle-mode': (d) => `Kjøretøyet «${d}» har en annen transportform enn linjen.`,
+    'chk:vehicle-train-empty': (d) => `Toget «${d}» har ingen elementer, eller et element uten PEN-id.`,
+    'chk:vehicle-compound-empty': (d) => `Det sammensatte toget «${d}» har ingen tog, eller et tog som ikke lenger finnes i listen eller mangler referanse.`,
+    'chk:vehicle-ref-missing': (d) => `Kjøretøyet «${d}» viser til et register, men mangler referanse: turene eksporteres uten kjøretøy.`,
     'chk:booking-no-contact': 'En bestilling mangler telefonnummer, e-post eller nettadresse å bestille på.',
     'chk:block-empty': 'En intervallblokk har ingen tider på første tur.',
     'chk:booking-access': 'Velg hvem som kan bestille.',

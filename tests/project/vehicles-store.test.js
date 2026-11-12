@@ -64,3 +64,17 @@ describe('vehicles: their own data (user 2026-10-20)', () => {
     expect(JSON.parse(/** @type {string} */ (await readText(fs, 'data/vehicles.json')))[0].transportMode).toBe('water');
   });
 });
+
+describe('trains and compound trains (backlog 108 + 123)', () => {
+  it('a written train and compound train read back equal', async () => {
+    const { newCompoundTrain, newElement } = await import('../../src/project/vehicles-store.js');
+    const fs = createMemoryFs();
+    const t = /** @type {any} */ ({ ...newVehicle(0, 'TST'), name: 'Type 73', transportMode: 'rail', isTrain: true, elements: [newElement(1), { ...newElement(2), source: 'pen', penRef: 'PEN:TrainElement:X', orientation: 'backwards' }] });
+    const c = { ...newCompoundTrain(1, 'TST'), name: '73+73', trains: [{ vehicleId: t.id, reversed: false }, { vehicleId: t.id, reversed: true }] };
+    await writeVehicles(fs, [t, c]);
+    const back = await readVehicles(fs);
+    expect(back).toEqual({ vehicles: [t, c], error: null });
+    expect(back.vehicles[0].elements[1]).toMatchObject({ source: 'pen', orientation: 'backwards' });
+    expect(newElement(3)).toMatchObject({ carNumber: '3', passengers: true, source: 'own' });
+  });
+});
