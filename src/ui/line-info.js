@@ -17,17 +17,16 @@ import { routeSummary } from './route-summary.js';
 import { grid, gridData } from './grid.js';
 import { gridKey } from './route-state.js';
 
-/** @type {Map<string, any>} parsed saved texts */
+/** @type {Map<string, { text: string, lang: string, rs: any }>} each line's parsed saved text: one entry per line code, replaced when its text changes (no cap: a project may have thousands of lines) */
 const parsed = new Map();
 
-/** @param {string} text */
-function parseCached(text) {
-  let rs = parsed.get(text);
-  if (!rs) {
-    if (parsed.size > 500) parsed.clear();
-    rs = parseERN(text, { lang: /** @type {'no' | 'en'} */ (app.settings.lang) });
-    parsed.set(text, rs);
-  }
+/** @param {string} code @param {string} text */
+function parseCached(code, text) {
+  const lang = app.settings.lang;
+  const hit = parsed.get(code);
+  if (hit && hit.text === text && hit.lang === lang) return hit.rs;
+  const rs = parseERN(text, { lang: /** @type {'no' | 'en'} */ (lang) });
+  parsed.set(code, { text, lang, rs });
   return rs;
 }
 
@@ -43,7 +42,7 @@ export function lineState(code) {
     if (!grid.active) return app.routeState;
     return { ...app.routeState, grids: { ...app.routeState.grids, [gridKey(app.routeState)]: gridData() } };
   }
-  return app.drafts.get(code) ?? parseCached(entry.text);
+  return app.drafts.get(code) ?? parseCached(code, entry.text);
 }
 
 /** @param {{ code: string, rs: any, status: string }[]} routes */

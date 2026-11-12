@@ -278,3 +278,18 @@ describe('a line’s routing by pattern (routing editor, 2026-10-31)', () => {
     }
   });
 });
+
+describe('a project with more than 500 lines', () => {
+  it('keeps the parsed state of every line across passes, and parses a line again only when its text changes', () => {
+    const base = [...app.routes];
+    app.routes = Array.from({ length: 700 }, (_, i) => ({ code: `L${i}`, text: route(`L${i}`), status: 'ok', issues: [] }));
+    const first = app.routes.map((r) => lineState(r.code));
+    const second = app.routes.map((r) => lineState(r.code));
+    expect(second.every((s, i) => s === first[i])).toBe(true);
+    app.routes = app.routes.map((r, i) => (i === 3 ? { ...r, text: route(`L${i}`, '#EKS;0') } : r));
+    const third = app.routes.map((r) => lineState(r.code));
+    expect(third[3]).not.toBe(first[3]);
+    expect(third.filter((s, i) => s === first[i])).toHaveLength(699);
+    app.routes = base;
+  });
+});
