@@ -148,6 +148,8 @@ describe('vehicle sources, trains and compound trains (backlog 108 + 123)', () =
     const c = normalizeVehicle({ ...base, id: 'c', vehicleKind: 'compoundTrain', trains: [{ vehicleId: 't1' }] });
     expect(withDerived(c, [t, c]).transportMode).toBe('rail');
     expect(withDerived(c, []).transportMode).toBe('');
+    const fresh = train({ seats: 45, length: 12.2 }); // just turned into a train: nothing to derive from yet
+    expect(withDerived(fresh, [fresh])).toMatchObject({ seats: 45, length: 12.2 });
     const reg = train({ source: 'nmr', seats: 7 });
     expect(withDerived(reg, [reg]).seats).toBe(7);
   });

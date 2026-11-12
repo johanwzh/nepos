@@ -95,7 +95,7 @@ export function normalizeVehicle(v) {
     hasLiftOrRamp: v.hasLiftOrRamp === true, toilet: v.toilet === true, bistro: v.bistro === true,
     euroClass: str(v.euroClass).trim(),
     elements: Array.isArray(v.elements) ? v.elements.map(normalizeElement) : [],
-    trains: Array.isArray(v.trains) ? v.trains.filter((/** @type {any} */ t) => t && typeof t.vehicleId === 'string').map((/** @type {any} */ t) => ({ vehicleId: t.vehicleId, reversed: t.reversed === true })) : [],
+    trains: Array.isArray(v.trains) ? v.trains.filter((/** @type {any} */ t) => t && typeof t.vehicleId === 'string').map((/** @type {any} */ t) => ({ ...t, vehicleId: t.vehicleId, reversed: t.reversed === true })) : [],
   };
 }
 
@@ -170,7 +170,7 @@ export function withDerived(v, list) {
     const first = list.find((x) => x.id === v.trains[0]?.vehicleId);
     return first ? { ...v, transportMode: first.transportMode } : v;
   }
-  if (isTrainNow(v) && v.source === 'project') {
+  if (isTrainNow(v) && v.source === 'project' && v.elements.length) { // a train with no elements yet keeps what the vehicle had
     const t = trainTotals(v);
     return { ...v, seats: t.seats, standing: t.standing, wheelchairPlaces: t.wheelchairPlaces, length: t.length };
   }

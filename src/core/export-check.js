@@ -288,6 +288,9 @@ function checkRoute(code, rs, { orgs, copy, brandings, calendars, quayInfo, add,
   return trips;
 }
 
+/** An own train with no elements, or a PEN element without its id. @param {any} v */
+const trainEmpty = (v) => !v.elements.length || v.elements.some((/** @type {any} */ e) => e.source === 'pen' && !e.penRef.trim());
+
 /**
  * A trip's vehicle must run a mode that goes with the line's (user 2026-10-20; vehicleFitsLine, backlog 70): one error
  * per vehicle and line. A vehicle without a mode, or a name no longer in the list, is not checked.
@@ -309,11 +312,11 @@ function checkVehicles(code, rs, vehicles, add) {
       if (v.vehicleKind === 'compoundTrain') {
         const bad = !v.trains.length || v.trains.some((t) => {
           const tv = vs.find((x) => x.id === t.vehicleId);
-          return !tv || tv.vehicleKind === 'compoundTrain' || !isTrainNow(tv) || (tv.source !== 'project' && !tv.vehicleTypeRef.trim());
+          return !tv || tv.vehicleKind === 'compoundTrain' || !isTrainNow(tv) || (tv.source !== 'project' && !tv.vehicleTypeRef.trim()) || (tv.source === 'project' && trainEmpty(tv));
         });
         if (bad) say('vehicle-compound-empty', v);
       } else if (v.source === 'project') {
-        if (isTrainNow(v) && (!v.elements.length || v.elements.some((e) => e.source === 'pen' && !e.penRef.trim()))) say('vehicle-train-empty', v);
+        if (isTrainNow(v) && trainEmpty(v)) say('vehicle-train-empty', v);
       } else if (!v.vehicleTypeRef.trim()) say('vehicle-ref-missing', v);
     }
   }

@@ -457,6 +457,7 @@ describe('vehicles on trips (user 2026-10-20)', () => {
     expect(codes('Sammensatt', [good, C([])])).toEqual(['error:vehicle-compound-empty']);
     expect(codes('Sammensatt', [good, C([{ vehicleId: 'gone' }])])).toEqual(['error:vehicle-compound-empty']);
     expect(codes('Sammensatt', [good, C([{ vehicleId: 't1' }])])).toEqual([]);
+    expect(codes('Sammensatt', [T({ elements: [] }), C([{ vehicleId: 't1' }])])).toEqual(['error:vehicle-compound-empty']); // an own train inside it with no elements
     expect(codes('Sammensatt', [T({ id: 't2', source: 'nmr', vehicleTypeRef: '' }), C([{ vehicleId: 't2' }])])).toEqual(['error:vehicle-compound-empty']);
     expect(codes('Sammensatt', [T({ id: 't2', source: 'nmr', vehicleTypeRef: 'NMR:Train:1' }), C([{ vehicleId: 't2' }])])).toEqual([]);
     expect(codes('Tog', [V({ name: 'Tog', transportMode: 'rail', source: 'nmr', vehicleTypeRef: '' })])).toEqual(['warning:vehicle-ref-missing']);

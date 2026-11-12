@@ -45,7 +45,7 @@ function headXml(v, ind) {
 function vehicleTypeXml(v, cs) {
     const id = vehicleExportId(v, cs), ind = '          ';
     const h = headXml(v, ind);
-    return `        <VehicleType id="${id}" version="1">${h.keyList}${h.name}${h.euro}${h.fuelMode}${capacityXml(ind, v.seats, v.standing, v.wheelchairPlaces)}${h.flags}${h.sizes(v.length)}${facilitiesXml(cs, id, v, ind)}\n        </VehicleType>`;
+    return `        <VehicleType id="${xe(id)}" version="1">${h.keyList}${h.name}${h.euro}${h.fuelMode}${capacityXml(ind, v.seats, v.standing, v.wheelchairPlaces)}${h.flags}${h.sizes(v.length)}${facilitiesXml(cs, id, v, ind)}\n        </VehicleType>`;
 }
 
 /** @param {any} v @param {string} cs */
@@ -72,7 +72,7 @@ ${i14}</TrainElement>`;
 ${i14}<OperationalOrientation>${e.orientation}</OperationalOrientation>
             </TrainComponent>`;
     });
-    return `        <Train id="${id}" version="1">${h.keyList}${h.name}${h.fuelMode}${cap}${h.flags}${h.sizes(t.length)}\n          <components>\n${comps.join('\n')}\n          </components>\n        </Train>`;
+    return `        <Train id="${xe(id)}" version="1">${h.keyList}${h.name}${h.fuelMode}${cap}${h.flags}${h.sizes(t.length)}\n          <components>\n${comps.join('\n')}\n          </components>\n        </Train>`;
 }
 
 /** @param {any} v @param {string} cs @param {Map<string, any>} byId */
@@ -87,7 +87,7 @@ function compoundXml(v, cs, byId) {
         else { const r = String(tv.vehicleTypeRef).trim(); if (!r) return; ref = `<TrainRef ref="${xe(r)}"/>`; }
         parts.push(`            <TrainInCompoundTrain id="${cs}:TrainInCompoundTrain:${uuid5(`${id}|${i}`)}" version="1" order="${i + 1}">\n            ${ref}${t.reversed ? '\n            <ReversedOrientation>true</ReversedOrientation>' : ''}\n          </TrainInCompoundTrain>`);
     });
-    return `        <CompoundTrain id="${id}" version="1">${el('          ', 'Name', v.name)}${el('          ', 'ShortName', v.shortCode)}\n          <components>\n${parts.join('\n')}\n          </components>\n        </CompoundTrain>`;
+    return `        <CompoundTrain id="${xe(id)}" version="1">${el('          ', 'Name', v.name)}${el('          ', 'ShortName', v.shortCode)}\n          <components>\n${parts.join('\n')}\n          </components>\n        </CompoundTrain>`;
 }
 
 /** The <vehicleTypes> of the shared ResourceFrame, or ''. @param {any} data */
