@@ -2,7 +2,7 @@
 // Calendars and Organisations steps at the top, a line's own view, and the navigation pane on the right. Import writes
 // everything in one action; nothing is written before. Behind the IMPORT flag until the whole flow is built.
 import { app } from './state.js';
-import { $, onRefresh, refreshAll, runAction, currentPage, setPage, addLeaveGuard, numberTabs } from './shell.js';
+import { $, onRefresh, refreshAll, runAction, currentPage, setPage, addLeaveGuard, addTabGuard, numberTabs } from './shell.js';
 import { t } from '../i18n/strings.js';
 import { IMPORT } from './features.js';
 import { imp, resetImport, batchOpen, openDataset, startBatch, discardBatch, chosenCalendars, importedLines, calendarStep, changeCalendars,
@@ -63,6 +63,7 @@ export function issueText(i, draft = null) {
     case 'no-trips': return t('impIss_no-trips');
     case 'stop-unplaced': return t('impIss_stop-unplaced', i.stops.length, list(i.stops.map((/** @type {any} */ s) => s.name || s.ssp)));
     case 'via-in-sign': return t('impIss_via-in-sign', i.signs.length, list(i.signs.map((/** @type {string} */ s) => `«${s}»`)));
+    case 'already-in-project': return t('impIss_already-in-project');
     case 'code-shared': return t('impIss_code-shared', i.field === 'publicCode' ? t('impPublicCode') : t('impPrivateCode'), i.value, i.lines.length);
     case 'dates-outside': return Array.isArray(i.dates) && typeof i.dates[0] === 'object'
       ? t('impIss_dates-left', i.dates.length, list(i.dates.map((/** @type {any} */ d) => dmy(d.date))))
@@ -279,7 +280,7 @@ function renderBatch(body) {
       <aside class="imp-nav" id="imp-nav"></aside>
     </div>`;
     q(body, '#imp-discard').addEventListener('click', () => {
-      if (!confirm(t('impDiscardConfirm'))) return;
+      if (imp.writing || !confirm(t('impDiscardConfirm'))) return;
       discardBatch();
       render();
     });
@@ -349,18 +350,24 @@ function renderBand(band) {
     + `<button class="imp-step" data-go="orgs">${dot(org.status)}<b>${esc(t('impStepOrgs'))}</b><span>${esc(t('impOrgCount', matched, org.orgs.length))}</span></button>`;
 }
 
+/** The progress of Import: the line being written, of all. */
+const writingText = () => t('impWriting', Math.min((imp.writing?.done ?? 0) + 1, imp.writing?.total ?? 0), imp.writing?.total ?? 0);
+
 /** Import and Discard at the bottom right, with what Import will do. @param {HTMLElement} body */
 function renderFoot(body) {
   const b = /** @type {import('./import-state.js').Batch} */ (imp.batch);
   const n = importedLines().length;
   const ok = canImport();
-  q(body, '.imp-foot-state').textContent = !n ? t(b.written.size ? 'impNothingLeft' : 'impNoneToImport') : filesUnreadable() ? t('impBlockedFile')
+  // writing: the buttons wait, and the text counts the lines
+  const writing = !!imp.writing;
+  q(body, '.imp-foot-state').textContent = writing ? writingText() : !n ? t(b.written.size ? 'impNothingLeft' : 'impNoneToImport') : filesUnreadable() ? t('impBlockedFile')
     : ok ? t('impWillImport', n, b.lines.length) : t('impBlocked', n, b.lines.length);
   q(body, '#imp-discard').textContent = t('impDiscard');
   q(body, '#imp-import').textContent = t('impImport');
   const go = /** @type {HTMLButtonElement} */ (q(body, '#imp-import'));
-  go.disabled = !ok;
-  go.classList.toggle('dirty', ok);
+  go.disabled = !ok || writing;
+  go.classList.toggle('dirty', ok && !writing);
+  /** @type {HTMLButtonElement} */ (q(body, '#imp-discard')).disabled = writing;
 }
 
 /** Clicks anywhere in the batch frame: steps, the way back, the navigation pane, the switches. @param {MouseEvent} e */
@@ -715,22 +722,38 @@ function renderOrgsStep(host) {
 /** Write the batch: calendars, organisations, then each line and its links; the app's state follows each write. @param {HTMLButtonElement} trigger */
 async function runImport(trigger) {
   const fs = app.fs, b = imp.batch;
-  if (!fs || !b || !canImport()) return;
+  if (imp.writing || !fs || !b || !canImport()) return; // a second click while writing starts nothing
   const plan = importPlan();
   /** @type {string[]} */
   const done = [];
+  imp.writing = { done: 0, total: plan.lines.length };
+  const bodyEl = $('import-body');
+  if (bodyEl) renderFoot(bodyEl);
+  let painted = Date.now();
   const ok = await runAction(async () => {
-    if (plan.calendars) { await writeCalendars(fs, plan.calendars); app.calendars = plan.calendars; }
-    if (plan.companies) { await writeOrgs(fs, plan.companies); app.orgs = plan.companies; }
-    for (const l of plan.lines) {
-      await writeRoute(fs, l.code, l.text);
-      // written: the line is in the project, and a second try must not write it again
-      const { status, issues } = checkRouteFile(l.text);
-      app.routes = [...app.routes, { code: l.code, text: l.text, status, issues }].sort((x, y) => compareRouteCodes(x.code, y.code));
-      b.written.add(l.id);
-      imp.imported.add(l.id);
-      done.push(l.id);
-      if (l.links) { await writeLineLinks(fs, l.code, l.links); app.lineLinks = new Map(app.lineLinks).set(l.code, l.links); }
+    try {
+      if (plan.calendars) { await writeCalendars(fs, plan.calendars); app.calendars = plan.calendars; }
+      if (plan.companies) { await writeOrgs(fs, plan.companies); app.orgs = plan.companies; }
+      for (const l of plan.lines) {
+        await writeRoute(fs, l.code, l.text);
+        // written: the line is in the project, and a second try must not write it again
+        const { status, issues } = checkRouteFile(l.text);
+        app.routes = [...app.routes, { code: l.code, text: l.text, status, issues }].sort((x, y) => compareRouteCodes(x.code, y.code));
+        b.written.add(l.id);
+        imp.imported.add(l.id);
+        done.push(l.id);
+        if (l.links) { await writeLineLinks(fs, l.code, l.links); app.lineLinks = new Map(app.lineLinks).set(l.code, l.links); }
+        if (imp.writing) imp.writing.done++;
+        // let the count be painted now and then (not after every line: hundreds of lines)
+        if (Date.now() - painted > 80) {
+          const el = document.querySelector('#import-body .imp-foot-state');
+          if (el && imp.writing) el.textContent = writingText();
+          await new Promise((r) => setTimeout(r, 0));
+          painted = Date.now();
+        }
+      }
+    } finally {
+      imp.writing = null;
     }
   }, trigger);
   if (ok) {
@@ -769,6 +792,7 @@ export function initImportPage() {
   onRefresh(render);
   onQuaysLoaded(quaysLoaded);
   addLeaveGuard(leaveGuard);
+  addTabGuard(() => !imp.writing || confirm(t('impWritingLeave')));
   if (wired) return;
   wired = true;
   window.addEventListener('beforeunload', (e) => { if (batchOpen()) { e.preventDefault(); e.returnValue = ''; } });

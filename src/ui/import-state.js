@@ -44,6 +44,8 @@ export const imp = {
   stage: 'pick',
   /** @type {{ done: number, total: number }} */
   progress: { done: 0, total: 0 },
+  /** @type {{ done: number, total: number } | null} Import is writing the lines (null: it is not) */
+  writing: null,
   /** @type {string} a calm message about the file picked: not-zip, not-netex, no-lines, or a read error */
   problem: '',
   fileName: '',
@@ -63,7 +65,7 @@ export const imp = {
 
 /** Forget the dataset and the batch (another project, or the user starts over). */
 export function resetImport() {
-  Object.assign(imp, { stage: 'pick', progress: { done: 0, total: 0 }, problem: '', fileName: '', source: null, list: null, ticked: new Set(),
+  Object.assign(imp, { stage: 'pick', progress: { done: 0, total: 0 }, writing: null, problem: '', fileName: '', source: null, list: null, ticked: new Set(),
     imported: new Set(), fs: null, batch: null });
 }
 
@@ -266,8 +268,8 @@ export const orgFor = (incomingId) => resolveOrg(app.orgs, imp.batch?.attach ?? 
 
 /** The public and private codes in use: the project's lines and the batch's. */
 function codesInUse() {
-  const own = app.routes.map((r) => { const s = routeSummary(r.text); return { publicCode: s.publicCode ?? '', privateCode: s.privateCode ?? '', line: r.code }; });
-  const batch = (imp.batch?.lines ?? []).map((ld) => ({ publicCode: ld.line.publicCode, privateCode: ld.line.privateCode, line: ld.line.id }));
+  const own = app.routes.map((r) => { const s = routeSummary(r.text); return { publicCode: s.publicCode ?? '', privateCode: s.privateCode ?? '', line: r.code, name: s.name ?? '', project: true }; });
+  const batch = (imp.batch?.lines ?? []).map((ld) => ({ publicCode: ld.line.publicCode, privateCode: ld.line.privateCode, line: ld.line.id, name: ld.line.name, project: false }));
   return [...own, ...batch];
 }
 

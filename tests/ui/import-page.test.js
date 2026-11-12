@@ -482,3 +482,96 @@ describe('the import settings', () => {
     expect(imp.batch?.via).toBe(false);
   });
 });
+
+describe('Import safety', () => {
+  async function ready() {
+    await startWithLine('discard');
+    /** @type {HTMLElement} */ (q('[data-go="orgs"]')).click();
+    await settle();
+    await pickOrg(0, 'Eksempel fylkeskommune');
+    await pickOrg(1, 'Eksempel Buss AS');
+    /** @type {HTMLElement} */ (q('[data-go="list"]')).click();
+    await settle();
+  }
+  /** Hold the writes of ERN files until released. */
+  function holdWrites() {
+    const real = fs.writeBytes.bind(fs);
+    /** @type {() => void} */ let release = () => {};
+    const gate = new Promise((r) => { release = /** @type {() => void} */ (r); });
+    let writes = 0;
+    fs.writeBytes = async (/** @type {string} */ path, /** @type {Uint8Array} */ bytes) => {
+      if (path.startsWith('data/routes/')) { writes++; await gate; }
+      return real(path, bytes);
+    };
+    return { release, writes: () => writes };
+  }
+
+  it('shows progress while writing, disables Import and Discard, and cannot start a second write', async () => {
+    await ready();
+    const held = holdWrites();
+    button('#imp-import').click();
+    await settle();
+    expect(imp.writing).toEqual({ done: 0, total: 1 });
+    expect(text('.imp-foot-state')).toBe('Skriver linje 1 av 1 …');
+    expect(button('#imp-import').disabled).toBe(true);
+    expect(button('#imp-discard').disabled).toBe(true);
+    // a redraw in the middle of it (the stop data arrives, say) keeps them disabled
+    refreshAll();
+    expect(button('#imp-import').disabled).toBe(true);
+    expect(button('#imp-discard').disabled).toBe(true);
+    // a second click, even from a script, starts nothing
+    button('#imp-import').disabled = false;
+    button('#imp-import').click();
+    await settle();
+    expect(held.writes()).toBe(1);
+    held.release();
+    await settle();
+    expect(await fs.list('data/routes')).toHaveLength(1);
+    expect(imp.writing).toBeNull();
+    expect(imp.batch).toBeNull();
+  });
+
+  it('asks before another tab is opened while writing, and goes on when the user agrees', async () => {
+    await ready();
+    const held = holdWrites();
+    button('#imp-import').click();
+    await settle();
+    window.confirm = vi.fn(() => false);
+    document.querySelector('.tab[data-page="lines"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(window.confirm).toHaveBeenCalledTimes(1);
+    expect(currentPage()).toBe('import');
+    window.confirm = vi.fn(() => true);
+    document.querySelector('.tab[data-page="lines"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(currentPage()).toBe('lines');
+    held.release();
+    await settle();
+    expect(await fs.list('data/routes')).toHaveLength(1);
+  });
+
+  it('warns before the page is closed while writing', async () => {
+    await ready();
+    const held = holdWrites();
+    button('#imp-import').click();
+    await settle();
+    const e = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(true);
+    held.release();
+    await settle();
+  });
+
+  it('marks a line that is already in the project amber', async () => {
+    await ready();
+    button('#imp-import').click();
+    await settle();
+    // the same dataset again: the line is in the project now
+    const box = /** @type {HTMLInputElement} */ (all('.lv-row')[0].querySelector('.imp-tick'));
+    box.checked = true;
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+    button('#imp-start').click();
+    await settle();
+    expect(text('#imp-batch .lv-c-status')).toContain('Klar');
+    expect(text('#imp-nav')).toContain('Linjen ligger allerede i prosjektet');
+    expect(button('#imp-import').disabled).toBe(false);
+  });
+});

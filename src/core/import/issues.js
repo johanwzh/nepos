@@ -10,15 +10,17 @@ import { NSR_QUAY_PATTERN } from '../quays.js';
  *   broken-data {trips: {trip, code, at}[]}, no-trips;
  * amber: stop-unplaced {stops: {ssp, name, quay}[]}, via-in-sign {signs}, code-shared {field, value, lines}, dates-outside {trips, dates},
  *   notice-unplaced {notices: {notice, object, text}[]}, branding-unmatched {branding}, seconds-dropped {trips}, dated-skipped {cancelled, replaced}, trip-no-days {trips} (it runs on no day: not imported),
- *   order-check {set} (a set whose stop order Nepos had to guess)
+ *   order-check {set} (a set whose stop order Nepos had to guess), already-in-project {lines} (a project line has the same line number
+ *   and name: importing adds a second copy)
  */
 
 /**
  * @param {import('./lines.js').LineDraft} draft
- * @param {{ orgMatched?: (incomingId: string) => boolean, knownQuay?: (quay: string) => boolean | undefined, codes?: { publicCode: string, privateCode: string, line: string }[],
+ * @param {{ orgMatched?: (incomingId: string) => boolean, knownQuay?: (quay: string) => boolean | undefined,
+ *   codes?: { publicCode: string, privateCode: string, line: string, name?: string, project?: boolean }[],
  *   brandingMatched?: boolean, authority?: string }} [ctx]
  *   knownQuay: false when Nepos's stop data does not know the quay (undefined: not looked up, taken as known); codes: the
- *   public and private codes of the batch's other lines and the project's lines; authority: the line's incoming authority
+ *   public and private codes (and names) of the batch's other lines and the project's lines (`project: true`); authority: the line's incoming authority
  * @returns {Issue[]}
  */
 export function lineIssues(draft, ctx = {}) {
@@ -60,9 +62,13 @@ export function lineIssues(draft, ctx = {}) {
   if (unplaced.size) amber('stop-unplaced', { stops: [...unplaced.values()] });
   if (viaSigns.size) amber('via-in-sign', { signs: [...viaSigns].sort() });
   if (seconds) amber('seconds-dropped', { trips: seconds });
+  // A project line with the same line number and name is the line itself, imported before: said once, not as a shared code
+  const sameName = (/** @type {string | undefined} */ a, /** @type {string} */ b) => (a ?? '').trim().toLowerCase() === b.trim().toLowerCase();
+  const already = draft.line.publicCode ? (ctx.codes ?? []).filter((c) => c.project && c.publicCode === draft.line.publicCode && sameName(c.name, draft.line.name)).map((c) => c.line) : [];
+  if (already.length) amber('already-in-project', { lines: already });
   for (const field of /** @type {const} */ (['publicCode', 'privateCode'])) {
     const code = draft.line[field];
-    const lines = code ? (ctx.codes ?? []).filter((c) => c.line !== draft.line.id && c[field] === code).map((c) => c.line) : [];
+    const lines = code ? (ctx.codes ?? []).filter((c) => c.line !== draft.line.id && c[field] === code && !already.includes(c.line)).map((c) => c.line) : [];
     if (lines.length) amber('code-shared', { field, value: code, lines });
   }
   if (draft.outside.length) amber('dates-outside', { trips: draft.outside.length, dates: [...new Set(draft.outside.flatMap((o) => o.dates))].sort() });

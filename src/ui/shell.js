@@ -275,6 +275,20 @@ function togglePanel(side) {
 // ─── Pages (Alt+1…7, or 8 with the Import tab) ─────────────────────────
 let curPage = 'edit';
 
+/** @type {((page: string) => boolean)[]} */
+const tabGuards = [];
+
+/** A question before another tab is opened (a click or Alt+number): false keeps the page where it is. @param {(page: string) => boolean} fn */
+export function addTabGuard(fn) {
+  addOnce(tabGuards, fn);
+}
+
+/** Open a tab the user chose, unless a guard says no. @param {string} page */
+function goTab(page) {
+  if (page !== curPage && !tabGuards.every((guard) => guard(page))) return;
+  setPage(page);
+}
+
 /** The tabs that are shown, left to right: Alt+1 is the first. */
 const shownTabs = () => /** @type {HTMLElement[]} */ ([...document.querySelectorAll('#tabbar .tab[data-page]')]).filter((tab) => !tab.hidden);
 
@@ -405,7 +419,7 @@ export function initShell() {
   document.querySelectorAll('.tab[data-page]').forEach((tab) => {
     tab.addEventListener('click', () => {
       const page = /** @type {string} */ (/** @type {HTMLElement} */ (tab).dataset.page);
-      if (!tabsLocked() || page === 'edit') setPage(page);
+      if (!tabsLocked() || page === 'edit') goTab(page);
     });
   });
 
@@ -424,7 +438,7 @@ export function initShell() {
     if (e.key.toLowerCase() === 'v') { if (curPage === 'edit' && app.routeState) { e.preventDefault(); e.stopPropagation(); toggleMarey(); } return; }
     // the tabs in the order shown; a tab held back from this build (a feature flag) has no shortcut
     const view = /^[1-9]$/.test(e.key) ? shownTabs()[Number(e.key) - 1]?.dataset.page : undefined;
-    if (view) { e.preventDefault(); e.stopPropagation(); if (!tabsLocked() || view === 'edit') setPage(view); }
+    if (view) { e.preventDefault(); e.stopPropagation(); if (!tabsLocked() || view === 'edit') goTab(view); }
   }, true);
   keysWired = true; // the document outlives a re-initialised shell (tests): one listener only
 
