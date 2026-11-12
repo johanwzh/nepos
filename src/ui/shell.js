@@ -272,8 +272,17 @@ function togglePanel(side) {
   for (const fn of panelListeners) fn();
 }
 
-// ─── Pages (Alt+1…7) ───────────────────────────────────────────────────
+// ─── Pages (Alt+1…7, or 8 with the Import tab) ─────────────────────────
 let curPage = 'edit';
+
+/** The tabs that are shown, left to right: Alt+1 is the first. */
+const shownTabs = () => /** @type {HTMLElement[]} */ ([...document.querySelectorAll('#tabbar .tab[data-page]')]).filter((tab) => !tab.hidden);
+
+/** Number the tabs that are shown (a tab held back from this build has no number, and the others close the gap). */
+export function numberTabs() {
+  document.querySelectorAll('#tabbar .tab[data-page]').forEach((tab) => tab.removeAttribute('title'));
+  shownTabs().forEach((tab, i) => tab.setAttribute('title', `Alt+${i + 1}`));
+}
 
 /** @param {string} id */
 /** @type {(() => void)[]} */
@@ -404,8 +413,6 @@ export function initShell() {
   // the grid never sees them; nothing changes behind an open window. F2 belongs to the grid.
   if (!keysWired) document.addEventListener('keydown', (e) => {
     if (document.querySelector('dialog[open]')) return;
-    /** @type {Record<string, string>} */
-    const byDigit = { 1: 'tasks', 2: 'edit', 3: 'lines', 4: 'calendars', 5: 'assets', 6: 'export', 7: 'home', 8: 'import' };
     if (!e.altKey || e.ctrlKey || e.metaKey) return;
     // A power tool on: finish with it first (Esc) — nothing else opens or changes page (user 2026-10-24)
     if (document.body.classList.contains('pt-on')) { if (!['j', 'i', 'l'].includes(e.key.toLowerCase())) { e.preventDefault(); e.stopPropagation(); } return; }
@@ -415,9 +422,8 @@ export function initShell() {
     if (e.key.toLowerCase() === 'd') { if (curPage === 'edit' && !document.body.classList.contains('marey-on')) { e.preventDefault(); e.stopPropagation(); toggleDestColumns(); } return; }
     // The visual timetable (Marey chart, 2.5): in place of the timetable
     if (e.key.toLowerCase() === 'v') { if (curPage === 'edit' && app.routeState) { e.preventDefault(); e.stopPropagation(); toggleMarey(); } return; }
-    const view = byDigit[e.key];
-    // a tab held back from this build (a feature flag) has no shortcut either
-    if (view && /** @type {HTMLElement | null} */ (document.querySelector(`.tab[data-page="${view}"]`))?.hidden) return;
+    // the tabs in the order shown; a tab held back from this build (a feature flag) has no shortcut
+    const view = /^[1-9]$/.test(e.key) ? shownTabs()[Number(e.key) - 1]?.dataset.page : undefined;
     if (view) { e.preventDefault(); e.stopPropagation(); if (!tabsLocked() || view === 'edit') setPage(view); }
   }, true);
   keysWired = true; // the document outlives a re-initialised shell (tests): one listener only

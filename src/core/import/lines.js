@@ -6,25 +6,27 @@ import { lookup } from './read.js';
 import { datedIndex, tripDays as incomingDays } from './days.js';
 import { calendarCoverage } from './calendars.js';
 import { newTree, addSet, setRows, isSettled } from './tree.js';
-import { unionDays, calendarDays, weekdayOf, addDays, tripDays } from '../calendars.js';
-import { dayCodeFor, parseDayCode } from '../day-codes.js';
+import { unionDays, calendarDays, weekdayOf, addDays, tripDays, columnDays } from '../calendars.js';
+import { dayCodeFor } from '../day-codes.js';
 import { DIRECTION_TYPES } from '../directions.js';
 import { sortColumns } from '../column-sort.js';
 import { normalizeDests, sameDest } from '../destinations.js';
+import { rewriteVia } from './via.js';
 
 /**
  * @typedef {{ t: string, off: number, sec: boolean }} Time t: 'HHMM'; sec: the incoming time had seconds (dropped)
  * @typedef {{ key: string, ssp: string, quay: string, name: string, arr: Time | null, dep: Time | null, alight: boolean, board: boolean,
- *   request: boolean, sign: import('../destinations.js').Dest | null, note: string }} Call
+ *   request: boolean, sign: import('../destinations.js').Dest | null, signFrom: string, note: string }} Call signFrom: the sign's text before the via rewrite ('' when it was not rewritten)
  * @typedef {{ id: string, tripNo: string, mode: string, submode: string, operator: string, ownSubmode: string, ownOperator: string,
  *   pattern: string, route: string, direction: string, dirKey: string, calls: Call[], note: string, dates: string[], weekdays: number[] | null,
  *   problems: { code: string, at?: string }[] }} ImportTrip ownSubmode, ownOperator: '' when the line's
  * @typedef {{ id: string, trip: ImportTrip, dates: string[], calendars: string[], pid: string }} Instance a trip in one calendar group
  * @typedef {{ ld: import('./read.js').LineData, line: import('./read.js').LineInfo, trips: ImportTrip[], instances: Map<string, Instance>,
- *   byPid: Map<string, string[]>, tree: import('./tree.js').Tree, calendars: import('../calendars.js').Calendar[], kom: string,
+ *   byPid: Map<string, string[]>, tree: import('./tree.js').Tree, calendars: import('../calendars.js').Calendar[], calendarMode: CalendarMode, kom: string,
  *   unplacedNotices: { notice: string, object: string, text: string }[], outside: { trip: string, dates: string[] }[], noCalendar: string[], noDays: string[],
  *   otherMode: string[], cancelled: number, replaced: number }} LineDraft
  * @typedef {'as-is' | 'merge' | 'join'} Transform
+ * @typedef {'discard' | 'saved' | 'dataset'} CalendarMode
  * @typedef {{ outbound: string, inbound: string, clockwise: string, anticlockwise: string, route: string, set: string }} SetLabels
  */
 
@@ -42,8 +44,9 @@ const minutes = (x) => x.off * 1440 + Number(x.t.slice(0, 2)) * 60 + Number(x.t.
 /**
  * The trips of a line as the import sees them: stops (by quay and occurrence), times, rules, signs, notes and days.
  * @param {import('./read.js').LineData} ld
+ * @param {{ via?: boolean }} [opts] via: rewrite "Xxxx via Yyyy" signs into a text and via stops
  */
-export function importTrips(ld) {
+export function importTrips(ld, { via = false } = {}) {
   const scope = ld.scope, line = ld.line;
   const dated = datedIndex(ld);
   /** @type {Map<string, string[]>} object → notice texts */
@@ -62,11 +65,16 @@ export function importTrips(ld) {
   /** @type {Set<string>} */ const placed = new Set([line.id]);
   /** @type {Map<string, import('../destinations.js').Dest | null>} */
   const signs = new Map();
+  /** @type {Map<import('../destinations.js').Dest, string>} a rewritten sign → its text before */
+  const wasText = new Map();
   const signOf = (/** @type {string} */ id) => {
     if (!id) return null;
     if (!signs.has(id)) {
       const d = lookup(scope, 'signs', id);
-      signs.set(id, d ? { text: d.text, vias: d.vias.map((v) => lookup(scope, 'signs', v)?.text ?? '').filter(Boolean) } : null);
+      const own = d ? { text: d.text, vias: d.vias.map((v) => lookup(scope, 'signs', v)?.text ?? '').filter(Boolean) } : null;
+      const out = via ? rewriteVia(own) : own;
+      if (out && out !== own) wasText.set(out, /** @type {import('../destinations.js').Dest} */ (own).text);
+      signs.set(id, out);
     }
     return /** @type {import('../destinations.js').Dest | null} */ (signs.get(id));
   };
@@ -101,7 +109,7 @@ export function importTrips(ld) {
       placed.add(p.id);
       return { key, ssp: p.ssp, quay, name: sp?.name ?? '', arr: arr ?? (i === pts.length - 1 && pt ? cellTime(pt.dep, pt.depOff) : null),
         dep: dep ?? (i === 0 && pt ? cellTime(pt.arr, pt.arrOff) : null), alight: i === 0 ? true : p.alight, board: i === pts.length - 1 ? true : p.board,
-        request: p.request, sign: signOf(p.sign), note: noteOf(pt?.id ?? '', p.id) };
+        request: p.request, sign: signOf(p.sign), signFrom: wasText.get(/** @type {any} */ (signOf(p.sign))) ?? '', note: noteOf(pt?.id ?? '', p.id) };
     });
     // Times that run backwards
     let last = -Infinity;
@@ -141,14 +149,21 @@ function dirRank(ld, k) {
 /**
  * A line draft: initial table sets with their trees.
  * @param {import('./read.js').LineData} ld
- * @param {{ calendars: import('../calendars.js').Calendar[], labels?: SetLabels, orgName?: (id: string) => string }} opts
+ * @param {{ calendars: import('../calendars.js').Calendar[], labels?: SetLabels, orgName?: (id: string) => string,
+ *   calendarMode?: CalendarMode, via?: boolean }} opts
+ *   calendarMode: 'dataset' (default): the dataset's dates, table sets per calendar group, own dates; 'saved': no dates are
+ *   used, every set gets `calendars` (the user's saved ones); 'discard': no dates and no calendars. In the last two every trip
+ *   comes in, sets are not split by calendar, day codes come from the trip's weekdays and there are no own dates.
+ *   via: rewrite "Xxxx via Yyyy" signs (see via.js)
  * @returns {LineDraft}
  */
-export function draftLine(ld, { calendars, labels = ENGLISH_LABELS, orgName = (id) => id }) {
-  const { trips: all, kom, unplacedNotices, cancelled, replaced } = importTrips(ld);
+export function draftLine(ld, { calendars, labels = ENGLISH_LABELS, orgName = (id) => id, calendarMode = 'dataset', via = false }) {
+  const { trips: all, kom, unplacedNotices, cancelled, replaced } = importTrips(ld, { via });
   const otherMode = all.filter((t) => t.mode !== ld.line.mode).map((t) => t.id);
   const trips = all.filter((t) => t.mode === ld.line.mode);
-  const cov = calendarCoverage(trips.map((t) => ({ key: t.id, dates: t.dates })), calendars);
+  const dataset = calendarMode === 'dataset';
+  if (!dataset && calendarMode === 'discard') calendars = [];
+  const cov = dataset ? calendarCoverage(trips.map((t) => ({ key: t.id, dates: t.dates })), calendars) : { none: [], partial: [], perTrip: new Map() };
   const byId = new Map(trips.map((t) => [t.id, t]));
   const calIdx = new Map(calendars.map((c, i) => [c.id, i]));
   // Calendars where the line has the same distinct columns (ignoring days) share a table set
@@ -161,17 +176,18 @@ export function draftLine(ld, { calendars, labels = ENGLISH_LABELS, orgName = (i
   }
   /** @type {Map<string, string[]>} signature set → calendars */
   const groupsBy = new Map();
-  for (const c of calendars) {
+  for (const c of dataset ? calendars : []) {
     const s = sigs.get(c.id);
     if (!s) continue;
     const k = [...s].sort().join('\n');
     groupsBy.set(k, [...(groupsBy.get(k) ?? []), c.id]);
   }
-  const groups = [...groupsBy.values()];
+  // Without the dataset's dates there is one group: all the chosen calendars
+  const groups = dataset ? [...groupsBy.values()] : [calendars.map((c) => c.id)];
   const groupOf = new Map(groups.flatMap((g, i) => g.map((c) => [c, i])));
   /** @type {Map<string, Set<string>>} */
   const dayCals = new Map();
-  for (const c of calendars) for (const d of calendarDays(c)) if (!dayCals.has(d)) dayCals.set(d, new Set([c.id]));
+  if (dataset) for (const c of calendars) for (const d of calendarDays(c)) if (!dayCals.has(d)) dayCals.set(d, new Set([c.id]));
   // Instances: a trip once per calendar group it runs in
   /** @type {Map<string, Instance>} */
   const instances = new Map();
@@ -180,7 +196,8 @@ export function draftLine(ld, { calendars, labels = ENGLISH_LABELS, orgName = (i
   for (const t of trips) {
     /** @type {Map<number, string[]>} */
     const perGroup = new Map();
-    for (const d of t.dates) {
+    if (!dataset) perGroup.set(0, t.dates);
+    else for (const d of t.dates) {
       const c = dayCals.get(d);
       if (!c) continue;
       const g = /** @type {number} */ (groupOf.get([...c][0]));
@@ -189,7 +206,7 @@ export function draftLine(ld, { calendars, labels = ENGLISH_LABELS, orgName = (i
     }
     for (const [g, dates] of perGroup) {
       const id = perGroup.size > 1 ? `${t.id}@${g}` : t.id;
-      const cals = groups[g].filter((c) => dates.some((d) => dayCals.get(d)?.has(c)));
+      const cals = dataset ? groups[g].filter((c) => dates.some((d) => dayCals.get(d)?.has(c))) : groups[0];
       instances.set(id, { id, trip: t, dates, calendars: cals, pid: '' });
       const key = `${g}|${t.dirKey}|${t.ownSubmode}|${t.ownOperator}`;
       const entry = { group: g, dirKey: t.dirKey, own: `${t.ownSubmode}|${t.ownOperator}`, trip: t, inst: id };
@@ -230,9 +247,10 @@ export function draftLine(ld, { calendars, labels = ENGLISH_LABELS, orgName = (i
     if (trip.ownOperator) parts.push(orgName(trip.ownOperator));
     addSet(tree, { name: parts.join(' · '), direction: dir, submode: trip.ownSubmode, operator: trip.ownOperator }, [...pidOfSeq.values()]);
   }
-  return { ld, line: ld.line, trips: all, instances, byPid, tree, calendars, kom, unplacedNotices,
-    outside: cov.partial.map((id) => ({ trip: id, dates: /** @type {ImportTrip} */ (byId.get(id)).dates.filter((d) => !dayCals.has(d)) })),
-    noCalendar: cov.none.filter((id) => byId.get(id)?.dates.length), noDays: trips.filter((t) => !t.dates.length).map((t) => t.id), otherMode, cancelled, replaced };
+  return { ld, line: ld.line, trips: all, instances, byPid, tree, calendars, calendarMode, kom, unplacedNotices,
+    outside: cov.partial.map((/** @type {string} */ id) => ({ trip: id, dates: /** @type {ImportTrip} */ (byId.get(id)).dates.filter((d) => !dayCals.has(d)) })),
+    noCalendar: cov.none.filter((/** @type {string} */ id) => byId.get(id)?.dates.length),
+    noDays: dataset ? trips.filter((t) => !t.dates.length).map((t) => t.id) : [], otherMode, cancelled, replaced };
 }
 
 /**
@@ -291,9 +309,8 @@ export function weekdaysFromDates(dates, periodDays) {
  * @returns {{ from: string, to: string, on: boolean }[]}
  */
 export function ownDates(dates, periodDays, dayCode) {
-  const code = parseDayCode(dayCode);
   const want = new Set(dates);
-  const codeDays = new Set(code ? periodDays.filter((d) => code.weekdays.includes(weekdayOf(d))) : []);
+  const codeDays = new Set(columnDays(periodDays, dayCode));
   const add = dates.filter((d) => !codeDays.has(d));
   const drop = [...codeDays].filter((d) => !want.has(d)).sort();
   /** @param {string[]} list @param {(d: string) => boolean} bridge a day a range may run over */
@@ -318,15 +335,18 @@ export function ownDates(dates, periodDays, dayCode) {
   ];
 }
 
-/** A day code with the holidays as normal days (the import never uses H). @param {number[]} weekdays */
+/** A day code with the holidays as normal days (the dataset mode tries the DX…H form where it saves own dates). @param {number[]} weekdays */
 const codeOf = (weekdays) => /** @type {string} */ (dayCodeFor(new Set(weekdays), true));
 
 /**
  * A settled set's grid: its rows (a stop where any trip waits gets an arrival and a departure row) and its columns, after the
  * Transform. Each column lists the instances it holds.
  * @param {LineDraft} draft @param {import('./tree.js').TreeSet} set @param {Transform} transform
- * @param {{ stopName?: (quay: string) => string | undefined, ignoreTripNo?: boolean }} [opts] ignoreTripNo: merge as if the trips had no
- *   trip numbers (to tell whether they are what keeps columns apart)
+ * @param {{ stopName?: (quay: string) => string | undefined, ignoreTripNo?: boolean }} [opts] ignoreTripNo: strip the trip numbers:
+ *   columns merge as if the trips had none, and the columns have none
+ *
+ * A stop a trip runs past (a row between two stops it serves that another pattern serves in the same stretch, as an express
+ * trip passes a local stop) gets `|`; rows of a branch the trip does not take stay empty.
  */
 export function setGrid(draft, set, transform, { stopName, ignoreTripNo = false } = {}) {
   const { rows, rowsOf } = setRows(draft.tree, set);
@@ -356,7 +376,9 @@ export function setGrid(draft, set, transform, { stopName, ignoreTripNo = false 
     depRow[ri] = stops.length;
     stops.push(stop);
   });
+  const dataset = draft.calendarMode === 'dataset';
   const periodDays = unionDays(setCalendars(draft, set));
+  const passed = passedRows(insts, rowsOf);
   /** @type {{ col: any, instances: string[], dates: string[], weekdays: number[] }[]} */
   let cols = insts.map((inst) => {
     const at = /** @type {number[]} */ (rowsOf.get(inst.pid));
@@ -383,15 +405,17 @@ export function setGrid(draft, set, transform, { stopName, ignoreTripNo = false 
         current = c.sign;
       }
     });
-    const weekdays = inst.trip.weekdays?.length ? inst.trip.weekdays : weekdaysFromDates(inst.dates, periodDays);
-    const col = { dayCode: codeOf(weekdays), uid: null, note: inst.trip.note, dates: [], tripNo: inst.trip.tripNo, label: '', vehicle: '', cells, dest, dests };
+    for (const x of passed.get(inst.pid) ?? []) cells[depRow[x]] ??= { time: '|', dayOffset: 0, suffix: '', interchange: null };
+    const weekdays = inst.trip.weekdays?.length ? inst.trip.weekdays
+      : dataset ? weekdaysFromDates(inst.dates, periodDays) : inst.dates.length ? weekdaysFromDates(inst.dates, spanDays(inst.dates)) : [1, 2, 3, 4, 5, 6, 7];
+    const col = { dayCode: codeOf(weekdays), uid: null, note: inst.trip.note, dates: [], tripNo: ignoreTripNo ? '' : inst.trip.tripNo, label: '', vehicle: '', cells, dest, dests };
     return { col, instances: [inst.id], dates: inst.dates, weekdays };
   });
   if (transform !== 'as-is') {
     /** @type {Map<string, typeof cols[number]>} */
     const merged = new Map();
     for (const c of cols) {
-      const key = JSON.stringify([transform === 'join' ? '' : c.col.dayCode, c.col.note, ignoreTripNo ? '' : c.col.tripNo, c.col.cells, c.col.dest, c.col.dests]);
+      const key = JSON.stringify([transform === 'join' ? '' : c.col.dayCode, c.col.note, c.col.tripNo, c.col.cells, c.col.dest, c.col.dests]);
       const into = merged.get(key);
       if (!into) { merged.set(key, c); continue; }
       into.instances.push(...c.instances);
@@ -401,12 +425,56 @@ export function setGrid(draft, set, transform, { stopName, ignoreTripNo = false 
     }
     cols = [...merged.values()];
   }
-  for (const c of cols) c.col.dates = ownDates(c.dates, periodDays, c.col.dayCode);
+  for (const c of cols) {
+    // Without the dataset's dates a column has none of its own (the day code is the weekdays)
+    let own = dataset ? ownDates(c.dates, periodDays, c.col.dayCode) : [];
+    // A holiday-aware code (DX…H) when it needs fewer own dates than the weekdays do
+    if (own.length) {
+      const alt = dayCodeFor(new Set(c.weekdays), false);
+      if (alt && alt !== c.col.dayCode) {
+        const other = ownDates(c.dates, periodDays, alt);
+        if (other.length < own.length) { c.col.dayCode = alt; own = other; }
+      }
+    }
+    c.col.dates = own;
+  }
   const grid = { stops, cols: cols.map((c) => c.col), tripRow: cols.some((c) => c.col.tripNo), labelRow: false, vehicleRow: false };
   normalizeDests(grid);
   sortColumns(grid, 'time');
   const order = new Map(cols.map((c) => [c.col, c]));
-  return { grid, columns: grid.cols.map((col) => /** @type {typeof cols[number]} */ (order.get(col))), periodDays };
+  return { grid, columns: grid.cols.map((col) => /** @type {typeof cols[number]} */ (order.get(col))), periodDays, exact: dataset };
+}
+
+/** The days from a trip's first to its last date. @param {string[]} dates sorted */
+function spanDays(dates) {
+  /** @type {string[]} */
+  const out = [];
+  for (let d = dates[0]; d <= dates[dates.length - 1]; d = addDays(d, 1)) out.push(d);
+  return out;
+}
+
+/**
+ * The rows each pattern runs past: between two rows it serves, a row some other pattern serves between the same two rows.
+ * @param {Instance[]} insts @param {Map<string, number[]>} rowsOf
+ * @returns {Map<string, number[]>} pattern → rows
+ */
+function passedRows(insts, rowsOf) {
+  const pids = [...new Set(insts.map((i) => i.pid))];
+  const rowSets = new Map(pids.map((p) => [p, new Set(rowsOf.get(p))]));
+  /** @type {Map<string, number[]>} */
+  const out = new Map();
+  for (const p of pids) {
+    const at = /** @type {number[]} */ (rowsOf.get(p));
+    /** @type {number[]} */
+    const rows = [];
+    for (let n = 0; n + 1 < at.length; n++) {
+      if (at[n + 1] - at[n] < 2) continue;
+      const others = pids.filter((q) => q !== p && rowSets.get(q)?.has(at[n]) && rowSets.get(q)?.has(at[n + 1]));
+      for (let x = at[n] + 1; x < at[n + 1]; x++) if (others.some((q) => rowSets.get(q)?.has(x))) rows.push(x);
+    }
+    if (rows.length) out.set(p, rows);
+  }
+  return out;
 }
 
 /** The index of the first call that is served (not passed). @param {Call[]} calls */
@@ -415,11 +483,11 @@ const firstServed = (calls) => calls.findIndex((c) => (c.alight || c.board) && (
 /**
  * How many columns a set gets with each Transform (only settled sets have columns), and `numbers`: how many Merge identical
  * would give if the trips had no trip numbers (fewer than `merge`: trip numbers keep identical trips apart).
- * @param {LineDraft} draft @param {import('./tree.js').TreeSet} set
+ * @param {LineDraft} draft @param {import('./tree.js').TreeSet} set @param {{ ignoreTripNo?: boolean }} [opts] the counts of as-is, merge and join without trip numbers
  */
-export function columnCounts(draft, set) {
+export function columnCounts(draft, set, { ignoreTripNo = false } = {}) {
   if (!isSettled(draft.tree, set)) return null;
-  const n = (/** @type {Transform} */ tf, ignoreTripNo = false) => setGrid(draft, set, tf, { ignoreTripNo }).grid.cols.length;
+  const n = (/** @type {Transform} */ tf, ignore = ignoreTripNo) => setGrid(draft, set, tf, { ignoreTripNo: ignore }).grid.cols.length;
   return { 'as-is': n('as-is'), merge: n('merge'), join: n('join'), numbers: n('merge', true) };
 }
 
@@ -428,5 +496,6 @@ export function columnCounts(draft, set) {
  * dates. Returns the columns that differ. @param {ReturnType<typeof setGrid>} g
  */
 export function dayMismatches(g) {
+  if (!g.exact) return []; // no dates were used: the days are the day codes
   return g.columns.filter((c) => tripDays(g.periodDays, c.col).join() !== [...c.dates].sort().join());
 }

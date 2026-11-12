@@ -19,7 +19,9 @@ function show(title, html) {
 }
 
 export function showShortcuts() {
-  const rows = /** @type {[string, string][]} */ (/** @type {unknown} */ (t('helpKeys'))).filter(([k]) => (HUBS || k !== 'Alt+K') && (IMPORT || k !== 'Alt+8'));
+  const all = /** @type {[string, string][]} */ (/** @type {unknown} */ (t('helpKeys')));
+  // with the Import tab the tabs are Alt+1…8 (Import sits left of Export)
+  const rows = (IMPORT ? [/** @type {[string, string]} */ (/** @type {unknown} */ (t('helpKeysImport'))), ...all.slice(1)] : all).filter(([k]) => (HUBS || k !== 'Alt+K') && k !== 'Alt+8');
   show(t('helpShortcuts'), `<table class="help-keys">${rows.map(([k, what]) => `<tr><td><kbd>${esc(k)}</kbd></td><td>${esc(what)}</td></tr>`).join('')}</table>`);
 }
 

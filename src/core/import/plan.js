@@ -19,7 +19,7 @@ import { serializeERN } from '../ern/serialize.js';
  */
 /**
  * @typedef {{ drafts: import('./lines.js').LineDraft[], transform?: import('./lines.js').Transform | ((draft: import('./lines.js').LineDraft) => import('./lines.js').Transform), newCalendars: Calendar[],
- *   calendars: Calendar[], companies: Company[], attach: Attachment[], networks: Network[], brandings: { id: string, name: string }[],
+ *   calendars: Calendar[], ignoreTripNo?: boolean | ((draft: import('./lines.js').LineDraft) => boolean), companies: Company[], attach: Attachment[], networks: Network[], brandings: { id: string, name: string }[],
  *   delivery: { name: string, codespace: string }, uuid: () => string, stopName?: (quay: string) => string | undefined,
  *   quayPosition?: (quay: string) => [number, number] | undefined }} PlanInput
  *   transform: one for every line, or each line's own; newCalendars: the batch's own calendars (written when a line uses one);
@@ -76,7 +76,7 @@ const codeFromId = (id) => {
  *   calendars and companies: the whole list to write, or null when nothing changes; networks: the new ones
  */
 export function planImport(input) {
-  const { drafts, transform = 'merge', newCalendars, calendars, attach, networks, brandings, delivery, uuid, stopName, quayPosition } = input;
+  const { drafts, transform = 'merge', ignoreTripNo = false, newCalendars, calendars, attach, networks, brandings, delivery, uuid, stopName, quayPosition } = input;
   const companies = companiesWith(input.companies, attach);
   const orgOf = (/** @type {string} */ id) => resolveOrg(input.companies, attach, id);
   const nameOf = (/** @type {string} */ roleId) => orgNameList(companies).find((o) => o.id === roleId)?.name ?? '';
@@ -100,7 +100,8 @@ export function planImport(input) {
     }
     const incomingBrand = draft.line.branding ? lookup(draft.ld.scope, 'brandings', draft.line.branding) : null;
     const brand = draft.line.branding ? brandings.find((b) => b.id === draft.line.branding || (!!incomingBrand?.name && b.name.trim() === incomingBrand.name.trim())) : null;
-    const { rs, links, unsettled } = toRouteState(draft, { transform: typeof transform === 'function' ? transform(draft) : transform, orgId: (id) => orgOf(id)?.roleId ?? '', orgName: nameOf, network, brandingId: brand?.id ?? '',
+    const { rs, links, unsettled } = toRouteState(draft, { transform: typeof transform === 'function' ? transform(draft) : transform,
+      ignoreTripNo: typeof ignoreTripNo === 'function' ? ignoreTripNo(draft) : ignoreTripNo, orgId: (id) => orgOf(id)?.roleId ?? '', orgName: nameOf, network, brandingId: brand?.id ?? '',
       stopName, quayPosition, setName: (set) => setName(set, orgOf) });
     for (const set of draft.tree.sets) if (isSettled(draft.tree, set)) for (const c of setCalendars(draft, set)) usedCalendars.add(c.id);
     const code = uuid();

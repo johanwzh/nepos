@@ -20,17 +20,20 @@ import { allNetworks } from './networks.js';
 /** @typedef {import('../core/import/plan.js').Attachment} Attachment */
 /**
  * Where the batch screen is: the Import Lines list, a batch step, or one line.
- * @typedef {{ kind: 'list' } | { kind: 'calendars' } | { kind: 'orgs' } | { kind: 'line', id: string }} BatchView
+ * @typedef {{ kind: 'list' } | { kind: 'settings' } | { kind: 'calendars' } | { kind: 'orgs' } | { kind: 'line', id: string }} BatchView
  */
 /**
  * @typedef {{ shared: import('../core/import/read.js').Scope, lines: import('../core/import/read.js').LineData[],
  *   tripDates: Map<string, { key: string, dates: string[] }[]>, newCals: Calendar[], savedCals: string[], attach: Attachment[],
  *   leftOut: Set<string>, transform: import('../core/import/lines.js').Transform, transforms: Map<string, import('../core/import/lines.js').Transform>,
+ *   ignoreTripNo: boolean, ignores: Map<string, boolean>, calendarMode: import('../core/import/lines.js').CalendarMode, modeSaved: string[], via: boolean,
  *   view: BatchView, calendar: string | null, drafts: Map<string, { key: string, labels: import('../core/import/lines.js').SetLabels, draft: LineDraft }>,
  *   arranged: Set<string>, rebuilt: Set<string>, written: Set<string> }} Batch
  *   tripDates: per line, its trips' dates (for the calendar step); newCals: the batch's own calendars (suggested or made
- *   here); savedCals: project calendars picked for the batch; transform: the batch's default, transforms: a line's own choice
- *   (made in its transformer); calendar: the new calendar open in the step's editor;
+ *   here); savedCals: project calendars picked for the batch (the dataset mode); transform and ignoreTripNo: the batch's Optimise
+ *   table default, transforms and ignores: a line's own choice (made in its transformer); calendarMode: what the batch does with
+ *   calendars (settings: discard by default, apply saved ones, or use the dataset's dates), modeSaved: the saved calendars to apply;
+ *   via: write "Xxxx via Yyyy" signs as a text and via stops; calendar: the new calendar open in the step's editor;
  *   arranged: lines whose table sets the user has changed (a change of calendars rebuilds them, so it asks first);
  *   rebuilt: arranged lines built again because a saved calendar changed elsewhere (their transformer says so);
  *   written: lines an Import has written already (it failed later on): done, never written again
@@ -113,7 +116,7 @@ export async function startBatch() {
       const same = app.calendars.find((c) => daysOf(c) === daysOf(s));
       if (same) { if (!savedCals.includes(same.id)) savedCals.push(same.id); } else newCals.push(s);
     }
-    imp.batch = { shared, lines, tripDates, newCals, savedCals, attach: [], leftOut: new Set(), transform: 'merge', transforms: new Map(),
+    imp.batch = { shared, lines, tripDates, newCals, savedCals, attach: [], leftOut: new Set(), transform: 'merge', transforms: new Map(), ignoreTripNo: false, ignores: new Map(), calendarMode: 'discard', modeSaved: [], via: true,
       view: { kind: 'list' }, calendar: null, drafts: new Map(), arranged: new Set(), rebuilt: new Set(), written: new Set() };
     imp.batch.calendar = imp.batch.newCals[0]?.id ?? null;
     imp.stage = 'batch';
@@ -140,10 +143,14 @@ export function discardBatch() {
 
 // ─── Calendars ───────────────────────────────────────────────────────────────
 
-/** The calendars the batch uses: its own and the saved ones picked, in date order. @returns {Calendar[]} */
+/**
+ * The calendars the batch uses. Discard: none. Apply saved calendars: those ticked in the settings. The dataset's dates: its own
+ * and the saved ones picked, in date order. @returns {Calendar[]}
+ */
 export function chosenCalendars() {
   const b = imp.batch;
-  if (!b) return [];
+  if (!b || b.calendarMode === 'discard') return [];
+  if (b.calendarMode === 'saved') return /** @type {Calendar[]} */ (b.modeSaved.map((id) => app.calendars.find((c) => c.id === id)).filter(Boolean));
   const saved = /** @type {Calendar[]} */ (b.savedCals.map((id) => app.calendars.find((c) => c.id === id)).filter(Boolean));
   const first = (/** @type {Calendar} */ c) => normalizeRanges(c.ranges)[0]?.[0] ?? '99999999';
   return [...b.newCals, ...saved].sort((a, c) => first(a).localeCompare(first(c)));
@@ -161,8 +168,16 @@ export function coverage() {
   return calendarCoverage(trips, chosenCalendars());
 }
 
-/** The Calendars step: its issues (red: a date in two calendars, a trip with no date in any, a new calendar without a name). */
+/**
+ * The batch's calendar issues. Without the dataset's dates (discard, apply saved) there is nothing to cover: only "apply saved"
+ * with none ticked is red. With them (red: a date in two calendars, a trip with no date in any, a new calendar without a name).
+ */
 export function calendarStep() {
+  if (imp.batch && imp.batch.calendarMode !== 'dataset') {
+    /** @type {Issue[]} */
+    const issues = imp.batch.calendarMode === 'saved' && !chosenCalendars().length ? [{ level: 'red', code: 'no-calendars' }] : [];
+    return { coverage: calendarCoverage([], []), issues, status: statusOf(issues) };
+  }
   const cov = coverage();
   const issues = calendarIssues(cov);
   const unnamed = (imp.batch?.newCals ?? []).filter((c) => !c.name.trim());
@@ -178,6 +193,9 @@ export function changeCalendars(fn) {
   imp.batch.arranged.clear();
   imp.batch.rebuilt.clear();
 }
+
+/** Change a setting that builds the lines' table sets again (calendars, via); the lines follow. @param {(b: Batch) => void} fn */
+export const changeSettings = changeCalendars;
 
 /** Does a change of calendars throw away arranging the user did? */
 export const calendarsChangeAsks = () => !!imp.batch?.arranged.size;
@@ -200,7 +218,7 @@ export function draftOf(id) {
   const ld = b?.lines.find((x) => x.line.id === id);
   if (!b || !ld) return null;
   const cals = chosenCalendars();
-  const key = JSON.stringify(cals);
+  const key = JSON.stringify([b.calendarMode, b.via, cals]);
   const names = labels();
   const hit = b.drafts.get(id);
   if (hit?.key === key) {
@@ -209,13 +227,28 @@ export function draftOf(id) {
   }
   // built again although the user had arranged it (not through the Calendars step, which asks first): say so
   if (hit && b.arranged.delete(id)) b.rebuilt.add(id);
-  const draft = draftLine(ld, { calendars: cals, labels: names, orgName: (x) => orgFor(x)?.name ?? x });
+  const draft = draftLine(ld, { calendars: cals, labels: names, orgName: (x) => orgFor(x)?.name ?? x, calendarMode: b.calendarMode, via: b.via });
   b.drafts.set(id, { key, labels: names, draft });
   return draft;
 }
 
 /** How a line's trips become columns: its own choice, else the batch's. @param {string} id @returns {import('../core/import/lines.js').Transform} */
-export const transformOf = (id) => imp.batch?.transforms.get(id) ?? imp.batch?.transform ?? 'merge';
+export const transformOf = (id) => {
+  const tf = imp.batch?.transforms.get(id) ?? imp.batch?.transform ?? 'merge';
+  // Join day codes needs the day codes of the dataset (DaysOfWeek); a line without them gets Merge identical
+  return tf === 'join' && !offersJoin(draftOf(id)) ? 'merge' : tf;
+};
+
+/** Does the line have trips with day codes of their own (so that Join day codes is offered)? @param {LineDraft | null} draft */
+export const offersJoin = (draft) => !!draft?.trips.some((tr) => tr.weekdays?.length);
+
+/** Whether a line strips its trip numbers: its own choice, else the batch's. @param {string} id */
+export const ignoreOf = (id) => imp.batch?.ignores.get(id) ?? imp.batch?.ignoreTripNo ?? false;
+
+/** @param {string} id @param {boolean} on */
+export function setIgnore(id, on) {
+  imp.batch?.ignores.set(id, on);
+}
 
 /** @param {string} id @param {import('../core/import/lines.js').Transform} transform */
 export function setTransform(id, transform) {
@@ -323,7 +356,8 @@ export function importPlan() {
   const drafts = /** @type {LineDraft[]} */ (importedLines().map((ld) => draftOf(ld.line.id)).filter(Boolean));
   const info = (/** @type {string} */ q) => quayInfo.get(q) ?? null;
   return planImport({
-    drafts, transform: (draft) => transformOf(draft.line.id), newCalendars: imp.batch?.newCals ?? [], calendars: app.calendars, companies: app.orgs,
+    drafts, transform: (draft) => transformOf(draft.line.id), ignoreTripNo: (draft) => ignoreOf(draft.line.id),
+    newCalendars: imp.batch?.calendarMode === 'dataset' ? imp.batch.newCals : [], calendars: app.calendars, companies: app.orgs,
     attach: imp.batch?.attach ?? [], networks: [...allNetworks().values()], brandings: app.brandings,
     delivery: { name: app.meta?.name ?? '', codespace: app.meta?.codespace ?? '' }, uuid: () => crypto.randomUUID(),
     stopName: (q) => info(q)?.stopPlaceName || undefined,

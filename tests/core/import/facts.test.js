@@ -34,8 +34,8 @@ describe('the facts of a line, as they will land', () => {
 
   it('lists the destination signs with their trips, marking "via" in a text without via stops', () => {
     expect(facts.signs).toEqual([
-      { text: 'Havna via Torget', vias: [], trips: 2, viaWord: true },
-      { text: 'Havna', vias: ['Sentrum'], trips: 1, viaWord: false },
+      { text: 'Havna via Torget', vias: [], trips: 2, viaWord: true, rewrittenFrom: '' },
+      { text: 'Havna', vias: ['Sentrum'], trips: 1, viaWord: false, rewrittenFrom: '' },
     ]);
   });
 

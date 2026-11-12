@@ -26,8 +26,10 @@ const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').
 /**
  * @typedef {{ id: string, check: { draft: LineDraft, issues: Issue[], status: string },
  *   issueText: (i: Issue) => string, orgFor: (incomingId: string) => { name: string } | null, leftOut: boolean, rebuilt: boolean,
- *   transform: Transform, setTransform: (transform: Transform) => void, changed: () => void, redraw: () => void }} LineViewContext
- *   rebuilt: the user's arranging was lost (a saved calendar changed elsewhere); transform: the line's choice; changed: the
+ *   transform: Transform, setTransform: (transform: Transform) => void, ignoreTripNo: boolean, setIgnoreTripNo: (on: boolean) => void,
+ *   offersJoin: boolean, changed: () => void, redraw: () => void }} LineViewContext
+ *   rebuilt: the user's arranging was lost (a saved calendar changed elsewhere); transform and ignoreTripNo: the line's choice
+ *   (Optimise table; the batch's setting unless the line has its own); offersJoin: the trips have day codes to join; changed: the
  *   user arranged its table sets; redraw: only the view changed
  */
 
@@ -54,15 +56,15 @@ function stopName(draft, key) {
   return key.endsWith('#1') ? name : `${name} ${t('impBoardAgain')}`;
 }
 
-/** A set's column counts, counted again only when its trips or rows change. @param {LineDraft} draft @param {TreeSet} set */
-function countsOf(draft, set) {
+/** A set's column counts, counted again only when its trips or rows change. @param {LineDraft} draft @param {TreeSet} set @param {boolean} ignoreTripNo */
+function countsOf(draft, set, ignoreTripNo) {
   let memo = countMemo.get(draft);
   if (!memo) countMemo.set(draft, (memo = new Map()));
   // the layout itself: stacking a fork keeps its blocks in the same order
-  const sig = `${set.pids.join()}|${JSON.stringify(set.layout)}`;
+  const sig = `${set.pids.join()}|${JSON.stringify(set.layout)}|${ignoreTripNo}`;
   const hit = memo.get(set.id);
   if (hit?.sig === sig) return hit.counts;
-  const counts = columnCounts(draft, set);
+  const counts = columnCounts(draft, set, { ignoreTripNo });
   memo.set(set.id, { sig, counts });
   return counts;
 }
@@ -109,6 +111,7 @@ export function renderImportLine(host, ctx) {
     const v = /** @type {HTMLInputElement} */ (e.target).value;
     if (TRANSFORMS.includes(/** @type {Transform} */ (v))) ctx.setTransform(/** @type {Transform} */ (v));
   });
+  host.querySelector('.imp-tf-ignore')?.addEventListener('change', (e) => ctx.setIgnoreTripNo(/** @type {HTMLInputElement} */ (e.target).checked));
   host.scrollTop = keep.top;
   host.scrollLeft = keep.left;
 }
@@ -136,11 +139,11 @@ function lineSection(ctx) {
   return `<dl class="imp-facts">${facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>`;
 }
 
-/** The choice of Transform and the columns it gives per table set. @param {LineViewContext} ctx */
+/** The choice of Optimise table and the columns it gives per table set. @param {LineViewContext} ctx */
 function transformSection(ctx) {
   const { draft } = ctx.check;
   // Join day codes needs day codes from the dataset (DaysOfWeek); without them each trip's code comes from its dates
-  const offered = TRANSFORMS.filter((tf) => tf !== 'join' || draft.trips.some((tr) => tr.weekdays?.length));
+  const offered = TRANSFORMS.filter((tf) => tf !== 'join' || ctx.offersJoin);
   const chosen = offered.includes(ctx.transform) ? ctx.transform : 'merge';
   const choice = offered.map((tf) => `<label class="imp-tf-opt"><input type="radio" name="imp-tf" value="${tf}"${tf === chosen ? ' checked' : ''}>`
     + `<b>${esc(t(`impTf_${tf}`))}</b><span class="imp-hint">${esc(t(`impTfHint_${tf}`))}</span></label>`).join('');
@@ -148,13 +151,14 @@ function transformSection(ctx) {
   const notes = [];
   const rows = draft.tree.sets.map((set) => {
     const name = `<td>${esc(setName(set, ctx.orgFor))}</td>`;
-    const counts = countsOf(draft, set);
+    const counts = countsOf(draft, set, ctx.ignoreTripNo);
     if (!counts) return `<tr>${name}<td colspan="${offered.length}" class="imp-red">${esc(t('impTfFork'))}</td></tr>`;
-    if (counts.merge === counts['as-is'] && counts.numbers < counts.merge) notes.push(t('impTfNumbers', setName(set, ctx.orgFor), counts.numbers));
+    if (!ctx.ignoreTripNo && counts.merge === counts['as-is'] && counts.numbers < counts.merge) notes.push(t('impTfNumbers', setName(set, ctx.orgFor), counts.numbers));
     return `<tr>${name}${offered.map((tf) => `<td${tf === chosen ? ' class="on"' : ''}>${counts[tf]}</td>`).join('')}</tr>`;
   }).join('');
   return `<p class="imp-hint">${esc(t('impTfIntro'))}</p>
     <div class="imp-tf-choice" role="radiogroup" aria-label="${esc(t('impTfSection'))}">${choice}</div>
+    <label class="n2-check"><input type="checkbox" class="imp-tf-ignore"${ctx.ignoreTripNo ? ' checked' : ''}> <span><b>${esc(t('impSetIgnore'))}</b> <span class="imp-hint">${esc(t('impSetIgnoreHint'))}</span></span></label>
     <table class="imp-tf-table"><thead><tr><th>${esc(t('impSetName'))}</th>${offered.map((tf) => `<th>${esc(t(`impTf_${tf}`))}</th>`).join('')}</tr></thead>
       <tbody>${rows}</tbody></table>
     ${notes.length ? `<div class="imp-tf-note">${notes.map((n) => `<p>${esc(n)}</p>`).join('')}</div>` : ''}`;
@@ -167,7 +171,7 @@ function checkSection(ctx, issues) {
     ? `<ul class="imp-issues">${issues.map((i, n) => `<li class="imp-${i.level}" data-issue="${n}"><span class="imp-dot imp-${i.level}" aria-hidden="true"></span>${esc(ctx.issueText(i))}</li>`).join('')}</ul>`
     : `<p>${esc(t('impLineAllGood'))}</p>`;
   const signs = f.signs.length
-    ? `<ul class="imp-chk-list">${f.signs.map((s) => `<li${s.viaWord ? ' class="imp-amber"' : ''}><span class="imp-chk-what">${s.viaWord ? '⚠ ' : ''}«${esc(s.text)}»${s.vias.length ? ` <small>${esc(t('impChkVias', s.vias.join(', ')))}</small>` : ''}</span>`
+    ? `<ul class="imp-chk-list">${f.signs.map((s) => `<li${s.viaWord ? ' class="imp-amber"' : ''}><span class="imp-chk-what">${s.viaWord ? '⚠ ' : ''}«${esc(s.text)}»${s.vias.length ? ` <small>${esc(t('impChkVias', s.vias.join(', ')))}</small>` : ''}${s.rewrittenFrom ? ` <small>${esc(t('impChkWas', s.rewrittenFrom))}</small>` : ''}</span>`
       + `<span class="imp-chk-n">${esc(t('impBoardTrips', s.trips))}</span></li>`).join('')}</ul>`
       + (f.signs.some((s) => s.viaWord) ? `<p class="imp-amber imp-chk-do">⚠ ${esc(t('impChkVia'))}</p>` : '')
     : `<p>${esc(t('impChkNoSigns'))}</p>`;

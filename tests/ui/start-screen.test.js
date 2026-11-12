@@ -94,7 +94,7 @@ describe('tabs without a project', () => {
 
   it('are locked, except the Editor, which holds the start screen', () => {
     expect(tabs().filter((t) => t.classList.contains('locked')).map((t) => t.dataset.page))
-      .toEqual(['tasks', 'lines', 'calendars', 'assets', 'export', 'home', 'import']);
+      .toEqual(['tasks', 'lines', 'calendars', 'assets', 'import', 'export', 'home']);
     expect(tab('edit').classList.contains('locked')).toBe(false);
     expect(tab('edit').classList.contains('active')).toBe(true);
     expect(tab('tasks').getAttribute('aria-disabled')).toBe('true');

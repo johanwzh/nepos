@@ -54,6 +54,8 @@ async function startBatch(bytes, which = () => true) {
   }
   /** @type {HTMLButtonElement} */ (q('#imp-start')).click();
   await settle();
+  // most of these tests are about the dataset's own dates
+  if (imp.batch) { imp.batch.calendarMode = 'dataset'; refreshAll(); await settle(); }
 }
 
 /** The branching line, its organisations found, open in the transformer. */
@@ -124,7 +126,7 @@ describe('the Line transformer', () => {
   it('draws one stop line per table set: black shared stops, coloured blocks with their trips, branches side by side', async () => {
     await openBranches();
     expect(text('.imp-line-head')).toContain('Nordby – Sørhavn');
-    expect(all('.imp-line h3').map((h) => h.textContent)).toEqual(['Linje', 'Tabellsett', 'Kolonner', 'Kontroll']);
+    expect(all('.imp-line h3').map((h) => h.textContent)).toEqual(['Linje', 'Tabellsett', 'Optimaliser tabell', 'Kontroll']);
     expect(setNames()).toEqual(['Tur', 'Retur']);
     const out = setBox('Tur');
     expect(out.querySelector('.imp-ts-meta')?.textContent).toContain('24 turer');
