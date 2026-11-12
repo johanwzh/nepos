@@ -193,6 +193,14 @@ Stable ID record. Gives the record directly before it (`#TRA` or `#TUR`) an ID t
 |---|---|---|
 | 0 | text | A UUID. |
 
+### #TAK
+
+Fare product record (backlog 125, Nepos 2.7). A fare product that applies to the table set of the `#TRA` above it. One per product, after the set's `#UID` and before its first `#PER`.
+
+| Field | Type | Description |
+|---|---|---|
+| 0 | text | The ID of a fare product in `data/fares.json`. |
+
 ### #KOR
 
 Connection record. Links the periods of two routes that connect. One per link. Deprecated: advertised connections were for print; journey planners find connections themselves.
@@ -1301,6 +1309,7 @@ What the record codes stand for, in alphabetical order. Most are Norwegian; a (?
 | `#TXD` | takst, diverse | Other fare |
 | `#TXE` | takst, enkelt | Single fare |
 | `#TXR` | takst, regulativ (?) | Fare scale |
+| `#TAK` | takst | Fare product |
 | `#UID` | unique ID | Stable ID |
 | `#UNT` | unntak | Exception |
 | `#VAL` | valuta | Currency |
