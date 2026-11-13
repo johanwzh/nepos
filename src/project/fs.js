@@ -123,11 +123,19 @@ export function createMemoryFs(files = {}) {
 const isMissing = (e) => e?.name === 'NotFoundError' || e?.name === 'TypeMismatchError';
 
 /**
+ * Whether a write failed because something else held or changed the file: another tab, or a
+ * sync service (iCloud on a Mac locks files while it syncs them).
+ * @param {any} e
+ */
+export const isFileLockError = (e) => e?.name === 'NoModificationAllowedError' || e?.name === 'InvalidStateError';
+
+/**
  * Project folder backed by a File System Access directory handle.
  * @param {any} root FileSystemDirectoryHandle chosen by the user
+ * @param {{ retryDelayMs?: number }} [opts] how long to wait before trying a locked file again
  * @returns {ProjectFs}
  */
-export function createHandleFs(root) {
+export function createHandleFs(root, { retryDelayMs = 300 } = {}) {
   /**
    * @param {string[]} segments
    * @param {boolean} create
@@ -147,8 +155,15 @@ export function createHandleFs(root) {
     const name = p.pop();
     const dir = await dirHandle(p, true);
     const writable = await (await dir.getFileHandle(/** @type {string} */ (name), { create: true })).createWritable();
-    await writable.write(bytes);
-    await writable.close();
+    try {
+      await writable.write(bytes);
+      await writable.close();
+    } catch (e) {
+      // Cancel the half-done write: Chrome then drops its temporary .crswap file and the lock at
+      // once, instead of keeping the file locked for the saves that follow.
+      try { await writable.abort?.(); } catch { /* the write already failed; keep that error */ }
+      throw e;
+    }
   }
 
   return {
@@ -168,12 +183,14 @@ export function createHandleFs(root) {
       const key = parts(path).join('/');
       // One write per file at a time: Chrome fails a write whose file changed after it was opened
       // (InvalidStateError) — two saves of orgs.json at once, or a sync tool touching the file.
+      // A file a sync service holds fails with NoModificationAllowedError; the pause lets it let go.
       const previous = writing.get(key) ?? Promise.resolve();
       const run = previous.catch(() => {}).then(async () => {
         try {
           await writeOnce(path, bytes);
         } catch (e) {
-          if (/** @type {any} */ (e)?.name !== 'InvalidStateError') throw e;
+          if (!isFileLockError(e)) throw e;
+          if (retryDelayMs > 0) await new Promise((r) => setTimeout(r, retryDelayMs));
           await writeOnce(path, bytes); // once more, with a fresh handle
         }
       });

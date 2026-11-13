@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createMemoryFs, createHandleFs, readText, writeText, writeJson } from '../../src/project/fs.js';
+import { createMemoryFs, createHandleFs, isFileLockError, readText, writeText, writeJson } from '../../src/project/fs.js';
 import { FakeDir } from './fake-handle.js';
 
 const implementations = {
@@ -107,5 +107,84 @@ describe('writing through the folder handle (user test 2026-10-15: Ctrl+S failed
     strictFile((await (await root.getDirectoryHandle('data')).getFileHandle('x.txt')), { failOnce: true });
     await writeText(fs, 'data/x.txt', 'second');
     expect(await readText(fs, 'data/x.txt')).toBe('second');
+  });
+
+  /**
+   * A file whose writes fail the way Chrome reports a locked file, a set number of times.
+   * @param {any} file
+   * @param {{ failures: number, where: 'open' | 'write' | 'close', name?: string }} opts
+   */
+  function failingFile(file, { failures, where, name = 'NoModificationAllowedError' }) {
+    let left = failures;
+    const state = { aborted: 0, opened: 0 };
+    const fail = () => { if (left > 0) { left--; throw new DOMException('locked', name); } };
+    file.createWritable = async () => {
+      state.opened++;
+      if (where === 'open') fail();
+      let pending = new Uint8Array();
+      return {
+        write: async (/** @type {Uint8Array} */ b) => { if (where === 'write') fail(); pending = new Uint8Array(b); },
+        close: async () => { if (where === 'close') fail(); file.data = pending; },
+        abort: async () => { state.aborted++; },
+      };
+    };
+    return state;
+  }
+
+  /** @param {string} path */
+  async function fileAt(/** @type {FakeDir} */ root, path) {
+    const fs = createHandleFs(root, { retryDelayMs: 0 });
+    await writeText(fs, path, 'first');
+    const [dir, name] = path.split('/');
+    return { fs, file: await (await root.getDirectoryHandle(dir)).getFileHandle(name) };
+  }
+
+  it('cancels a write that failed, so the file is not left locked', async () => {
+    const root = new FakeDir();
+    const { fs, file } = await fileAt(root, 'data/x.txt');
+    const state = failingFile(file, { failures: 1, where: 'write', name: 'NotReadableError' });
+    await expect(writeText(fs, 'data/x.txt', 'second')).rejects.toThrow('locked');
+    expect(state.aborted).toBe(1);
+    expect(await readText(fs, 'data/x.txt')).toBe('first');
+  });
+
+  it('cancels a write whose close failed before trying again', async () => {
+    const root = new FakeDir();
+    const { fs, file } = await fileAt(root, 'data/x.txt');
+    const state = failingFile(file, { failures: 1, where: 'close', name: 'InvalidStateError' });
+    await writeText(fs, 'data/x.txt', 'second');
+    expect(state.aborted).toBe(1);
+    expect(await readText(fs, 'data/x.txt')).toBe('second');
+  });
+
+  it('tries again once when the file is locked (a sync service holding it)', async () => {
+    const root = new FakeDir();
+    const { fs, file } = await fileAt(root, 'data/x.txt');
+    const state = failingFile(file, { failures: 1, where: 'open' });
+    await writeText(fs, 'data/x.txt', 'second');
+    expect(state.opened).toBe(2);
+    expect(await readText(fs, 'data/x.txt')).toBe('second');
+  });
+
+  it('gives up after the second try and passes the error on', async () => {
+    const root = new FakeDir();
+    const { fs, file } = await fileAt(root, 'data/x.txt');
+    const state = failingFile(file, { failures: 2, where: 'open' });
+    await expect(writeText(fs, 'data/x.txt', 'second')).rejects.toMatchObject({ name: 'NoModificationAllowedError' });
+    expect(state.opened).toBe(2);
+  });
+});
+
+describe('isFileLockError', () => {
+  it('knows the errors Chrome gives when something else holds or changed the file', () => {
+    expect(isFileLockError(new DOMException('x', 'NoModificationAllowedError'))).toBe(true);
+    expect(isFileLockError(new DOMException('x', 'InvalidStateError'))).toBe(true);
+  });
+
+  it('leaves other errors alone', () => {
+    expect(isFileLockError(new DOMException('x', 'NotFoundError'))).toBe(false);
+    expect(isFileLockError(new DOMException('x', 'QuotaExceededError'))).toBe(false);
+    expect(isFileLockError(new Error('disk full'))).toBe(false);
+    expect(isFileLockError(null)).toBe(false);
   });
 });

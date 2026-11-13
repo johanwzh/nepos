@@ -6,6 +6,7 @@ import { toggleMarey } from './marey-view.js';
 import { app } from './state.js';
 import { t, setLang } from '../i18n/strings.js';
 import { writeSettings } from '../project/settings.js';
+import { isFileLockError } from '../project/fs.js';
 import { renderEnturSettings } from './entur-settings.js';
 import { writeProjectName, writeSpeedLimits } from '../project/meta.js';
 import { SPEED_LIMITS } from '../core/speed-profile.js';
@@ -178,6 +179,16 @@ function closePop() {
 }
 
 // ─── Messages ───────────────────────────────────────────────────────────────
+/**
+ * What to tell the user when writing to the project folder failed. A locked file gets a hint
+ * about synced folders, the usual cause.
+ * @param {any} e
+ */
+export function failureText(e) {
+  const text = t('actionFailed', e?.message);
+  return isFileLockError(e) ? `${text} ${t('fileLockedHint')}` : text;
+}
+
 /** Show a message in a dialog. @param {string} text */
 export function showMessage(text) {
   $('msg-text').textContent = text;
@@ -197,7 +208,7 @@ export async function runAction(action, trigger = null) {
     await action();
     return true;
   } catch (e) {
-    showMessage(t('actionFailed', /** @type {Error} */ (e).message));
+    showMessage(failureText(e));
     return false;
   } finally {
     if (trigger) trigger.disabled = false;

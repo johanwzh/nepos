@@ -1,7 +1,7 @@
 // The Export page (F4): check the whole project, then write the NeTEx delivery into
 // exports/<time>/ in the project folder. Errors block the export; warnings never do.
 import { app } from './state.js';
-import { $, onRefresh, refreshAll, runAction, beforeLeave, persistSettings, showMessage, currentPage } from './shell.js';
+import { $, onRefresh, refreshAll, runAction, beforeLeave, persistSettings, showMessage, failureText, currentPage } from './shell.js';
 import { projectIssues, lineLabel } from './line-info.js';
 import { t } from '../i18n/strings.js';
 import { parseERN } from '../core/ern/parse.js';
@@ -40,7 +40,7 @@ async function exclusive(work) {
   } catch (e) {
     result = null;
     renderResults();
-    showMessage(t('actionFailed', /** @type {Error} */ (e).message));
+    showMessage(failureText(e));
   } finally {
     busy = false;
     renderExportPage();
