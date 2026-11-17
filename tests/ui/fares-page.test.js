@@ -247,3 +247,25 @@ describe('Takster: calendars and categories', () => {
     expect(q('.fr-base .fr-pick')).not.toBeNull();
   });
 });
+
+describe('Takster: the eye on a zone product', () => {
+  it('shows the discounted price in place of the base price while held, without adding a column', () => {
+    app.fareZones = { zones: [{ id: 'A:FareZone:1', name: 'Alfa', authority: 'A:Authority:A', neighbours: [] }], fetchedAt: 'x' };
+    app.fareZonesStatus = 'ok';
+    q('#fare-new').click();
+    typeIn(/** @type {HTMLInputElement} */ (q('.fr-name')), 'Sone');
+    qa('.fr-seg-btn').find((b) => b.dataset.value === 'zone')?.click();
+    q('.fr-zone-add').click();
+    typeIn(/** @type {HTMLInputElement} */ (q('.fr-step-price')), '40');
+    q('.fr-add-discount').click();
+    const cols = () => q('.fr-zone-head').children.length;
+    const before = cols();
+    q('.fare-eye').dispatchEvent(new Event('pointerdown'));
+    const input = /** @type {HTMLInputElement} */ (q('.fr-step-price'));
+    expect(input.value).toBe('20'); // 50 % of 40
+    expect(input.readOnly).toBe(true);
+    expect(cols()).toBe(before);
+    q('.fare-eye').dispatchEvent(new Event('pointerup'));
+    expect(/** @type {HTMLInputElement} */ (q('.fr-step-price')).value).toBe('40');
+  });
+});
