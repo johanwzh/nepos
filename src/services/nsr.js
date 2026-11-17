@@ -8,7 +8,7 @@ const BATCH = 50;
 
 /**
  * @typedef {{ quayId: string, publicCode: string, privateCode?: string, stopPlaceId: string, stopPlaceName: string,
- *             mode: string, lat: number | null, lon: number | null }} QuayInfo
+ *             mode: string, lat: number | null, lon: number | null, fareZoneIds?: string[] }} QuayInfo
  */
 
 /**
@@ -42,6 +42,8 @@ export async function lookupQuays(ids, { baseUrl, clientName, fetch: doFetch = (
           lat: loc?.latitude ?? null,
           lon: loc?.longitude ?? null,
           privateCode: quay.privateCode?.value ?? '',
+          // The stop place's fare zones (the tariff zone refs with FareZone in them), kept for zone products
+          fareZoneIds: (place.tariffZones?.tariffZoneRef ?? []).map((/** @type {any} */ r) => String(r.ref ?? '')).filter((/** @type {string} */ r) => /:FareZone:/.test(r)),
         });
       }
     }
