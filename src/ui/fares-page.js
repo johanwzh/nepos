@@ -10,11 +10,13 @@ import { lineState, lineLabel } from './line-info.js';
 import { selectRoute, switchTableSet } from './route-editor.js';
 import { renderMatrix } from './fare-matrix.js';
 import { showFareView } from './fare-view.js';
+import { renderZoneSection } from './fare-zone-section.js';
+import { ensureFareZones, loadCachedFareZones } from './fare-zones.js';
 import {
   currentFares, currentProduct, currentCategory, setProductDraft, setCategoryDraft, saveAllFares, discardAllFares, unsavedFareCount, stopPlaceOf, writeFaresNow,
 } from './fare-drafts.js';
 import {
-  USER_TYPES, CURRENCIES, defaultCategories, newProduct, matrixStops, squareMate, matrixStatus, signature, setPrice, unusedCategories,
+  USER_TYPES, CURRENCIES, defaultCategories, newProduct, matrixStops, squareMate, matrixStatus, signature, setPrice, unusedCategories, zoneStatus,
 } from '../core/fares.js';
 
 /** @typedef {import('../core/fares.js').FareProduct} FareProduct */
@@ -53,6 +55,8 @@ export function linkedTables(productId) {
 
 /** The worst status of a product's matrices, or 'ok'. @param {string} productId @returns {'red' | 'orange' | 'ok'} */
 function worstStatus(productId) {
+  const product = currentProduct(productId);
+  if (product?.basis === 'zone') return zoneStatus(product);
   return linkedTables(productId).reduce((w, l) => (STATUS_RANK[l.status] > STATUS_RANK[w] ? l.status : w), /** @type {'red' | 'orange' | 'ok'} */ ('ok'));
 }
 
@@ -265,7 +269,11 @@ function productEditor(main, p) {
   line(main, t('fareCalendars'), calBox, pickCal, list);
 
   // Model, coverage, purchase, currency
-  line(main, t('fareModel'), segmented([['zone', t('fareZones'), true], ['pointToPoint', t('fareStopToStop')], ['distance', t('fareDistance'), true]], p.basis, (v) => edit(id, (q) => ({ ...q, basis: /** @type {any} */ (v) }))));
+  line(main, t('fareModel'), segmented([['zone', t('fareZones')], ['pointToPoint', t('fareStopToStop')], ['distance', t('fareDistance'), true]], p.basis, (v) => {
+    // A zone ticket is time-based (90 minutes from activation) unless it already has a duration; the zones load on first use
+    if (v === 'zone') ensureFareZones();
+    edit(id, (q) => ({ ...q, basis: /** @type {any} */ (v), ...(v === 'zone' && q.minutes == null ? { coverage: /** @type {const} */ ('time'), minutes: 90 } : {}) }));
+  }));
   const coverage = [segmented([['single', t('fareSingle')], ['time', t('fareTimeBased')]], p.coverage, (v) => edit(id, (q) => ({ ...q, coverage: /** @type {any} */ (v), minutes: v === 'time' ? q.minutes ?? 60 : null })))];
   if (p.coverage === 'time') {
     const mins = /** @type {HTMLInputElement} */ (el('input', 'fr-minutes'));
@@ -323,6 +331,13 @@ function productEditor(main, p) {
 function renderMatrices(scope, productId) {
   const host = scope.querySelector('.fr-matrices') ?? scope;
   host.innerHTML = '';
+  const zoneProduct = currentProduct(productId);
+  if (zoneProduct?.basis === 'zone') {
+    if (!app.fareZones) loadCachedFareZones(); // the cache only: a fetch starts when Zones is picked or Refresh is pressed
+    const peek = peekRow ? zoneProduct.discounts.find((d) => d.id === peekRow)?.percent ?? null : null;
+    renderZoneSection(/** @type {HTMLElement} */ (host), zoneProduct, { edit: (fn, redraw) => edit(productId, fn, redraw), peekPercent: peek, tables: linkedTables(productId) });
+    return;
+  }
   const tables = linkedTables(productId);
   if (!tables.length) { host.appendChild(el('p', 'fr-note', t('fareNoTables'))); return; }
   const product = currentProduct(productId);

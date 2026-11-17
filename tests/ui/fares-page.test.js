@@ -10,6 +10,7 @@ import { parseERN } from '../../src/core/ern/parse.js';
 import { newProduct, defaultCategories, setPrice, signature } from '../../src/core/fares.js';
 import { writeRoute } from '../../src/project/routes.js';
 import { miniErn } from '../fixtures/mini-line.js';
+import { quayInfo } from '../../src/ui/quays.js';
 
 /** @type {any} */ let fs;
 const page = () => /** @type {HTMLElement} */ (document.getElementById('fares-body'));
@@ -47,9 +48,9 @@ describe('Takster: the page', () => {
     expect(f.products[0]).toMatchObject({ basis: 'pointToPoint', currency: 'NOK', baseCategoryId: f.categories[0].id });
   });
 
-  it('zone and distance are disabled; time-based shows minutes', () => {
+  it('distance is disabled; time-based shows minutes', () => {
     q('#fare-new').click();
-    expect(qa('.fr-seg-btn').filter((b) => /** @type {HTMLButtonElement} */ (b).disabled).map((b) => b.dataset.value)).toEqual(['zone', 'distance']);
+    expect(qa('.fr-seg-btn').filter((b) => /** @type {HTMLButtonElement} */ (b).disabled).map((b) => b.dataset.value)).toEqual(['distance']);
     expect(q('.fr-minutes')).toBeNull();
     qa('.fr-seg-btn').find((b) => b.dataset.value === 'time')?.click();
     expect(q('.fr-minutes')).not.toBeNull();
@@ -137,5 +138,88 @@ describe('Takster: the linked matrices', () => {
     expect(/** @type {HTMLInputElement} */ (qa('.fm-in')[0]).value).toBe('13');
     q('.fare-eye').dispatchEvent(new Event('pointerup'));
     expect(/** @type {HTMLInputElement} */ (qa('.fm-in')[0]).value).toBe('25');
+  });
+});
+
+describe('Takster: zone products', () => {
+  const zone = (/** @type {string} */ id, /** @type {string} */ name, /** @type {string} */ authority) => ({ id, name, authority, neighbours: [] });
+  const ZONES = [zone('A:FareZone:1', 'Alfa', 'A:Authority:A'), zone('A:FareZone:2', 'Beta', 'A:Authority:A'), zone('B:FareZone:3', 'Gamma', 'B:Authority:B')];
+  const pickZone = () => qa('.fr-seg-btn').find((b) => b.dataset.value === 'zone')?.click();
+  const newZone = () => { q('#fare-new').click(); typeIn(/** @type {HTMLInputElement} */ (q('.fr-name')), 'Sone'); pickZone(); };
+  const tick = (/** @type {string} */ id) => { const cb = /** @type {HTMLInputElement} */ (q(`.fr-zone-list input[value="${id}"]`)); cb.checked = !cb.checked; cb.dispatchEvent(new Event('change', { bubbles: true })); };
+
+  beforeEach(() => {
+    quayInfo.clear();
+    app.fareZones = { zones: ZONES, fetchedAt: '2026-11-17T10:00:00Z' };
+    app.fareZonesStatus = 'ok';
+    app.fareDrafts = new Map();
+    setPage('edit'); setPage('fares');
+  });
+
+  it('zone is enabled and picking it makes the product 90 minutes', () => {
+    newZone();
+    expect(qa('.fr-seg-btn').filter((b) => /** @type {HTMLButtonElement} */ (b).disabled).map((b) => b.dataset.value)).toEqual(['distance']);
+    expect(/** @type {HTMLInputElement} */ (q('.fr-minutes')).value).toBe('90');
+    expect(q('.fr-zone-list')).not.toBeNull();
+    expect(q('.fr-matrix')).toBeNull();
+  });
+
+  it('starts with the authority whose zones hold most of the project quays', () => {
+    quayInfo.set('NSR:Quay:1', /** @type {any} */ ({ fareZoneIds: ['B:FareZone:3'] }));
+    quayInfo.set('NSR:Quay:2', /** @type {any} */ ({ fareZoneIds: ['B:FareZone:3'] }));
+    quayInfo.set('NSR:Quay:3', /** @type {any} */ ({ fareZoneIds: ['A:FareZone:1'] }));
+    newZone();
+    expect(/** @type {HTMLSelectElement} */ (q('.fr-zone-authority')).value).toBe('B:Authority:B');
+    expect(qa('.fr-zone-list input[value]').map((i) => /** @type {HTMLInputElement} */ (i).value)).toEqual(['B:FareZone:3']);
+  });
+
+  it('saves ticked zones and steps to data/fares.json', async () => {
+    newZone();
+    expect(/** @type {HTMLSelectElement} */ (q('.fr-zone-authority')).value).toBe('A:Authority:A');
+    tick('A:FareZone:1'); tick('A:FareZone:2');
+    q('.fr-zone-add').click();
+    typeIn(/** @type {HTMLInputElement} */ (q('.fr-step-price[data-step="1"]')), '45');
+    q('.fr-zone-add').click();
+    typeIn(/** @type {HTMLInputElement} */ (q('.fr-step-price[data-step="2"]')), '70,5');
+    q('.ce-save').click();
+    await flush(); await flush();
+    const p = (await saved()).products[0];
+    expect(p).toMatchObject({ basis: 'zone', coverage: 'time', minutes: 90, zoneAuthority: 'A:Authority:A', zoneSteps: [45, 70.5] });
+    expect(p.zones).toEqual([{ id: 'A:FareZone:1', name: 'Alfa' }, { id: 'A:FareZone:2', name: 'Beta' }]);
+  });
+
+  it('asks before changing the authority and then clears the zones', () => {
+    newZone();
+    tick('A:FareZone:1');
+    const sel = /** @type {HTMLSelectElement} */ (q('.fr-zone-authority'));
+    window.confirm = vi.fn(() => false);
+    sel.value = 'B:Authority:B'; sel.dispatchEvent(new Event('change'));
+    expect(window.confirm).toHaveBeenCalled();
+    expect([...app.fareDrafts.values()].find((d) => d.kind === 'product')?.value.zones).toHaveLength(1);
+    window.confirm = vi.fn(() => true);
+    sel.value = 'B:Authority:B'; sel.dispatchEvent(new Event('change'));
+    const draft = [...app.fareDrafts.values()].find((d) => d.kind === 'product');
+    expect(draft?.value).toMatchObject({ zoneAuthority: 'B:Authority:B', zones: [] });
+  });
+
+  it('shows an empty step as missing and the navigator dot as red', () => {
+    newZone();
+    tick('A:FareZone:1');
+    q('.fr-zone-add').click();
+    expect(q('.fr-step-price').classList.contains('fm-missing')).toBe(true);
+    expect(q('.ce-item.active .fr-red')).not.toBeNull();
+    typeIn(/** @type {HTMLInputElement} */ (q('.fr-step-price')), '40');
+    expect(q('.fr-step-price').classList.contains('fm-missing')).toBe(false);
+  });
+
+  it('with no cache and a failing fetch, shows that the zones could not be fetched', async () => {
+    app.fareZones = null; app.fareZonesStatus = 'idle';
+    localStorage.clear();
+    vi.stubGlobal('fetch', async () => { throw new Error('offline'); });
+    newZone();
+    await flush(); await flush(); await flush();
+    expect(app.fareZonesStatus).toBe('failed');
+    expect(q('.fr-zone-status').textContent).toContain('kunne ikke hentes');
+    vi.unstubAllGlobals();
   });
 });
