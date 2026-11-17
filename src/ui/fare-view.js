@@ -12,9 +12,8 @@ import { isRouteReadOnly } from './route-editor.js';
 import { mareyOn, toggleMarey } from './marey-view.js';
 import { renderMatrix, fillEmpty } from './fare-matrix.js';
 import { currentFares, currentProduct, setProductDraft, saveAllFares, stopPlaceOf } from './fare-drafts.js';
-import { matrixStops, squareMate, matrixStatus, signature, requiredCells, setPrice, zoneCount, stepPrice } from '../core/fares.js';
+import { matrixStops, squareMate, matrixStatus, signature, requiredCells, setPrice } from '../core/fares.js';
 import { quayInfo } from './quays.js';
-import { neighbourMap } from './fare-zones.js';
 
 /** @typedef {import('../core/fares.js').FareProduct} FareProduct */
 
@@ -238,7 +237,7 @@ function priceColumn(/** @type {any[]} */ stops) {
   const rows = stops.filter((s) => !s.isDwellArr && s.stopId);
   if (!rows.length) return null;
   const first = rows[0].stopId;
-  if (product.basis === 'zone') return zoneColumn(product, stops, rows);
+  if (product.basis === 'zone') return zoneColumn(product, stops);
   const stopsForMatrix = rows.map((s) => ({ stopId: s.stopId, name: s.name }));
   const m = matrixFor(product.id);
   const cells = stops.map((s, i) => {
@@ -254,33 +253,24 @@ function priceColumn(/** @type {any[]} */ stops) {
 }
 
 /**
- * A zone product's columns: Zone (the stop's fare zone among the product's, as ERN's Sone column) and Kr (the price of the number
- * of zones from the first stop, counted over the zones' neighbours). Red when the stop is in none of the product's zones; "…"
- * until the stop's zones (or Entur's zone list) are known. A waiting stop's arrival row shows what its departure row does.
- * @param {FareProduct} product @param {any[]} stops @param {any[]} rows
+ * A zone product's column: the zone of each stop among the product's (name; the id in the tooltip), in the place of Kr. Red when
+ * the stop is in none of the product's zones; "…" until the stop's zones (or Entur's zone list) are known. A waiting stop's
+ * arrival row shows what its departure row does. @param {FareProduct} product @param {any[]} stops
  */
-function zoneColumn(product, stops, rows) {
+function zoneColumn(product, stops) {
   const mine = new Map((product.zones ?? []).map((z) => [z.id, z.name]));
   /** @param {string} id @returns {string[] | null} */
   const zonesOf = (id) => { const info = quayInfo.get(id); return info ? (info.fareZoneIds ?? []).filter((z) => mine.has(z)) : null; };
-  const neighbours = neighbourMap();
   const known = !!app.fareZones;
-  const from = zonesOf(rows[0].stopId);
-  const price = (/** @type {number} */ n) => { const v = stepPrice(product, n); return v == null ? '' : Number.isInteger(v) ? String(v) : v.toFixed(2); };
-  const unknown = { text: '…', red: false };
-  const zoneCells = [], krCells = [];
-  stops.forEach((s, i) => {
+  const cells = stops.map((s, i) => {
     const sid = s.isDwellArr ? stops[i + 1]?.stopId : s.stopId;
-    if (!sid) { zoneCells.push(null); krCells.push(null); return; }
+    if (!sid) return null;
     const to = zonesOf(sid);
-    if (!known || !from || !to) { zoneCells.push(unknown); krCells.push(unknown); return; }
-    if (!to.length) { zoneCells.push({ text: '', red: true }); krCells.push({ text: '', red: true }); return; }
-    zoneCells.push({ text: to.map((z) => mine.get(z) || z.split(':').pop()).join(' / '), red: false, title: to.join(', ') });
-    const n = from.length && (sid === rows[0].stopId ? 1 : zoneCount(from, to, neighbours));
-    krCells.push(n ? { text: price(n), red: false } : { text: '', red: true });
+    if (!known || !to) return { text: '…', red: false };
+    if (!to.length) return { text: '', red: true };
+    return { text: to.map((z) => mine.get(z) || z.split(':').pop()).join(' / '), red: false, title: to.join(', ') };
   });
-  return { title: `${product.name} · ${t('fareZoneKrHint')}`, head: product.currency === 'NOK' ? t('farePriceCol') : product.currency, orange: false, cells: krCells, open: () => showFareView(product.id),
-    zone: { head: t('fareZoneCol'), title: t('fareZoneColHint'), cells: zoneCells } };
+  return { title: `${product.name} · ${t('fareZoneColHint')}`, head: t('fareZoneCol'), orange: false, wide: true, cells, open: () => showFareView(product.id) };
 }
 
 /** Wire the view once: redraw with the table, and give the grid its Kr column. */
