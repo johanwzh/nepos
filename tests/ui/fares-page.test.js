@@ -223,3 +223,25 @@ describe('Takster: zone products', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('Takster: calendars and categories', () => {
+  it('keeps the calendar list open while calendars are ticked, and closes it on an outside click', () => {
+    q('#fare-new').click();
+    q('#fare-cal-select').click();
+    expect(q('.fr-checks').hidden).toBe(false);
+    const cb = /** @type {HTMLInputElement} */ (q('.fr-checks input'));
+    cb.checked = true; cb.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(q('.fr-checks').hidden).toBe(false);
+    document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    expect(q('.fr-checks').hidden).toBe(true);
+  });
+
+  it('the base category has no select while it is set (remove it to change), and a discount group always ends in "+ Add category"', () => {
+    q('#fare-new').click();
+    expect(q('.fr-base .fr-pick')).toBeNull();
+    q('.fr-add-discount').click();
+    expect(q('.fr-disc .fr-pick option').textContent).toContain('Legg til kategori');
+    q('.fr-base .cal-chip-x').click();
+    expect(q('.fr-base .fr-pick')).not.toBeNull();
+  });
+});
