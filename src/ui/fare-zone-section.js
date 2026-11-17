@@ -100,15 +100,13 @@ export function renderZoneSection(host, p, { edit, tables, peekPercent }) {
   }
   host.appendChild(list);
 
-  // 4. The price per number of zones: a small table, the base category's price per step (the discount prices while the eye is held)
+  // 4. The price per number of zones: a small table, the base category's price per step (the discounted price in the same cells while an eye is held)
   const steps = p.zoneSteps ?? [];
   const f = currentFares();
-  const shown = peekPercent == null ? [] : p.discounts.filter((d) => d.percent === peekPercent && d.categoryIds.length);
   host.appendChild(el('div', 'fr-sub', t('fareZonePrices')));
   const table = el('table', 'fr-zone-steps');
   const head = el('tr', 'fr-zone-head');
   head.append(el('th', '', t('fareZonesLabel')), el('th', '', f.categories.find((c) => c.id === p.baseCategoryId)?.name || t('fareBaseLabel')));
-  for (const d of shown) head.appendChild(el('th', '', d.categoryIds.map((id) => f.categories.find((c) => c.id === id)?.name ?? '').filter(Boolean).join(', ')));
   head.appendChild(el('th', '', ''));
   table.appendChild(head);
   steps.forEach((price, i) => {
@@ -119,7 +117,9 @@ export function renderZoneSection(host, p, { edit, tables, peekPercent }) {
     const input = /** @type {HTMLInputElement} */ (el('input', `fr-step-price${price == null ? ' fm-missing' : ''}`));
     input.setAttribute('inputmode', 'decimal');
     input.dataset.step = String(n);
-    input.value = price == null ? '' : String(price);
+    // While an eye is held, the discounted price shows in place of the base price (read-only), as in the matrix
+    input.value = price == null ? '' : String(peekPercent == null ? price : derivedPrice(price, peekPercent));
+    if (peekPercent != null) { input.readOnly = true; input.classList.add('fm-peek'); }
     input.addEventListener('keydown', (e) => e.stopPropagation());
     input.addEventListener('input', () => {
       const v = input.value.trim() === '' ? NaN : Number(input.value.replace(',', '.'));
@@ -129,11 +129,6 @@ export function renderZoneSection(host, p, { edit, tables, peekPercent }) {
     });
     td.appendChild(input);
     tr.appendChild(td);
-    for (const d of shown) {
-      const dt = el('td', 'fr-zone-derived', price == null ? '' : String(derivedPrice(price, d.percent)));
-      dt.dataset.row = d.id;
-      tr.appendChild(dt);
-    }
     const rt = el('td', 'fr-zone-x');
     if (last) {
       const rm = el('button', 'cal-chip-x fr-rm', '×');
