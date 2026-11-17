@@ -960,11 +960,9 @@ table#tbl { border-collapse: collapse; table-layout: fixed; }
 /* The Kr column (backlog 125) sits between the + column and the stop name, which moves right of it */
 .cw-kr { width: 44px; min-width: 44px; max-width: 44px; text-align: right; padding-right: 6px; font-variant-numeric: tabular-nums; background: var(--bg-hdr, #f3f3f3); }
 .has-kr .g-sticky1 { left: 64px; }
-/* A zone product's Zone column (ERN's Sone) sits before the Kr column */
-.cw-zone { width: 90px; min-width: 90px; max-width: 90px; text-align: left; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; background: var(--bg-hdr, #f3f3f3); }
-.cw-zone.kr-red { background: color-mix(in srgb, var(--g-dec-c, red) 22%, var(--bg-hdr, #f3f3f3)); }
-.has-zone .cw-kr.g-sticky-price { left: 110px; }
-.has-zone .g-sticky1 { left: 154px; }
+/* A zone product shows its zone names in this column instead of prices */
+.cw-kr.cw-kr-wide { width: 100px; min-width: 100px; max-width: 100px; text-align: left; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.has-kr-wide .g-sticky1 { left: 120px; }
 .cw-kr.kr-orange { background: color-mix(in srgb, orange 22%, var(--bg-hdr, #f3f3f3)); }
 .cw-kr.kr-red { background: color-mix(in srgb, var(--g-dec-c, red) 22%, var(--bg-hdr, #f3f3f3)); }
 /* The stop column sits right after the 20px insert column (Nepos 2 has no price column). The header rows'

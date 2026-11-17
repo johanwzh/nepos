@@ -21,7 +21,6 @@ const cats = defaultCategories({ adult: 'Voksen', child: 'Barn', senior: 'Honnø
 const view = () => /** @type {HTMLElement} */ (document.getElementById('fare-view'));
 const qa = (/** @type {string} */ sel) => /** @type {HTMLElement[]} */ ([...view().querySelectorAll(sel)]);
 const typeIn = (/** @type {HTMLInputElement} */ i, /** @type {string} */ v) => { i.value = v; i.dispatchEvent(new Event('change', { bubbles: true })); };
-const zoneCells = () => [...document.querySelectorAll('#tbl .g-row-stop .cw-zone')].map((c) => c.textContent);
 const krCells = () => [...document.querySelectorAll('#tbl .g-row-stop .cw-kr')].map((c) => c.textContent);
 const names = ['A', 'B', 'C', 'D'];
 
@@ -152,7 +151,7 @@ describe('the Kr column', () => {
   });
 });
 
-describe('the Zone and Kr columns of a zone product', () => {
+describe('the zone column of a zone product', () => {
   const zoneProduct = () => ({ ...newProduct('Sone', cats), basis: /** @type {const} */ ('zone'), coverage: /** @type {const} */ ('time'), minutes: 90,
     zones: [{ id: 'A:FareZone:1', name: 'A' }, { id: 'A:FareZone:2', name: 'B' }], zoneSteps: [45, 70] });
   const inZone = (/** @type {string} */ id, /** @type {string[]} */ zones) => quayInfo.set(id, /** @type {any} */ ({ quayId: id, fareZoneIds: zones }));
@@ -161,34 +160,32 @@ describe('the Zone and Kr columns of a zone product', () => {
     app.fareZones = { zones: [{ id: 'A:FareZone:1', name: 'A', authority: 'A:Authority:1', neighbours: ['A:FareZone:2'] }, { id: 'A:FareZone:2', name: 'B', authority: 'A:Authority:1', neighbours: ['A:FareZone:1'] }], fetchedAt: 'x' };
   });
 
-  it('shows the stop zone in a Zone column and the price of the zones travelled in the Kr column', () => {
+  it('shows the stop zone name in place of the Kr column, with no price', () => {
     inZone('q1', ['A:FareZone:1']); inZone('q2', ['A:FareZone:1']); inZone('q3', ['A:FareZone:2']);
     give(zoneProduct());
-    expect(zoneCells()).toEqual(['A', 'A', 'B']);
-    expect(krCells()).toEqual(['45', '45', '70']);
-    expect(document.querySelector('#tbl.has-zone')).not.toBeNull();
+    expect(krCells()).toEqual(['A', 'A', 'B']);
+    expect(document.querySelectorAll('#tbl .cw-zone')).toHaveLength(0);
+    expect(document.querySelector('#tbl.has-kr-wide')).not.toBeNull();
   });
 
-  it('marks a stop outside the product zones as red in both columns', () => {
+  it('marks a stop outside the product zones as red', () => {
     inZone('q1', ['A:FareZone:1']); inZone('q2', ['A:FareZone:1']); inZone('q3', ['Z:FareZone:9']);
     give(zoneProduct());
-    expect(zoneCells()[2]).toBe('');
     expect(krCells()[2]).toBe('');
-    expect(document.querySelectorAll('#tbl .g-row-stop .cw-zone.kr-red, #tbl .g-row-stop .cw-kr.kr-red')).toHaveLength(2);
+    expect(document.querySelectorAll('#tbl .g-row-stop .cw-kr.kr-red')).toHaveLength(1);
   });
 
   it('shows … for a quay that is not looked up yet', () => {
     inZone('q1', ['A:FareZone:1']);
     give(zoneProduct());
-    expect(zoneCells()).toEqual(['A', '…', '…']);
+    expect(krCells()).toEqual(['A', '…', '…']);
   });
 
   it('gives the arrival row of a waiting stop the zone of its departure row', () => {
     inZone('q1', ['A:FareZone:1']); inZone('q2', ['A:FareZone:2']);
     loadGrid({ stops: [stop('A', 'q1'), { ...stop('B', 'q2'), isDwellArr: true }, stop('B', 'q2')], cols: [col(['0700', '0710', '0715'])] });
     give(zoneProduct());
-    expect(zoneCells()).toEqual(['A', 'B', 'B']);
-    expect(krCells()).toEqual(['45', '70', '70']);
+    expect(krCells()).toEqual(['A', 'B', 'B']);
   });
 
   it('shows that a zone product has no matrix in the fares view', () => {

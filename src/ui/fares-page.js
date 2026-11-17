@@ -310,7 +310,7 @@ function productEditor(main, p) {
       pct, el('span', 'fr-hint-text', '%'), eye, rm);
     main.appendChild(row);
   }
-  const addRow = el('button', 'fr-link fr-add-discount', `+ ${t('fareAddDiscount')}`);
+  const addRow = el('button', 'pop-btn fr-add-discount', `+ ${t('fareAddDiscount')}`);
   addRow.addEventListener('click', () => edit(id, (q) => ({ ...q, discounts: [...q.discounts, { id: crypto.randomUUID(), categoryIds: [], percent: 50 }] })));
   main.appendChild(addRow);
 
