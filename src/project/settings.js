@@ -9,6 +9,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   geocoderUrl: 'https://api.entur.io/geocoder/v3',
   stopPlacesUrl: 'https://api.entur.io/stop-places/v1/read',
   exportAsZip: true,
+  /** write the fare products into the export (_fares.xml); opt-in */
+  exportFares: false,
   /** show the Quays' private codes beside the stop names (View menu) */
   showPrivateCode: false,
   // The map (2.3): a MapLibre style URL; empty = OpenFreeMap Positron / Dark (core/map-style.js).
@@ -63,6 +65,7 @@ export async function readSettings(fs) {
     }
   }
   if (typeof settings.showPrivateCode !== 'boolean') settings.showPrivateCode = DEFAULT_SETTINGS.showPrivateCode;
+  if (typeof settings.exportFares !== 'boolean') settings.exportFares = DEFAULT_SETTINGS.exportFares;
   if (typeof settings.autoRoute !== 'boolean') settings.autoRoute = DEFAULT_SETTINGS.autoRoute;
   if (typeof settings.exportAsZip !== 'boolean') {
     settings.exportAsZip = DEFAULT_SETTINGS.exportAsZip;

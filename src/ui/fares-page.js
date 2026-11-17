@@ -1,7 +1,7 @@
 // Takster (backlog 125, design 2026-11-09 §5): fare products and rider categories. The page is the editor with a navigator on
 // the right (no list). A product: name, calendars, fare model, coverage, purchase timing, currency, categories (the base and
 // discount rows) and one price matrix for each table set that has the product (#TAK in the line file). Edits live in
-// app.fareDrafts until Save (fare-drafts.js). Nothing is exported to NeTEx yet (backlog 131).
+// app.fareDrafts until Save (fare-drafts.js). Fare products go into the export when Include fares is ticked (export/fares-export).
 import { app } from './state.js';
 import { onRefresh, currentPage, setPage, refreshAll } from './shell.js';
 import { t } from '../i18n/strings.js';
@@ -225,7 +225,7 @@ function chipPicker(p, ids, { rowId = '', onRemove, onAdd }) {
 /** @param {HTMLElement} main @param {FareProduct} p */
 function productEditor(main, p) {
   const id = p.id;
-  main.appendChild(el('div', 'fr-note', t('faresNotExported')));
+  main.appendChild(el('div', 'fr-note', t('faresExportHint')));
   // Name · Delete
   const head = el('div', 'ce-head');
   const name = /** @type {HTMLInputElement} */ (el('input', 'ce-name fr-name'));
@@ -413,7 +413,7 @@ export function renderFaresPage() {
   if (key?.startsWith('p:')) { const p = currentProduct(key.slice(2)); if (p) { productEditor(main, p); main.appendChild(footer(key)); } }
   else if (key?.startsWith('c:')) { const c = currentCategory(key.slice(2)); if (c) { categoryEditor(main, c); main.appendChild(footer(key)); } }
   else {
-    main.appendChild(el('p', 'fr-note', t('faresNotExported')));
+    main.appendChild(el('p', 'fr-note', t('faresExportHint')));
     main.appendChild(el('p', 'fr-empty', t('fareNoProducts')));
     const add = el('button', 'fr-link', `+ ${t('fareNew')}`);
     add.id = 'fare-new-empty';

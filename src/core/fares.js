@@ -1,6 +1,6 @@
 // Fare products and price matrices (backlog 125, design 2026-11-09): rider categories, fare products with a price per
 // directed stop pair, and what a table set's matrix looks like (staircase or square) and whether it is complete.
-// Pure logic; the page and the editor's view live in ui/. Not exported to NeTEx yet (backlog 131).
+// Pure logic; the page and the editor's view live in ui/. Exported by core/netex/fares.js.
 
 /** @typedef {{ id: string, name: string, userType: string, minAge: number | null, maxAge: number | null }} RiderCategory */
 /** @typedef {{ id: string, categoryIds: string[], percent: number }} DiscountRow */

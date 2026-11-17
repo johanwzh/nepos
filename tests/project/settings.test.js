@@ -92,3 +92,14 @@ describe('exportAsZip setting', () => {
     expect(recovered).toBe(true);
   });
 });
+
+describe('exportFares setting', () => {
+  it('is off by default, keeps a stored choice and resets a value that is not true or false', async () => {
+    expect((await readSettings(createMemoryFs())).settings.exportFares).toBe(false);
+    const fs = createMemoryFs();
+    await writeJson(fs, 'private/settings.json', { exportFares: true });
+    expect((await readSettings(fs)).settings.exportFares).toBe(true);
+    await writeJson(fs, 'private/settings.json', { exportFares: 'yes' });
+    expect((await readSettings(fs)).settings.exportFares).toBe(false);
+  });
+});

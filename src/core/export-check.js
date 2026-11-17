@@ -24,6 +24,7 @@ import { hubState } from './interchanges/hub.js';
 import { proposals } from './interchanges/proposals.js';
 import { networkIsValid, duplicateCodes } from './networks.js';
 import { setSubmodeProblem } from './set-own.js';
+import { matrixStops, squareMate, requiredCells, matrixStatus, pairKey } from './fares.js';
 
 /** Every code the check can give; each has a text 'chk:<code>' in both languages. */
 export const CHECK_CODES = [
@@ -34,6 +35,7 @@ export const CHECK_CODES = [
   'route-changed-on-disk', 'org-alias-missing', 'no-submode', 'speed-over', 'speed-limit-high', 'dest-missing', 'vehicle-train-empty', 'vehicle-compound-empty', 'vehicle-ref-missing', 'dest-last-dropped', 'dest-via-text', 'dest-unserved', 'dest-not-on-route', 'vehicle-mode',
   'link-missing', 'link-imported', 'hub-lost', 'hub-stale', 'hub-missing-feeder', 'vehicle-limit', 'vehicle-limit-close', 'vehicle-route-check', 'tripno-overflow', 'tripno-parity', 'tripno-duplicate',
   'network-authority-mismatch', 'network-code-duplicate', 'network-copies-differ', 'set-submode', 'set-operator',
+  'fares-unreadable', 'fare-price-missing', 'fare-not-accepted', 'fare-product-missing', 'fare-zones-empty', 'fare-no-base-price',
 ];
 
 /**
@@ -65,12 +67,13 @@ const minutes = (cell) => (cell.dayOffset || 0) * 1440 + Number(cell.time.slice(
  *           calendars: import('./calendars.js').Calendar[], calendarsProblem?: '' | 'unreadable',
  *           quayInfo: Map<string, any>, changedOnDisk?: string[], speedLimits?: Record<string, number> | null,
  *           vehicles?: { name: string, transportMode?: string }[], links?: Map<string, import('../project/links-store.js').LineLinks>,
- *           hubLines?: () => { code: string, rs: any }[], groups?: { code: string }[] }} input
+ *           hubLines?: () => { code: string, rs: any }[], groups?: { code: string }[],
+ *           fares?: import('./fares.js').Fares | null, faresProblem?: '' | 'unreadable', stopPlaceOf?: (s: { stopId: string, name: string }) => string }} input
  *   vehicles: the project's (a trip's vehicle must run the line's mode); links: each line's routed links (2.6);
  *   hubLines: the exported lines a Knutepunkt's feeders come from (default: `routes`)
  * @returns {CheckIssue[]} errors first, then warnings
  */
-export function checkForExport({ routes, orgs, register, orgMode, codespace, orgsProblem, brandings, brandingsProblem = '', calendars = [], calendarsProblem = '', quayInfo, changedOnDisk = [], speedLimits = null, vehicles = [], links = undefined, hubLines = undefined, groups = [] }) {
+export function checkForExport({ routes, orgs, register, orgMode, codespace, orgsProblem, brandings, brandingsProblem = '', calendars = [], calendarsProblem = '', quayInfo, changedOnDisk = [], speedLimits = null, vehicles = [], links = undefined, hubLines = undefined, groups = [], fares = null, faresProblem = '', stopPlaceOf = (s) => s.name }) {
   /** @type {CheckIssue[]} */
   const issues = [];
   /** @param {'error' | 'warning'} level @param {string} code @param {Partial<CheckIssue>} [extra] */
@@ -136,6 +139,7 @@ export function checkForExport({ routes, orgs, register, orgMode, codespace, org
     const normal = SPEED_LIMITS[m];
     if (modesUsed.has(m) && normal && v > normal * HIGH_LIMIT) add('warning', 'speed-limit-high', { detail: `${m}: ${v} km/h` });
   }
+  if (fares || faresProblem) checkFares({ routes, fares, faresProblem, stopPlaceOf, add });
 
   return [...issues.filter((i) => i.level === 'error'), ...issues.filter((i) => i.level === 'warning')];
 }
@@ -491,4 +495,41 @@ function checkVehicleLimits(code, rs, vehicles, lineLinks, { quayInfo, add }) {
   }
   for (const x of found.values()) add(x.level, x.code, { route: code, detail: `${x.detail}|${x.trips.size}`, where: x.where });
   if (toCheck.size) add('warning', 'vehicle-route-check', { route: code, detail: String(toCheck.size) });
+}
+
+/**
+ * The fare products a delivery with fares writes: a price for every required stop pair, accepted matrices, products that exist,
+ * zones with a price for every step. Only products applied to an exported table set are checked (a zone product that is
+ * started but not applied is checked too).
+ * @param {{ routes: { code: string, rs: any }[], fares: import('./fares.js').Fares | null, faresProblem: string, stopPlaceOf: (s: { stopId: string, name: string }) => string,
+ *           add: (level: 'error' | 'warning', code: string, extra?: Partial<CheckIssue>) => void }} input
+ */
+function checkFares({ routes, fares, faresProblem, stopPlaceOf, add }) {
+  if (faresProblem === 'unreadable' || !fares) { if (faresProblem === 'unreadable') add('error', 'fares-unreadable'); return; }
+  /** @type {Set<string>} */ const checked = new Set();
+  /** @param {import('./fares.js').FareProduct} p */
+  function checkProduct(p) {
+    if (checked.has(p.id)) return;
+    checked.add(p.id);
+    if (!fares?.categories.some((c) => c.id === p.baseCategoryId)) add('error', 'fare-no-base-price', { detail: p.name });
+    if (p.basis === 'zone' && (!(p.zones ?? []).length || !(p.zoneSteps ?? []).length || (p.zoneSteps ?? []).some((v) => v == null))) add('error', 'fare-zones-empty', { detail: p.name });
+  }
+  for (const { code, rs } of routes) {
+    if (!rs) continue;
+    for (const set of rs.tableSets ?? []) for (const id of set.fareIds ?? []) {
+      const p = fares.products.find((x) => x.id === id);
+      if (!p) { add('warning', 'fare-product-missing', { route: code, detail: `${id} · ${code}` }); continue; }
+      checkProduct(p);
+      if (p.basis !== 'pointToPoint') continue;
+      const stops = matrixStops(rs, set);
+      const m = squareMate(rs, set, stopPlaceOf);
+      const mate = m && (m.fareIds ?? []).includes(id) ? matrixStops(rs, m) : null;
+      if (mate && set.direction === 'inbound') continue; // a square pair is checked once, as its outbound set
+      const status = matrixStatus(p, stops, `${code}|${set.uid}`, mate);
+      const detail = `${p.name} · ${code} ${set.name}`;
+      if (status === 'red') add('error', 'fare-price-missing', { route: code, detail });
+      else if (status === 'orange') add('warning', 'fare-not-accepted', { route: code, detail });
+    }
+  }
+  for (const p of fares.products) if (p.basis === 'zone' && ((p.zones ?? []).length || (p.zoneSteps ?? []).length)) checkProduct(p);
 }

@@ -1,6 +1,6 @@
 // Fares (backlog 125): the project's rider categories and fare products, in data/fares.json. A product holds its price per
 // directed stop pair and the stop signature each matrix was last accepted for (core/fares.js). Table sets point to products
-// with #TAK in the line file. A new optional file: a project without it simply has no fares. Not exported to NeTEx yet (131).
+// with #TAK in the line file. A new optional file: a project without it simply has no fares. Exported to _fares.xml when the Export page's Include fares is ticked.
 import { FARES_FILE, writeJsonBackedUp } from './layout.js';
 import { readText } from './fs.js';
 import { normalizeFares } from '../core/fares.js';

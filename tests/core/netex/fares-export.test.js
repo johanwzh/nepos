@@ -16,7 +16,7 @@ const uid = (/** @type {number} */ n) => `5f0c2e1a-1111-4aaa-8bbb-${String(n).pa
 function ern(fareIds = ['p1'], stops = ['NSR:Quay:1', 'NSR:Quay:2']) {
   const out = ['#LEV;T;TST', '#RUT;-1;1;Linje;;1;', '#SEK;NOG:Authority:aaaaaaaaaa1;F;1;0;0;0', '#SEK;NOG:Operator:bbbbbbbbbb2;B;0;1;0;0', '#TRM;water;localCarFerry', '#DST;1;B;'];
   [['Fram', 'outbound', stops], ['Tilbake', 'inbound', [...stops].reverse()]].forEach(([name, dir, list], i) => {
-    out.push(`#TRA;${name};${dir}`, ...fareIds.map((id) => `#TAK;${id}`), `#UID;${uid(i + 1)}`, '#PER;;;;;;', '#KAL;h1', '#TAB;0;;;;', '#TUR;0;D;0;0;0;0', `#UID;${uid(10 + i)}`);
+    out.push(`#TRA;${name};${dir}`, `#UID;${uid(i + 1)}`, ...fareIds.map((id) => `#TAK;${id}`), '#PER;;;;;;', '#KAL;h1', '#TAB;0;;;;', '#TUR;0;D;0;0;0;0', `#UID;${uid(10 + i)}`);
     /** @type {string[]} */ (list).forEach((s, k) => out.push(`#TRL;${k};${s};${s.slice(-1) === '1' ? 'Oanes' : s.slice(-1) === '2' ? 'Lauvvik' : 'Mellom'};0;-1;-1;-1;0;-1`, `#TRC;0;0${7 + k}00;0;0;0;0;0`));
     out.push('#DSK;0;0;;1');
   });
