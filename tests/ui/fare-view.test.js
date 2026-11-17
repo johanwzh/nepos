@@ -164,7 +164,7 @@ describe('the Zone and Kr columns of a zone product', () => {
   it('shows the stop zone in a Zone column and the price of the zones travelled in the Kr column', () => {
     inZone('q1', ['A:FareZone:1']); inZone('q2', ['A:FareZone:1']); inZone('q3', ['A:FareZone:2']);
     give(zoneProduct());
-    expect(zoneCells()).toEqual(['1', '1', '2']);
+    expect(zoneCells()).toEqual(['A', 'A', 'B']);
     expect(krCells()).toEqual(['45', '45', '70']);
     expect(document.querySelector('#tbl.has-zone')).not.toBeNull();
   });
@@ -180,14 +180,14 @@ describe('the Zone and Kr columns of a zone product', () => {
   it('shows … for a quay that is not looked up yet', () => {
     inZone('q1', ['A:FareZone:1']);
     give(zoneProduct());
-    expect(zoneCells()).toEqual(['1', '…', '…']);
+    expect(zoneCells()).toEqual(['A', '…', '…']);
   });
 
   it('gives the arrival row of a waiting stop the zone of its departure row', () => {
     inZone('q1', ['A:FareZone:1']); inZone('q2', ['A:FareZone:2']);
     loadGrid({ stops: [stop('A', 'q1'), { ...stop('B', 'q2'), isDwellArr: true }, stop('B', 'q2')], cols: [col(['0700', '0710', '0715'])] });
     give(zoneProduct());
-    expect(zoneCells()).toEqual(['1', '2', '2']);
+    expect(zoneCells()).toEqual(['A', 'B', 'B']);
     expect(krCells()).toEqual(['45', '70', '70']);
   });
 

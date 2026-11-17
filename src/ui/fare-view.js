@@ -275,12 +275,12 @@ function zoneColumn(product, stops, rows) {
     const to = zonesOf(sid);
     if (!known || !from || !to) { zoneCells.push(unknown); krCells.push(unknown); return; }
     if (!to.length) { zoneCells.push({ text: '', red: true }); krCells.push({ text: '', red: true }); return; }
-    zoneCells.push({ text: to.map((z) => z.split(':').pop()).join('/'), red: false, title: to.map((z) => mine.get(z) || z).join(', ') });
+    zoneCells.push({ text: to.map((z) => mine.get(z) || z.split(':').pop()).join(' / '), red: false, title: to.join(', ') });
     const n = from.length && (sid === rows[0].stopId ? 1 : zoneCount(from, to, neighbours));
     krCells.push(n ? { text: price(n), red: false } : { text: '', red: true });
   });
-  return { title: product.name, head: product.currency === 'NOK' ? t('farePriceCol') : product.currency, orange: false, cells: krCells, open: () => showFareView(product.id),
-    zone: { head: t('fareZoneCol'), cells: zoneCells } };
+  return { title: `${product.name} · ${t('fareZoneKrHint')}`, head: product.currency === 'NOK' ? t('farePriceCol') : product.currency, orange: false, cells: krCells, open: () => showFareView(product.id),
+    zone: { head: t('fareZoneCol'), title: t('fareZoneColHint'), cells: zoneCells } };
 }
 
 /** Wire the view once: redraw with the table, and give the grid its Kr column. */

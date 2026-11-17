@@ -1221,7 +1221,7 @@ function smallButton(label, cls, title, fn) {
  * data for the stops on screen; the grid only shows it. null = no column.
  * A zone product adds a Zone column before it (`zone`: the stop's fare zone, as ERN's Zone column).
  * @typedef {{ title: string, head: string, orange: boolean, cells: ({ text: string, red: boolean, title?: string } | null)[], open?: () => void,
- *   zone?: { head: string, cells: ({ text: string, red: boolean, title?: string } | null)[] } }} PriceColumn
+ *   zone?: { head: string, title?: string, cells: ({ text: string, red: boolean, title?: string } | null)[] } }} PriceColumn
  * @type {(stops: any[]) => PriceColumn | null}
  */
 let priceColumn = () => null;
@@ -1237,7 +1237,7 @@ function krCell(tr, kind, ri = -1) {
   if (krNow.zone) {
     const z = tr.insertCell();
     z.className = 'cw-zone g-sticky-price';
-    if (kind === 'head') z.textContent = krNow.zone.head;
+    if (kind === 'head') { z.textContent = krNow.zone.head; if (krNow.zone.title) z.title = krNow.zone.title; }
     const zc = kind === 'stop' ? krNow.zone.cells[ri] : null;
     if (zc) { z.textContent = zc.text; if (zc.title) z.title = zc.title; if (zc.red) z.classList.add('kr-red'); }
   }

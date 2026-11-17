@@ -1318,6 +1318,20 @@ details.n2-group > div.n2-issue { margin-left: 22px; opacity: .9; }
 .fr-seg-btn:disabled { opacity: .45; cursor: default; }
 .fr-minutes, .fr-percent, .fr-age { width: 64px; }
 .fr-catrow { display: flex; align-items: center; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
+/* Zone products: authority and zones, price steps */
+.fr-zone-status { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; }
+.fr-zone-status .bad { color: var(--g-dec-c, #c0392b); }
+.fr-zone-authority { min-width: 200px; }
+.fr-zone-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 2px 12px; max-height: 190px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-raised); padding: 8px 10px; }
+.fr-zone-list .fr-zone-all { grid-column: 1 / -1; font-weight: 600; padding-bottom: 4px; border-bottom: 1px solid var(--border); margin-bottom: 2px; }
+.fr-zone-steps { border-collapse: collapse; margin: 0 0 8px; }
+.fr-zone-steps th { text-align: left; font-size: 12px; font-weight: 600; color: var(--text-m); padding: 0 14px 4px 0; }
+.fr-zone-steps td { padding: 3px 14px 3px 0; color: var(--text); }
+.fr-zone-name { min-width: 130px; white-space: nowrap; }
+.fr-step-price { width: 90px; text-align: right; }
+.fr-zone-derived { color: var(--text-m); text-align: right; font-variant-numeric: tabular-nums; }
+.fr-zone-add { margin: 2px 0 4px; }
+.fr-zone-applied { margin: 0 0 8px; padding-left: 18px; color: var(--text); font-size: 12px; }
 .fr-row-label { min-width: 64px; font-size: 12px; color: var(--muted, #666); }
 .fr-checks, .fv-pop { display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-raised); padding: 8px 10px; margin: 4px 0; }
 .fr-checks[hidden] { display: none; }
