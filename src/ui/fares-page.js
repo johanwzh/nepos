@@ -28,6 +28,8 @@ const STATUS_RANK = { ok: 0, orange: 1, red: 2 };
 
 /** The discount row whose prices are shown in the matrices while its eye is held. @type {string | null} */
 let peekRow = null;
+/** The calendar list stays open while calendars are ticked (as on the timetable page); an outside click closes it. */
+let calOpen = false;
 
 /** @typedef {{ code: string, lineName: string, set: any, rs: any, stops: any[], mate: any, status: 'red' | 'orange' | 'ok', key: string }} Linked */
 
@@ -62,7 +64,7 @@ function worstStatus(productId) {
 
 // ─── Opening, creating, deleting ─────────────────────────────────────────────
 /** @param {string | null} key p:<id> or c:<id> */
-function open(key) { app.fareSelected = key; renderFaresPage(); }
+function open(key) { app.fareSelected = key; calOpen = false; renderFaresPage(); }
 
 function newProductDraft() {
   const f = currentFares();
@@ -204,8 +206,9 @@ function line(main, label, ...nodes) {
   return row;
 }
 
-/** Category chips with an optional ×, plus a picker of the ones still free. @param {FareProduct} p @param {string[]} ids @param {{ rowId?: string, onRemove?: (id: string) => void, onAdd: (id: string) => void }} o */
-function chipPicker(p, ids, { rowId = '', onRemove, onAdd }) {
+/** Category chips with an optional ×, plus a picker of the ones still free. @param {FareProduct} p @param {string[]} ids @param {{ rowId?: string, single?: boolean, onRemove?: (id: string) => void, onAdd: (id: string) => void }} o
+ *  A `single` picker (the base category) shows its chip with × and no select until it is removed; a group always ends in "+ Add category". */
+function chipPicker(p, ids, { rowId = '', onRemove, onAdd, single = false }) {
   const f = currentFares();
   const box = el('span', 'fr-chips');
   for (const id of ids) {
@@ -216,9 +219,9 @@ function chipPicker(p, ids, { rowId = '', onRemove, onAdd }) {
     box.appendChild(chip);
   }
   const free = unusedCategories(p, f.categories, rowId).filter((c) => !ids.includes(c.id));
-  if (free.length) {
+  if (free.length && !(single && ids.length)) {
     const sel = /** @type {HTMLSelectElement} */ (el('select', 'fr-pick'));
-    sel.appendChild(Object.assign(document.createElement('option'), { value: '', textContent: t('fareSelect') }));
+    sel.appendChild(Object.assign(document.createElement('option'), { value: '', textContent: single ? t('fareChooseCategory') : `+ ${t('fareAddCategory')}` }));
     for (const c of free) sel.appendChild(Object.assign(document.createElement('option'), { value: c.id, textContent: c.name }));
     sel.addEventListener('change', () => { if (sel.value) onAdd(sel.value); });
     box.appendChild(sel);
@@ -256,7 +259,7 @@ function productEditor(main, p) {
   const pickCal = el('button', 'fr-link', t('fareSelect'));
   pickCal.id = 'fare-cal-select';
   const list = el('div', 'fr-checks');
-  list.hidden = true;
+  list.hidden = !calOpen;
   for (const c of [...app.calendars].sort((a, b) => a.name.localeCompare(b.name, 'nb'))) {
     const lab = el('label', 'fr-check');
     const cb = /** @type {HTMLInputElement} */ (el('input', ''));
@@ -265,7 +268,7 @@ function productEditor(main, p) {
     lab.append(cb, document.createTextNode(` ${c.name}`));
     list.appendChild(lab);
   }
-  pickCal.addEventListener('click', () => { list.hidden = !list.hidden; });
+  pickCal.addEventListener('click', () => { calOpen = !calOpen; list.hidden = !calOpen; });
   line(main, t('fareCalendars'), calBox, pickCal, list);
 
   // Model, coverage, purchase, currency
@@ -293,7 +296,7 @@ function productEditor(main, p) {
   // Categories: the base row, then the discount rows
   main.appendChild(el('div', 'fr-sub', t('fareCategoriesLabel')));
   const baseRow = el('div', 'fr-catrow fr-base');
-  baseRow.append(chipPicker(p, p.baseCategoryId ? [p.baseCategoryId] : [], { onAdd: (cid) => edit(id, (q) => ({ ...q, baseCategoryId: cid })), onRemove: (cid) => edit(id, (q) => ({ ...q, baseCategoryId: q.baseCategoryId === cid ? '' : q.baseCategoryId })) }),
+  baseRow.append(el('span', 'fr-row-label', t('fareBaseLabel')), chipPicker(p, p.baseCategoryId ? [p.baseCategoryId] : [], { single: true, onAdd: (cid) => edit(id, (q) => ({ ...q, baseCategoryId: cid })), onRemove: (cid) => edit(id, (q) => ({ ...q, baseCategoryId: q.baseCategoryId === cid ? '' : q.baseCategoryId })) }),
     el('span', 'fr-hint-text', `100 % · ${t('fareBaseHint')}`));
   main.appendChild(baseRow);
   for (const d of p.discounts) {
@@ -312,7 +315,7 @@ function productEditor(main, p) {
     const rm = el('button', 'cal-chip-x fr-rm', '×');
     rm.title = t('fareRemoveRow');
     rm.addEventListener('click', () => edit(id, (q) => ({ ...q, discounts: q.discounts.filter((x) => x.id !== d.id) })));
-    row.append(chipPicker(p, d.categoryIds, { rowId: d.id, onRemove: (cid) => setRow((x) => ({ ...x, categoryIds: x.categoryIds.filter((c) => c !== cid) })), onAdd: (cid) => setRow((x) => ({ ...x, categoryIds: [...x.categoryIds, cid] })) }),
+    row.append(el('span', 'fr-row-label', t('fareDiscountLabel')), chipPicker(p, d.categoryIds, { rowId: d.id, onRemove: (cid) => setRow((x) => ({ ...x, categoryIds: x.categoryIds.filter((c) => c !== cid) })), onAdd: (cid) => setRow((x) => ({ ...x, categoryIds: [...x.categoryIds, cid] })) }),
       pct, el('span', 'fr-hint-text', '%'), eye, rm);
     main.appendChild(row);
   }
@@ -446,6 +449,12 @@ export function initFaresPage() {
   onRefresh(renderFaresPage);
   if (keysWired) return;
   keysWired = true;
+  document.addEventListener('mousedown', (e) => {
+    const target = /** @type {HTMLElement} */ (e.target);
+    if (!calOpen || target.closest?.('.fr-checks, #fare-cal-select')) return;
+    calOpen = false;
+    document.querySelector('#fares-body .fr-checks')?.setAttribute('hidden', '');
+  }, true);
   document.addEventListener('keydown', (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 's' || currentPage() !== 'fares' || document.querySelector('dialog[open]')) return;
     e.preventDefault();

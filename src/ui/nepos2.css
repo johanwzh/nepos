@@ -1318,6 +1318,7 @@ details.n2-group > div.n2-issue { margin-left: 22px; opacity: .9; }
 .fr-seg-btn:disabled { opacity: .45; cursor: default; }
 .fr-minutes, .fr-percent, .fr-age { width: 64px; }
 .fr-catrow { display: flex; align-items: center; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
+.fr-row-label { min-width: 64px; font-size: 12px; color: var(--muted, #666); }
 .fr-checks, .fv-pop { display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-raised); padding: 8px 10px; margin: 4px 0; }
 .fr-checks[hidden] { display: none; }
 .fr-check { display: flex; align-items: center; gap: 6px; color: var(--text); font-size: 12px; }

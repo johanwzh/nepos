@@ -846,6 +846,7 @@ export function render() {
   tbl.innerHTML = '';
   krNow = priceColumn(grid.stops);
   tbl.classList.toggle('has-kr', !!krNow);
+  tbl.classList.toggle('has-zone', !!krNow?.zone);
   tdAt = [];
   pendingCols.clear();
   renderInsertRow(tbl);
@@ -1218,7 +1219,9 @@ function smallButton(label, cls, title, fn) {
 /**
  * The Kr column (backlog 125): what the fare products say each row costs from the first stop. The fares view hands over the
  * data for the stops on screen; the grid only shows it. null = no column.
- * @typedef {{ title: string, head: string, orange: boolean, cells: ({ text: string, red: boolean } | null)[], open?: () => void }} PriceColumn
+ * A zone product adds a Zone column before it (`zone`: the stop's fare zone, as ERN's Zone column).
+ * @typedef {{ title: string, head: string, orange: boolean, cells: ({ text: string, red: boolean, title?: string } | null)[], open?: () => void,
+ *   zone?: { head: string, cells: ({ text: string, red: boolean, title?: string } | null)[] } }} PriceColumn
  * @type {(stops: any[]) => PriceColumn | null}
  */
 let priceColumn = () => null;
@@ -1231,6 +1234,13 @@ export function setPriceColumn(fn) { priceColumn = fn; }
 /** A cell of the Kr column in this row, when there is one. @param {HTMLTableRowElement} tr @param {'' | 'head' | 'stop'} kind @param {number} [ri] */
 function krCell(tr, kind, ri = -1) {
   if (!krNow) return;
+  if (krNow.zone) {
+    const z = tr.insertCell();
+    z.className = 'cw-zone g-sticky-price';
+    if (kind === 'head') z.textContent = krNow.zone.head;
+    const zc = kind === 'stop' ? krNow.zone.cells[ri] : null;
+    if (zc) { z.textContent = zc.text; if (zc.title) z.title = zc.title; if (zc.red) z.classList.add('kr-red'); }
+  }
   const td = tr.insertCell();
   td.className = 'cw-kr g-sticky-price' + (krNow.orange ? ' kr-orange' : '');
   if (kind === 'head') { td.textContent = krNow.head; td.title = krNow.title; }

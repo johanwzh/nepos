@@ -254,28 +254,33 @@ function priceColumn(/** @type {any[]} */ stops) {
 }
 
 /**
- * The Kr column of a zone product: the number of zones from the first stop and that step's price ("2 · 70"), counted over the
- * zones the product has. Red when the stop is in none of them; "…" until the stop's zones (or Entur's zone list) are known.
+ * A zone product's columns: Zone (the stop's fare zone among the product's, as ERN's Sone column) and Kr (the price of the number
+ * of zones from the first stop, counted over the zones' neighbours). Red when the stop is in none of the product's zones; "…"
+ * until the stop's zones (or Entur's zone list) are known. A waiting stop's arrival row shows what its departure row does.
  * @param {FareProduct} product @param {any[]} stops @param {any[]} rows
  */
 function zoneColumn(product, stops, rows) {
-  const mine = new Set((product.zones ?? []).map((z) => z.id));
+  const mine = new Map((product.zones ?? []).map((z) => [z.id, z.name]));
   /** @param {string} id @returns {string[] | null} */
   const zonesOf = (id) => { const info = quayInfo.get(id); return info ? (info.fareZoneIds ?? []).filter((z) => mine.has(z)) : null; };
   const neighbours = neighbourMap();
   const known = !!app.fareZones;
   const from = zonesOf(rows[0].stopId);
-  const priceOf = (/** @type {number} */ n) => { const v = stepPrice(product, n); return v == null ? '' : ` · ${Number.isInteger(v) ? v : v.toFixed(2)}`; };
-  const cells = stops.map((s) => {
-    if (s.isDwellArr || !s.stopId) return null;
-    const to = zonesOf(s.stopId);
-    if (!known || !from || !to) return { text: '…', red: false };
-    if (s === rows[0]) return from.length ? { text: `1${priceOf(1)}`, red: false } : { text: '', red: true };
-    if (!to.length || !from.length) return { text: '', red: true };
-    const n = zoneCount(from, to, neighbours);
-    return n == null ? { text: '', red: true } : { text: `${n}${priceOf(n)}`, red: false };
+  const price = (/** @type {number} */ n) => { const v = stepPrice(product, n); return v == null ? '' : Number.isInteger(v) ? String(v) : v.toFixed(2); };
+  const unknown = { text: '…', red: false };
+  const zoneCells = [], krCells = [];
+  stops.forEach((s, i) => {
+    const sid = s.isDwellArr ? stops[i + 1]?.stopId : s.stopId;
+    if (!sid) { zoneCells.push(null); krCells.push(null); return; }
+    const to = zonesOf(sid);
+    if (!known || !from || !to) { zoneCells.push(unknown); krCells.push(unknown); return; }
+    if (!to.length) { zoneCells.push({ text: '', red: true }); krCells.push({ text: '', red: true }); return; }
+    zoneCells.push({ text: to.map((z) => z.split(':').pop()).join('/'), red: false, title: to.map((z) => mine.get(z) || z).join(', ') });
+    const n = from.length && (sid === rows[0].stopId ? 1 : zoneCount(from, to, neighbours));
+    krCells.push(n ? { text: price(n), red: false } : { text: '', red: true });
   });
-  return { title: product.name, head: product.currency === 'NOK' ? t('farePriceCol') : product.currency, orange: false, cells, open: () => showFareView(product.id) };
+  return { title: product.name, head: product.currency === 'NOK' ? t('farePriceCol') : product.currency, orange: false, cells: krCells, open: () => showFareView(product.id),
+    zone: { head: t('fareZoneCol'), cells: zoneCells } };
 }
 
 /** Wire the view once: redraw with the table, and give the grid its Kr column. */
