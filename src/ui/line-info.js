@@ -13,6 +13,7 @@ import { tablePatterns, patternStates } from '../core/route-patterns.js';
 import { isRoutedLine } from '../routing/profiles.js';
 import { orgExportMode } from '../project/meta.js';
 import { quayInfo } from './quays.js';
+import { stopPlaceOf } from './fare-drafts.js';
 import { routeSummary } from './route-summary.js';
 import { grid, gridData } from './grid.js';
 import { gridKey } from './route-state.js';
@@ -53,6 +54,7 @@ function check(routes) {
     brandingsProblem: app.brandingsError ? 'unreadable' : '', calendars: app.calendars,
     calendarsProblem: app.calendarsError ? 'unreadable' : '', quayInfo, speedLimits: app.meta?.speedLimits ?? null, vehicles: app.vehicles ?? [],
     links: routedLinks(app.lineLinks), groups: GROUPS_EXPORT ? app.groups : [],
+    fares: app.settings.exportFares ? app.fares : null, faresProblem: app.faresError ? 'unreadable' : '', stopPlaceOf,
     hubLines: exportedLines, // a line's Knutepunkt links are checked against the other lines (2026-10-31)
   });
 }

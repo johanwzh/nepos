@@ -1,6 +1,6 @@
 // Fare products and price matrices (backlog 125): the model, the matrix cells, the square mate, the status.
 import { describe, it, expect } from 'vitest';
-import { defaultCategories, newProduct, normalizeFares, matrixStops, signature, cellOf, squareMate, requiredCells, matrixStatus, setPrice, derivedPrice, unusedCategories, pairKey } from '../../src/core/fares.js';
+import { defaultCategories, newProduct, normalizeFares, matrixStops, signature, cellOf, squareMate, requiredCells, matrixStatus, setPrice, derivedPrice, unusedCategories, pairKey, stepPrice, zoneCount, zoneStatus } from '../../src/core/fares.js';
 
 /** A route state with one period per set and the given stop rows. @param {Record<string, any[]>} sets set name → [stopId | { stopId, isDwellArr }] */
 function rs(sets, directions = {}) {
@@ -120,5 +120,44 @@ describe('fares: status, prices, discounts', () => {
   it('a discounted price is a whole number, half up', () => {
     expect(derivedPrice(25, 50)).toBe(13);
     expect(derivedPrice(50, 50)).toBe(25);
+  });
+});
+
+describe('fares: zone products', () => {
+  it('normalizes the zone fields: defaults, string zone ids with :FareZone:, finite step prices or null', () => {
+    const f = normalizeFares({ categories: [], products: [
+      { id: 'p1', name: 'A' },
+      { id: 'p2', name: 'B', zoneAuthority: 'AKT:Authority:1', zones: [{ id: 'AKT:FareZone:1', name: 'Bykle' }, { id: 'AKT:TariffZone:2', name: 'x' }, { id: 5 }, 'junk'], zoneSteps: [45, null, 'x', -3, 70.5, NaN] }] });
+    expect(f.products[0]).toMatchObject({ zoneAuthority: '', zones: [], zoneSteps: [] });
+    expect(f.products[1].zoneAuthority).toBe('AKT:Authority:1');
+    expect(f.products[1].zones).toEqual([{ id: 'AKT:FareZone:1', name: 'Bykle' }]);
+    expect(f.products[1].zoneSteps).toEqual([45, null, null, null, 70.5, null]);
+  });
+
+  it('prices by the number of zones, the last step meaning "or more"', () => {
+    const p = { ...newProduct('Z', []), zoneSteps: [45, 70, 95] };
+    expect([1, 2, 3, 4, 9].map((n) => stepPrice(p, n))).toEqual([45, 70, 95, 95, 95]);
+    expect(stepPrice(p, 0)).toBeNull();
+    expect(stepPrice({ ...p, zoneSteps: [] }, 1)).toBeNull();
+    expect(stepPrice({ ...p, zoneSteps: [45, null] }, 2)).toBeNull();
+  });
+
+  it('counts zones travelled as borders crossed + 1 over the neighbours, the best of all combinations', () => {
+    const nb = new Map([['A', ['B']], ['B', ['A', 'C']], ['C', ['B']], ['D', []]]);
+    expect(zoneCount(['A'], ['A'], nb)).toBe(1);
+    expect(zoneCount(['A'], ['B'], nb)).toBe(2);
+    expect(zoneCount(['A'], ['C'], nb)).toBe(3);
+    expect(zoneCount(['A'], ['D'], nb)).toBeNull();
+    expect(zoneCount(['A', 'C'], ['B'], nb)).toBe(2); // a stop in two zones: the shortest
+    expect(zoneCount(['A'], ['C', 'A'], nb)).toBe(1);
+    expect(zoneCount([], ['A'], nb)).toBeNull();
+  });
+
+  it('is red without zones, steps or with an empty step', () => {
+    const ok = { ...newProduct('Z', []), basis: /** @type {const} */ ('zone'), zones: [{ id: 'A:FareZone:1', name: 'A' }], zoneSteps: [45, 70] };
+    expect(zoneStatus(ok)).toBe('ok');
+    expect(zoneStatus({ ...ok, zones: [] })).toBe('red');
+    expect(zoneStatus({ ...ok, zoneSteps: [] })).toBe('red');
+    expect(zoneStatus({ ...ok, zoneSteps: [45, null] })).toBe('red');
   });
 });

@@ -291,3 +291,35 @@ describe('the export is remembered (user 2026-10-21)', () => {
     expect(await readText(fs, 'data/exports.json')).toBeNull();
   });
 });
+
+describe('Include fares', () => {
+  const withProduct = async () => {
+    await openProjectWith(route('NSR:Quay:11972').replace('#TRA;Tur', '#TRA;Tur\r\n#UID;5f0c2e1a-1111-4aaa-8bbb-000000000001\r\n#TAK;p1'));
+    app.fares = { categories: [{ id: 'adult', name: 'Voksen', userType: 'adult', minAge: null, maxAge: null }],
+      products: [{ id: 'p1', name: 'Enkel', calendarIds: [], basis: 'pointToPoint', coverage: 'single', minutes: null, purchase: 'either', currency: 'NOK',
+        baseCategoryId: 'adult', discounts: [], prices: { 'NSR:Quay:7203>NSR:Quay:11972': 40 }, mirror: {}, confirmed: {} }] };
+    const zip = /** @type {HTMLInputElement} */ (document.getElementById('chk-zip'));
+    zip.checked = false;
+    zip.dispatchEvent(new Event('change'));
+    await settle();
+  };
+  const names = async () => {  const [dir] = await fs.list('exports'); return (await fs.list(`exports/${dir.name}`)).map((/** @type {any} */ e) => e.name); };
+
+  it('is saved, and with it on _fares.xml is written', async () => {
+    await withProduct();
+    const box = /** @type {HTMLInputElement} */ (document.getElementById('chk-fares'));
+    expect(box.checked).toBe(false);
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    await settle();
+    expect(JSON.parse(await readText(fs, 'private/settings.json')).exportFares).toBe(true);
+    await click('btn-netex');
+    expect(await names()).toContain('_fares.xml');
+  });
+
+  it('with it off no fares file is written', async () => {
+    await withProduct();
+    await click('btn-netex');
+    expect(await names()).not.toContain('_fares.xml');
+  });
+});

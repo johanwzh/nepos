@@ -635,3 +635,40 @@ describe('vehicle limits on the route (backlog 93, design 2026-11-03 §11)', () 
     }
   });
 });
+
+describe('the fares check (only with fares on)', () => {
+  const CATS = [{ id: 'adult', name: 'Voksen', userType: 'adult', minAge: null, maxAge: null }];
+  const product = (/** @type {object} */ over = {}) => ({ id: 'p1', name: 'Enkel', calendarIds: [], basis: 'pointToPoint', coverage: 'single', minutes: null, purchase: 'either', currency: 'NOK',
+    baseCategoryId: 'adult', discounts: [], prices: {}, mirror: {}, confirmed: {}, ...over });
+  const withTak = (/** @type {string[]} */ ids = ['p1']) => { const rs = route(); rs.tableSets[0].fareIds = ids; rs.tableSets[0].uid = 'u1'; return rs; };
+  const fares = (/** @type {object[]} */ products) => ({ categories: CATS, products });
+  const stopsSig = 'NSR:Quay:7203|NSR:Quay:11972';
+  const only = (/** @type {any[]} */ issues) => issues.filter((i) => i.code.startsWith('fare'));
+
+  it('does nothing when fares are not given', () => {
+    expect(only(check(withTak()))).toEqual([]);
+  });
+  it('blocks on an unreadable fares file', () => {
+    expect(codes(check(withTak(), { fares: null, faresProblem: 'unreadable' }))).toContain('error:fares-unreadable');
+  });
+  it('reports a missing price as an error, and a changed table as a warning', () => {
+    const missing = check(withTak(), { fares: fares([product()]) });
+    expect(only(missing)).toEqual([expect.objectContaining({ level: 'error', code: 'fare-price-missing', detail: expect.stringContaining('Enkel · 50') })]);
+    const priced = product({ prices: { 'NSR:Quay:7203>NSR:Quay:11972': 40 } });
+    expect(codes(only(check(withTak(), { fares: fares([priced]) })))).toEqual(['warning:fare-not-accepted']);
+    expect(only(check(withTak(), { fares: fares([{ ...priced, confirmed: { '50|u1': stopsSig } }]) }))).toEqual([]);
+  });
+  it('warns about a product the project does not have', () => {
+    expect(codes(only(check(withTak(['gone']), { fares: fares([]) })))).toEqual(['warning:fare-product-missing']);
+  });
+  it('reports a zone product without zones or with an empty step, and a missing base category', () => {
+    const zone = product({ id: 'z1', name: 'Sone', basis: 'zone', zones: [], zoneSteps: [45, null] });
+    expect(codes(only(check(withTak(['z1']), { fares: fares([zone]) })))).toEqual(['error:fare-zones-empty']);
+    const noBase = product({ baseCategoryId: 'gone', prices: { 'NSR:Quay:7203>NSR:Quay:11972': 40 } });
+    expect(codes(only(check(withTak(), { fares: fares([noBase]) })))).toContain('error:fare-no-base-price');
+  });
+  it('checks a started zone product that is not applied, and ignores an untouched one', () => {
+    expect(codes(only(check(route(), { fares: fares([product({ id: 'z1', basis: 'zone', zones: [{ id: 'A:FareZone:1', name: 'A' }], zoneSteps: [] })]) })))).toEqual(['error:fare-zones-empty']);
+    expect(only(check(route(), { fares: fares([product({ id: 'z1', basis: 'zone' })]) }))).toEqual([]);
+  });
+});

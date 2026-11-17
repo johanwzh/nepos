@@ -52,8 +52,15 @@ ${compositeFrame}
 </PublicationDelivery>`;
 }
 
+/** `codespaceExtra`: true adds the REJ codespace; `{ currency }` writes FrameDefaults with that default currency (the fares file). */
 export function compositeFrame(cs, id, fromDate, toDate, codespaceExtra, ...frames) {
-    const codeExtra = codespaceExtra ? `
+    const opts = codespaceExtra && typeof codespaceExtra === 'object' ? codespaceExtra : { rej: !!codespaceExtra };
+    const defaults = opts.currency ? `
+  <FrameDefaults>
+    <DefaultCodespaceRef ref="${cs.toLowerCase()}"/>
+    <DefaultCurrency>${xe(opts.currency)}</DefaultCurrency>
+  </FrameDefaults>` : '';
+    const codeExtra = opts.rej ? `
     <Codespace id="rej">
       <Xmlns>REJ</Xmlns>
       <XmlnsUrl>http://www.rutebanken.org/ns/rej</XmlnsUrl>
@@ -75,7 +82,7 @@ export function compositeFrame(cs, id, fromDate, toDate, codespaceExtra, ...fram
       <Xmlns>NSR</Xmlns>
       <XmlnsUrl>http://www.rutebanken.org/ns/nsr</XmlnsUrl>
     </Codespace>`}${codeExtra}
-  </codespaces>
+  </codespaces>${defaults}
   <frames>
 ${frames.filter(Boolean).join('\n')}
   </frames>

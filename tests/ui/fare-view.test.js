@@ -11,6 +11,7 @@ import { initFareView, toggleFareView, fareViewOn } from '../../src/ui/fare-view
 import { createMemoryFs, readText } from '../../src/project/fs.js';
 import { newProduct, defaultCategories, setPrice } from '../../src/core/fares.js';
 import { serializeERN } from '../../src/core/ern/serialize.js';
+import { quayInfo } from '../../src/ui/quays.js';
 
 const stop = (name, stopId) => ({ name, stopId, bold: false, sep: false, isDwellArr: false, price: null });
 const cell = (time) => ({ time, dayOffset: 0, suffix: '', interchange: null });
@@ -147,5 +148,42 @@ describe('the Kr column', () => {
     expect(krCells()).toEqual(['0', '10', '×']);
     const text = serializeERN(app.routeState, '1', /** @type {any} */ ({ delivery: { name: 'T', codespace: 'TST' }, orgs: [] }));
     expect(text).not.toMatch(/#TRL;[^\r\n]*;10;/);
+  });
+});
+
+describe('the Kr column of a zone product', () => {
+  const zoneProduct = () => ({ ...newProduct('Sone', cats), basis: /** @type {const} */ ('zone'), coverage: /** @type {const} */ ('time'), minutes: 90,
+    zones: [{ id: 'A:FareZone:1', name: 'A' }, { id: 'A:FareZone:2', name: 'B' }], zoneSteps: [45, 70] });
+  const inZone = (/** @type {string} */ id, /** @type {string[]} */ zones) => quayInfo.set(id, /** @type {any} */ ({ quayId: id, fareZoneIds: zones }));
+  beforeEach(() => {
+    quayInfo.clear();
+    app.fareZones = { zones: [{ id: 'A:FareZone:1', name: 'A', authority: 'A:Authority:1', neighbours: ['A:FareZone:2'] }, { id: 'A:FareZone:2', name: 'B', authority: 'A:Authority:1', neighbours: ['A:FareZone:1'] }], fetchedAt: 'x' };
+  });
+
+  it('shows the number of zones from the first stop and that step price', () => {
+    inZone('q1', ['A:FareZone:1']); inZone('q2', ['A:FareZone:1']); inZone('q3', ['A:FareZone:2']);
+    give(zoneProduct());
+    expect(krCells()).toEqual(['1 · 45', '1 · 45', '2 · 70']);
+  });
+
+  it('marks a stop outside the product zones as red', () => {
+    inZone('q1', ['A:FareZone:1']); inZone('q2', ['A:FareZone:1']); inZone('q3', ['Z:FareZone:9']);
+    give(zoneProduct());
+    expect(krCells()[2]).toBe('');
+    expect(document.querySelectorAll('#tbl .g-row-stop .cw-kr.kr-red').length).toBeGreaterThan(0);
+  });
+
+  it('shows … for a quay that is not looked up yet', () => {
+    inZone('q1', ['A:FareZone:1']);
+    give(zoneProduct());
+    expect(krCells()).toEqual(['1 · 45', '…', '…']);
+  });
+
+  it('shows that a zone product has no matrix in the fares view', () => {
+    inZone('q1', ['A:FareZone:1']);
+    give(zoneProduct());
+    toggleFareView();
+    expect(view().querySelector('.fv-zone-note')).not.toBeNull();
+    expect(view().querySelector('.fr-matrix')).toBeNull();
   });
 });

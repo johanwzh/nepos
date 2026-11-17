@@ -55,6 +55,10 @@ export const app = {
   orgRegister: null,
   /** @type {'idle' | 'loading' | 'ok' | 'failed'} */
   orgRegisterStatus: 'idle',
+  /** @type {{ zones: import('../services/fare-zones.js').FareZone[], fetchedAt: string } | null} Entur's fare zones (browser cache); null until loaded */
+  fareZones: null,
+  /** @type {'idle' | 'loading' | 'ok' | 'failed'} */
+  fareZonesStatus: 'idle',
   /** @type {{ changed: string[], missing: string[] }} found by the last register refresh */
   orgChanges: { changed: [], missing: [] },
   /** @type {string | null} the calendar shown in the calendar editor */

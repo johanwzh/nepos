@@ -232,8 +232,8 @@ function hubInterchanges(parsed, byUid) {
 
 /**
  * Every check. Errors are what is wrong in the export; warnings are worth a look.
- * @param {{ files: Map<string, string>, project?: { codespace: string, routes: { code: string, text: string }[], calendars: any[], links?: Map<string, any>, orgs?: import('../../src/core/orgs.js').Company[], orgMode?: 'codespace' | 'nog' } }} input
- *   links: the project's links files (data/links/<code>.json) by line code; orgs, orgMode: the project's organisations and how the
+ * @param {{ files: Map<string, string>, project?: { codespace: string, routes: { code: string, text: string }[], calendars: any[], links?: Map<string, any>, orgs?: import('../../src/core/orgs.js').Company[], orgMode?: 'codespace' | 'nog', fares?: { categories: any[], products: any[] } } }} input
+ *   fares: data/fares.json; with it, every product the project exports must be in _fares.xml. links: the project's links files (data/links/<code>.json) by line code; orgs, orgMode: the project's organisations and how the
  *   export writes them (data/orgs.json, the project's setting)
  */
 export function probeExport({ files, project }) {
@@ -241,7 +241,7 @@ export function probeExport({ files, project }) {
   /** @type {string[]} */ const warnings = [];
   const x = readExport(files);
   const names = [...files.keys()];
-  const cs = project?.codespace ?? names.find((n) => n.startsWith('_'))?.slice(1).split('-')[0] ?? '';
+  const cs = project?.codespace ?? names.find((n) => n.startsWith('_') && n !== '_fares.xml')?.slice(1).split('-')[0] ?? '';
   const own = new RegExp(`^${cs}:`, 'i');
 
   // ── The XML on its own ──
@@ -364,5 +364,35 @@ export function probeExport({ files, project }) {
   }
 
   const stats = { links: x.links.length, linkKm: x.links.reduce((n, l) => n + (l.distance || 0), 0) / 1000, files: names.length, journeys: x.sjs.size, expected, passingTimes, datedJourneys: [...x.daysOf.values()].reduce((n, d) => n + d.length, 0), maxDayOffset: maxOffset, startAfterMidnight: afterMidnight, interchanges: x.interchanges.length, references: x.refs.length };
+  if (files.has('_fares.xml')) checkFares(files, project, errors);
   return { errors, warnings, stats };
+}
+
+/**
+ * The fares file (_fares.xml): every price has an amount and a rider category, every stop pair's stop points are in the shared
+ * file, every product has an access right; with the project, every product it exports is there.
+ * @param {Map<string, string>} files @param {{ routes: { code: string, text: string }[], fares?: { categories: any[], products: any[] } } | undefined} project @param {string[]} errors
+ */
+function checkFares(files, project, errors) {
+  const xml = /** @type {string} */ (files.get('_fares.xml'));
+  const shared = [...files].find(([n]) => /^_.*-shared\.xml$/.test(n))?.[1] ?? '';
+  const sharedIds = new Set([...shared.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+  for (const c of blocks(xml, 'Cell')) {
+    const amount = val(c.body, 'Amount');
+    if (amount === undefined || !(Number(amount) >= 0)) errors.push(`fares: ${c.id} has no valid price`);
+    if (!refOf(c.body, 'UserProfileRef')) errors.push(`fares: ${c.id} has no rider category`);
+  }
+  for (const d of blocks(xml, 'DistanceMatrixElement')) {
+    for (const tag of ['StartStopPointRef', 'EndStopPointRef']) {
+      const r = refOf(d.body, tag);
+      if (!r || !sharedIds.has(r)) errors.push(`fares: ${d.id} ${tag} ${r ?? '(missing)'} is not a stop point of the shared file`);
+    }
+  }
+  for (const p of blocks(xml, 'PreassignedFareProduct')) if (!/<AccessRightInProduct /.test(p.body)) errors.push(`fares: ${p.id} has no AccessRightInProduct`);
+  if (!project?.fares) return;
+  for (const p of project.fares.products) {
+    const stopToStop = p.basis === 'pointToPoint' && project.routes.some((r) => !/^#EKS;0/m.test(r.text) && r.text.includes(`#TAK;${p.id}`)) && Object.keys(p.prices ?? {}).length > 0;
+    const zone = p.basis === 'zone' && (p.zones ?? []).length > 0 && (p.zoneSteps ?? []).some((/** @type {any} */ v) => v != null);
+    if ((stopToStop || zone) && !xml.includes(`:PreassignedFareProduct:${p.id}"`)) errors.push(`fares: the product "${p.name}" is not in _fares.xml`);
+  }
 }

@@ -13,6 +13,7 @@ import { writeExport } from '../project/export.js';
 import { listRoutes, readRoute } from '../project/routes.js';
 import { checkRouteFile } from '../core/integrity/check.js';
 import { quayInfo, loadProjectQuays } from './quays.js';
+import { stopPlaceOf } from './fare-drafts.js';
 import { groupIssues } from '../core/issue-groups.js';
 import { recordExports, writeExports } from '../project/exports-store.js';
 import { lineErn } from './line-text.js';
@@ -87,7 +88,8 @@ async function runCheck() {
   // Lines set to "Eksporteres: nei" are left out entirely (navigation spec §4), damaged or not; other
   // damaged lines are still checked (and block the export).
   const exported = routes.filter((r) => (r.rs ? r.rs.exported !== false : !r.excluded));
-  const issues = checkForExport({ routes: exported, orgs: app.orgs, register: app.orgRegister?.companies ?? null, orgMode: orgExportMode(meta), codespace: meta.codespace, orgsProblem, brandings: app.brandings, brandingsProblem: app.brandingsError ? 'unreadable' : '', calendars: app.calendars, calendarsProblem: app.calendarsError ? 'unreadable' : '', quayInfo, changedOnDisk, vehicles: app.vehicles ?? [], speedLimits: meta.speedLimits ?? null, links: routedLinks(app.lineLinks), groups: GROUPS_EXPORT ? app.groups : [] });
+  const issues = checkForExport({ routes: exported, orgs: app.orgs, register: app.orgRegister?.companies ?? null, orgMode: orgExportMode(meta), codespace: meta.codespace, orgsProblem, brandings: app.brandings, brandingsProblem: app.brandingsError ? 'unreadable' : '', calendars: app.calendars, calendarsProblem: app.calendarsError ? 'unreadable' : '', quayInfo, changedOnDisk, vehicles: app.vehicles ?? [], speedLimits: meta.speedLimits ?? null, links: routedLinks(app.lineLinks), groups: GROUPS_EXPORT ? app.groups : [],
+    fares: app.settings.exportFares ? app.fares : null, faresProblem: app.faresError ? 'unreadable' : '', stopPlaceOf });
   result = { fs, issues };
   refreshAll(); // the route list shows the files as they are now
   return { routes: exported.map(({ code, rs }) => ({ code, rs })), issues };
@@ -102,7 +104,8 @@ async function runExport() {
     return;
   }
   const files = buildNeTExFiles({ codespace: meta.codespace, deliveryName: meta.name, routes: checked.routes, orgs: app.orgs, orgMode: orgExportMode(app.meta), brandings: app.brandings, calendars: app.calendars,
-    links: routedLinks(app.lineLinks), quayInfo, vehicles: app.vehicles ?? [], groups: GROUPS_EXPORT ? app.groups : [] });
+    links: routedLinks(app.lineLinks), quayInfo, vehicles: app.vehicles ?? [], groups: GROUPS_EXPORT ? app.groups : [],
+    fares: app.settings.exportFares ? app.fares : null, stopPlaceOf });
   const asZip = app.settings.exportAsZip !== false;
   let written = '';
   const ok = await runAction(async () => { written = await writeExport(fs, files, { codespace: meta.codespace, asZip }); });
@@ -188,6 +191,8 @@ function renderExportPage() {
   $('btn-netex').disabled = !open || busy;
   $('chk-zip').disabled = !open;
   $('chk-zip').checked = app.settings.exportAsZip !== false;
+  $('chk-fares').disabled = !open;
+  $('chk-fares').checked = !!app.settings.exportFares;
   const mode = orgExportMode(app.meta);
   for (const id of ['org-mode-codespace', 'org-mode-nog']) {
     $(id).disabled = !open;
@@ -202,6 +207,10 @@ export function initExportPage() {
   $('btn-netex').addEventListener('click', () => exclusive(runExport));
   $('chk-zip').addEventListener('change', () => {
     app.settings.exportAsZip = $('chk-zip').checked;
+    runAction(persistSettings);
+  });
+  $('chk-fares').addEventListener('change', () => {
+    app.settings.exportFares = $('chk-fares').checked;
     runAction(persistSettings);
   });
   for (const id of ['org-mode-codespace', 'org-mode-nog']) {

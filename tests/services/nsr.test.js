@@ -30,7 +30,7 @@ describe('lookupQuays', () => {
     const result = await lookupQuays(['NSR:Quay:7203', 'NSR:Quay:563', 'NSR:Quay:999999999'], { ...opts, fetch: fn });
     expect(result.get('NSR:Quay:7203')).toEqual({
       quayId: 'NSR:Quay:7203', publicCode: 'A', stopPlaceId: 'NSR:StopPlace:4000', stopPlaceName: 'Jernbanetorget',
-      mode: 'bus', lat: 59.911425, lon: 10.749736, privateCode: '',
+      mode: 'bus', lat: 59.911425, lon: 10.749736, privateCode: '', fareZoneIds: [],
     });
     expect(result.get('NSR:Quay:563')?.mode).toBe('rail');
     expect(result.get('NSR:Quay:999999999')).toBe(null);
