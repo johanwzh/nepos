@@ -254,19 +254,18 @@ function priceColumn(/** @type {any[]} */ stops) {
 
 /**
  * A zone product's column: the zone of each stop among the product's (name; the id in the tooltip), in the place of Kr. Red when
- * the stop is in none of the product's zones; "…" until the stop's zones (or Entur's zone list) are known. A waiting stop's
+ * the stop is in none of the product's zones; "…" until the stop's zones are known. It needs only the product's own zones, not Entur's list (which is not loaded after a reload). A waiting stop's
  * arrival row shows what its departure row does. @param {FareProduct} product @param {any[]} stops
  */
 function zoneColumn(product, stops) {
   const mine = new Map((product.zones ?? []).map((z) => [z.id, z.name]));
   /** @param {string} id @returns {string[] | null} */
   const zonesOf = (id) => { const info = quayInfo.get(id); return info ? (info.fareZoneIds ?? []).filter((z) => mine.has(z)) : null; };
-  const known = !!app.fareZones;
   const cells = stops.map((s, i) => {
     const sid = s.isDwellArr ? stops[i + 1]?.stopId : s.stopId;
     if (!sid) return null;
     const to = zonesOf(sid);
-    if (!known || !to) return { text: '…', red: false };
+    if (!to) return { text: '…', red: false };
     if (!to.length) return { text: '', red: true };
     return { text: to.map((z) => mine.get(z) || z.split(':').pop()).join(' / '), red: false, title: to.join(', ') };
   });
