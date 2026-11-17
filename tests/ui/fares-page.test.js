@@ -225,15 +225,17 @@ describe('Takster: zone products', () => {
 });
 
 describe('Takster: calendars and categories', () => {
-  it('keeps the calendar list open while calendars are ticked, and closes it on an outside click', () => {
+  it('uses the timetable calendar list: it stays open while calendars are ticked, and closes on an outside click', () => {
     q('#fare-new').click();
     q('#fare-cal-select').click();
-    expect(q('.fr-checks').hidden).toBe(false);
-    const cb = /** @type {HTMLInputElement} */ (q('.fr-checks input'));
+    const pop = () => document.getElementById('cal-pop');
+    expect(pop()).not.toBeNull();
+    const cb = /** @type {HTMLInputElement} */ (pop()?.querySelector('input'));
     cb.checked = true; cb.dispatchEvent(new Event('change', { bubbles: true }));
-    expect(q('.fr-checks').hidden).toBe(false);
+    expect(pop()).not.toBeNull();
+    expect(qa('.cal-chip[data-cal]').map((c) => c.dataset.cal)).toEqual(['h1']);
     document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-    expect(q('.fr-checks').hidden).toBe(true);
+    expect(pop()).toBeNull();
   });
 
   it('the base category has no select while it is set (remove it to change), and a discount group always ends in "+ Add category"', () => {

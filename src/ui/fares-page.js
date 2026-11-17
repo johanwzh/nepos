@@ -11,6 +11,7 @@ import { selectRoute, switchTableSet } from './route-editor.js';
 import { renderMatrix } from './fare-matrix.js';
 import { showFareView } from './fare-view.js';
 import { renderZoneSection } from './fare-zone-section.js';
+import { toggleCalendarPop, closeCalendarPop } from './calendar-pop.js';
 import { ensureFareZones, loadCachedFareZones } from './fare-zones.js';
 import {
   currentFares, currentProduct, currentCategory, setProductDraft, setCategoryDraft, saveAllFares, discardAllFares, unsavedFareCount, stopPlaceOf, writeFaresNow,
@@ -28,8 +29,6 @@ const STATUS_RANK = { ok: 0, orange: 1, red: 2 };
 
 /** The discount row whose prices are shown in the matrices while its eye is held. @type {string | null} */
 let peekRow = null;
-/** The calendar list stays open while calendars are ticked (as on the timetable page); an outside click closes it. */
-let calOpen = false;
 
 /** @typedef {{ code: string, lineName: string, set: any, rs: any, stops: any[], mate: any, status: 'red' | 'orange' | 'ok', key: string }} Linked */
 
@@ -64,7 +63,7 @@ function worstStatus(productId) {
 
 // ─── Opening, creating, deleting ─────────────────────────────────────────────
 /** @param {string | null} key p:<id> or c:<id> */
-function open(key) { app.fareSelected = key; calOpen = false; renderFaresPage(); }
+function open(key) { app.fareSelected = key; closeCalendarPop(); renderFaresPage(); }
 
 function newProductDraft() {
   const f = currentFares();
@@ -256,20 +255,12 @@ function productEditor(main, p) {
     chip.appendChild(x);
     calBox.appendChild(chip);
   }
-  const pickCal = el('button', 'fr-link', t('fareSelect'));
+  // The same button and list as the timetable's calendar bar (calendar-pop.js)
+  const pickCal = el('button', 'cal-add', t('addCalendar'));
   pickCal.id = 'fare-cal-select';
-  const list = el('div', 'fr-checks');
-  list.hidden = !calOpen;
-  for (const c of [...app.calendars].sort((a, b) => a.name.localeCompare(b.name, 'nb'))) {
-    const lab = el('label', 'fr-check');
-    const cb = /** @type {HTMLInputElement} */ (el('input', ''));
-    cb.type = 'checkbox'; cb.checked = p.calendarIds.includes(c.id); cb.value = c.id;
-    cb.addEventListener('change', () => edit(id, (q) => ({ ...q, calendarIds: cb.checked ? [...q.calendarIds, c.id] : q.calendarIds.filter((x) => x !== c.id) })));
-    lab.append(cb, document.createTextNode(` ${c.name}`));
-    list.appendChild(lab);
-  }
-  pickCal.addEventListener('click', () => { calOpen = !calOpen; list.hidden = !calOpen; });
-  line(main, t('fareCalendars'), calBox, pickCal, list);
+  pickCal.addEventListener('click', () => toggleCalendarPop('fare-cal-select', currentProduct(id)?.calendarIds ?? [],
+    (cid, on) => edit(id, (q) => ({ ...q, calendarIds: on ? [...q.calendarIds.filter((c) => c !== cid), cid] : q.calendarIds.filter((c) => c !== cid) }))));
+  line(main, t('fareCalendars'), pickCal, calBox);
 
   // Model, coverage, purchase, currency
   line(main, t('fareModel'), segmented([['zone', t('fareZones')], ['pointToPoint', t('fareStopToStop')], ['distance', t('fareDistance'), true]], p.basis, (v) => {
@@ -411,7 +402,7 @@ function categoryEditor(main, c) {
 
 // ─── The page ────────────────────────────────────────────────────────────────
 export function renderFaresPage() {
-  if (currentPage() !== 'fares') return;
+  if (currentPage() !== 'fares') { closeCalendarPop(); return; }
   const body = document.getElementById('fares-body');
   if (!body) return;
   body.innerHTML = '';
@@ -449,12 +440,6 @@ export function initFaresPage() {
   onRefresh(renderFaresPage);
   if (keysWired) return;
   keysWired = true;
-  document.addEventListener('mousedown', (e) => {
-    const target = /** @type {HTMLElement} */ (e.target);
-    if (!calOpen || target.closest?.('.fr-checks, #fare-cal-select')) return;
-    calOpen = false;
-    document.querySelector('#fares-body .fr-checks')?.setAttribute('hidden', '');
-  }, true);
   document.addEventListener('keydown', (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 's' || currentPage() !== 'fares' || document.querySelector('dialog[open]')) return;
     e.preventDefault();

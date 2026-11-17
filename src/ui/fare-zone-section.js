@@ -5,6 +5,7 @@ import { t } from '../i18n/strings.js';
 import { quayInfo } from './quays.js';
 import { refreshFareZones } from './fare-zones.js';
 import { derivedPrice } from '../core/fares.js';
+import { currentFares } from './fare-drafts.js';
 
 /** @typedef {import('../core/fares.js').FareProduct} FareProduct */
 
@@ -68,10 +69,10 @@ export function renderZoneSection(host, p, { edit, tables, peekPercent }) {
   host.appendChild(row);
 
   // 3. The zones of that authority
-  host.appendChild(el('div', 'fr-sub', t('fareZonesLabel')));
   const mine = zones.filter((z) => z.authority === authority).sort((a, b) => a.name.localeCompare(b.name, 'nb'));
   const picked = new Set((p.zones ?? []).map((z) => z.id));
-  const list = el('div', 'fr-checks fr-zone-list');
+  host.appendChild(el('div', 'fr-sub', `${t('fareZonesLabel')} · ${(p.zones ?? []).length}/${mine.length}`));
+  const list = el('div', 'fr-zone-list');
   /** @param {{ id: string, name: string }[]} next */
   const setZones = (next) => edit((q) => ({ ...q, zoneAuthority: authority, zones: next }));
   const all = el('label', 'fr-check fr-zone-all');
@@ -99,10 +100,17 @@ export function renderZoneSection(host, p, { edit, tables, peekPercent }) {
   }
   host.appendChild(list);
 
-  // 4. The price per number of zones
+  // 4. The price per number of zones: a small table, the base category's price per step (the discount prices while the eye is held)
   const steps = p.zoneSteps ?? [];
-  const discounts = p.discounts.filter((d) => d.categoryIds.length);
+  const f = currentFares();
+  const shown = peekPercent == null ? [] : p.discounts.filter((d) => d.percent === peekPercent && d.categoryIds.length);
+  host.appendChild(el('div', 'fr-sub', t('fareZonePrices')));
   const table = el('table', 'fr-zone-steps');
+  const head = el('tr', 'fr-zone-head');
+  head.append(el('th', '', t('fareZonesLabel')), el('th', '', f.categories.find((c) => c.id === p.baseCategoryId)?.name || t('fareBaseLabel')));
+  for (const d of shown) head.appendChild(el('th', '', d.categoryIds.map((id) => f.categories.find((c) => c.id === id)?.name ?? '').filter(Boolean).join(', ')));
+  head.appendChild(el('th', '', ''));
+  table.appendChild(head);
   steps.forEach((price, i) => {
     const n = i + 1, last = i === steps.length - 1;
     const tr = el('tr', 'fr-zone-step');
@@ -121,28 +129,32 @@ export function renderZoneSection(host, p, { edit, tables, peekPercent }) {
     });
     td.appendChild(input);
     tr.appendChild(td);
-    for (const d of discounts) {
-      const shown = price != null && (peekPercent == null || d.percent === peekPercent) ? String(derivedPrice(price, d.percent)) : '';
-      const dt = el('td', 'fr-zone-derived', peekPercent != null && d.percent === peekPercent ? shown : '');
+    for (const d of shown) {
+      const dt = el('td', 'fr-zone-derived', price == null ? '' : String(derivedPrice(price, d.percent)));
       dt.dataset.row = d.id;
       tr.appendChild(dt);
     }
+    const rt = el('td', 'fr-zone-x');
     if (last) {
       const rm = el('button', 'cal-chip-x fr-rm', '×');
       rm.title = t('fareRemoveRow');
       rm.addEventListener('click', () => edit((q) => ({ ...q, zoneSteps: (q.zoneSteps ?? []).slice(0, -1) })));
-      const rt = el('td', '');
       rt.appendChild(rm);
-      tr.appendChild(rt);
     }
+    tr.appendChild(rt);
     table.appendChild(tr);
   });
   host.appendChild(table);
-  const add = el('button', 'fr-link fr-zone-add', `+ ${t('fareZoneAddStep')}`);
+  const add = el('button', 'pop-btn fr-zone-add', `+ ${t('fareZoneAddStep')}`);
   add.addEventListener('click', () => edit((q) => ({ ...q, zoneSteps: [...(q.zoneSteps ?? []), null] })));
   host.appendChild(add);
 
   // 5. Where it is shown in the timetable (the ticket itself is valid in its zones on every trip)
+  host.appendChild(el('div', 'fr-sub', t('fareZoneShownIn')));
   host.appendChild(el('p', 'fr-note', t('fareZoneApplyHint')));
-  if (tables.length) host.appendChild(el('p', 'fr-zone-applied', tables.map((l) => `${l.lineName} · ${l.set.name || t('tableSetUnnamed')}`).join(', ')));
+  if (tables.length) {
+    const ul = el('ul', 'fr-zone-applied');
+    for (const l of tables) ul.appendChild(el('li', '', `${l.lineName} · ${l.set.name || t('tableSetUnnamed')}`));
+    host.appendChild(ul);
+  }
 }
