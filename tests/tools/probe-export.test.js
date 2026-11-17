@@ -209,3 +209,35 @@ describe('the export probe on vehicle references (backlog 108 + 123)', () => {
     expect(probeExport({ files: nmr }).errors.some((e) => e.includes('NMR:Train:x'))).toBe(false);
   });
 });
+
+describe('the export probe: the fares file', () => {
+  const CATS = [{ id: 'adult', name: 'Voksen', userType: 'adult', minAge: null, maxAge: null }];
+  const fareText = text.replace('#TRA;A - C', '#TRA;A - C\r\n#UID;5f0c2e1a-1111-4aaa-8bbb-000000000001\r\n#TAK;p1');
+  const product = { id: 'p1', name: 'Enkel', calendarIds: [], basis: 'pointToPoint', coverage: 'single', minutes: null, purchase: 'either', currency: 'NOK',
+    baseCategoryId: 'adult', discounts: [], prices: { 'NSR:Quay:1>NSR:Quay:2': 30, 'NSR:Quay:1>NSR:Quay:3': 40, 'NSR:Quay:2>NSR:Quay:3': 20 }, mirror: {}, confirmed: {} };
+  const fares = { categories: CATS, products: [product] };
+  const withFares = (/** @type {any} */ f = fares) => new Map(buildNeTExFiles({ codespace: 'TST', deliveryName: 'Test', routes: [{ code: '50', rs: parseERN(fareText) }], orgs: [], calendars, fares: f }).map((x) => [x.name, x.xml]));
+  const proj = { codespace: 'TST', routes: [{ code: '50', text: fareText }], calendars, fares };
+
+  it('is clean on a delivery with fares', () => {
+    const files = withFares();
+    expect(files.has('_fares.xml')).toBe(true);
+    expect(probeExport({ files, project: proj }).errors).toEqual([]);
+    expect(probeExport({ files }).errors).toEqual([]);
+  });
+  it('catches a price without an amount', () => {
+    const files = withFares();
+    files.set('_fares.xml', /** @type {string} */ (files.get('_fares.xml')).replace(/<Amount>30<\/Amount>/, ''));
+    expect(probeExport({ files, project: proj }).errors.join('\n')).toContain('has no valid price');
+  });
+  it('catches a stop point that is not in the shared file', () => {
+    const files = withFares();
+    files.set('_fares.xml', /** @type {string} */ (files.get('_fares.xml')).replace(/<StartStopPointRef ref="TST:ScheduledStopPoint:NSR-Quay-1"/, '<StartStopPointRef ref="TST:ScheduledStopPoint:Nowhere"'));
+    expect(probeExport({ files, project: proj }).errors.join('\n')).toContain('is not a stop point of the shared file');
+  });
+  it('catches a product the project exports that the file lacks', () => {
+    const files = withFares({ categories: CATS, products: [product, { ...product, id: 'p2', name: 'Tur' }] });
+    const extra = { ...proj, fares: { categories: CATS, products: [product, { ...product, id: 'p2', name: 'Annen' }] }, routes: [{ code: '50', text: fareText.replace('#TAK;p1', '#TAK;p1\r\n#TAK;p2') }] };
+    expect(probeExport({ files, project: extra }).errors.join('\n')).toContain('the product "Annen" is not in _fares.xml');
+  });
+});

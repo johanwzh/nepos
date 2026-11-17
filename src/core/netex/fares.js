@@ -160,7 +160,7 @@ ${profiles.replace(/^/gm, '    ')}
 /** @param {string} cs @param {FareProduct} p @param {ExportPair} x */
 const dmeId = (cs, p, x) => `${cs}:DistanceMatrixElement:${uuid5(`${p.id}|${x.from}>${x.to}`)}`;
 
-/** The validable element, the where-it-is-valid assignment and the product (with its calendars). @param {FareProduct} p @param {string} cs @param {any} data @param {Fares} fares @param {import('../calendars.js').Calendar[]} calendars */
+/** The validable element, the where-it-is-valid assignment and the product (with its calendars). @param {FareProduct} p @param {string} cs @param {any} data @param {import('../calendars.js').Calendar[]} calendars */
 export function productXml(p, cs, data, calendars) {
   const zone = p.basis === 'zone';
   /** @type {string[]} */ let where;

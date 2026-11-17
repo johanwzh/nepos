@@ -7,7 +7,9 @@
 /** @typedef {{ id: string, name: string, calendarIds: string[], basis: 'pointToPoint' | 'zone' | 'distance',
  *   coverage: 'single' | 'time', minutes: number | null, purchase: 'before' | 'onboard' | 'either',
  *   currency: string, baseCategoryId: string, discounts: DiscountRow[],
- *   prices: Record<string, number>, mirror: Record<string, boolean>, confirmed: Record<string, string> }} FareProduct */
+ *   prices: Record<string, number>, mirror: Record<string, boolean>, confirmed: Record<string, string>,
+ *   zoneAuthority?: string, zones?: { id: string, name: string }[], zoneSteps?: (number | null)[] }} FareProduct
+ *   A zone product (basis 'zone'): one authority's FareZones, and the base price for 1, 2, … zones (the last step is "N or more"). */
 /** @typedef {{ categories: RiderCategory[], products: FareProduct[] }} Fares */
 /** @typedef {{ stopId: string, name: string }} MatrixStop */
 /** @typedef {'red' | 'orange' | 'ok'} MatrixStatus */
@@ -60,7 +62,10 @@ function normalizeProduct(p) {
     calendarIds: Array.isArray(p.calendarIds) ? p.calendarIds.filter((/** @type {any} */ x) => typeof x === 'string') : [],
     basis: BASES.includes(p.basis) ? p.basis : 'pointToPoint', coverage: p.coverage === 'time' ? 'time' : 'single',
     minutes: Number.isInteger(p.minutes) && p.minutes > 0 ? p.minutes : null, purchase: PURCHASES.includes(p.purchase) ? p.purchase : 'either',
-    currency: CURRENCIES.includes(p.currency) ? p.currency : 'NOK', baseCategoryId: str(p.baseCategoryId), discounts, prices, mirror, confirmed };
+    currency: CURRENCIES.includes(p.currency) ? p.currency : 'NOK', baseCategoryId: str(p.baseCategoryId), discounts, prices, mirror, confirmed,
+    zoneAuthority: str(p.zoneAuthority),
+    zones: Array.isArray(p.zones) ? p.zones.filter((z) => isObj(z) && typeof z.id === 'string' && z.id.includes(':FareZone:')).map((z) => ({ ...z, id: z.id, name: str(z.name) })) : [],
+    zoneSteps: Array.isArray(p.zoneSteps) ? p.zoneSteps.map((v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null)) : [] };
 }
 
 /** Fares as read from the file: missing fields filled in, broken entries dropped; a field this Nepos does not know is kept
@@ -157,4 +162,36 @@ export const derivedPrice = (base, percent) => Math.round((base * percent) / 100
 export function unusedCategories(product, categories, rowId = '') {
   const used = new Set([product.baseCategoryId, ...product.discounts.filter((d) => d.id !== rowId).flatMap((d) => d.categoryIds)]);
   return categories.filter((c) => !used.has(c.id));
+}
+
+/** The base price of n zones: n beyond the last step uses the last ("N or more"); null when that step has no price. @param {FareProduct} product @param {number} n @returns {number | null} */
+export function stepPrice(product, n) {
+  const steps = product.zoneSteps ?? [];
+  if (!steps.length || n < 1) return null;
+  return steps[Math.min(n, steps.length) - 1] ?? null;
+}
+
+/**
+ * Zones travelled between two stops: the borders crossed + 1 (the same zone is 1), by the shortest path over the zones'
+ * neighbours; the best of all from/to combinations (a stop may lie in several zones). Null when they are not connected.
+ * @param {string[]} fromZones @param {string[]} toZones @param {Map<string, string[]>} neighbours @returns {number | null}
+ */
+export function zoneCount(fromZones, toZones, neighbours) {
+  const targets = new Set(toZones);
+  if (!fromZones.length || !targets.size) return null;
+  const seen = new Set(fromZones);
+  let frontier = [...seen], n = 1;
+  while (frontier.length) {
+    if (frontier.some((z) => targets.has(z))) return n;
+    /** @type {string[]} */ const next = [];
+    for (const z of frontier) for (const m of neighbours.get(z) ?? []) if (!seen.has(m)) { seen.add(m); next.push(m); }
+    frontier = next; n++;
+  }
+  return null;
+}
+
+/** red: no zones, no steps or an empty step; else ok. @param {FareProduct} product @returns {'red' | 'ok'} */
+export function zoneStatus(product) {
+  const steps = product.zoneSteps ?? [];
+  return !(product.zones ?? []).length || !steps.length || steps.some((v) => v == null) ? 'red' : 'ok';
 }
