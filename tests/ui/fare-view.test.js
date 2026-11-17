@@ -168,6 +168,13 @@ describe('the zone column of a zone product', () => {
     expect(document.querySelector('#tbl.has-kr-wide')).not.toBeNull();
   });
 
+  it('does not need the register zone list: after a reload the names still show', () => {
+    app.fareZones = null;
+    inZone('q1', ['A:FareZone:1']); inZone('q2', ['A:FareZone:1']); inZone('q3', ['A:FareZone:2']);
+    give(zoneProduct());
+    expect(krCells()).toEqual(['A', 'A', 'B']);
+  });
+
   it('marks a stop outside the product zones as red', () => {
     inZone('q1', ['A:FareZone:1']); inZone('q2', ['A:FareZone:1']); inZone('q3', ['Z:FareZone:9']);
     give(zoneProduct());
