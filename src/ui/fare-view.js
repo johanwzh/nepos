@@ -7,12 +7,14 @@ import { t } from '../i18n/strings.js';
 import { FARES } from './features.js';
 import { onGridRender, setPriceColumn, render as renderGrid } from './grid.js';
 import { lineState } from './line-info.js';
-import { markDirty, refreshAll } from './shell.js';
+import { markDirty, refreshAll, setPage } from './shell.js';
 import { isRouteReadOnly } from './route-editor.js';
 import { mareyOn, toggleMarey } from './marey-view.js';
 import { renderMatrix, fillEmpty } from './fare-matrix.js';
 import { currentFares, currentProduct, setProductDraft, saveAllFares, stopPlaceOf } from './fare-drafts.js';
-import { matrixStops, squareMate, matrixStatus, signature, requiredCells, setPrice } from '../core/fares.js';
+import { matrixStops, squareMate, matrixStatus, signature, requiredCells, setPrice, zoneCount, stepPrice } from '../core/fares.js';
+import { quayInfo } from './quays.js';
+import { neighbourMap } from './fare-zones.js';
 
 /** @typedef {import('../core/fares.js').FareProduct} FareProduct */
 
@@ -153,6 +155,16 @@ function draw() {
   if (!saved || !m || !state.chip) return;
   const chipId = state.chip;
   if (state.edits && editsKey !== `${chipId}|${m.key}`) state.edits = null;
+  if (saved.basis === 'zone') {
+    // A zone product has no matrix: its prices are on the Fares tab
+    const note = el('div', 'fv-zone-note');
+    note.appendChild(el('p', 'fr-note', t('fareZoneNoMatrix')));
+    const go = el('button', 'fr-link fv-zone-open', t('fareZoneOpen'));
+    go.addEventListener('click', () => { app.fareSelected = `p:${saved.id}`; setPage('fares'); });
+    note.appendChild(go);
+    host.appendChild(note);
+    return;
+  }
   const product = state.edits ?? saved;
   const mirror = product.mirror[m.code] ?? true;
   const wrap = el('div', 'fv-matrix');
@@ -226,6 +238,7 @@ function priceColumn(/** @type {any[]} */ stops) {
   const rows = stops.filter((s) => !s.isDwellArr && s.stopId);
   if (!rows.length) return null;
   const first = rows[0].stopId;
+  if (product.basis === 'zone') return zoneColumn(product, stops, rows);
   const stopsForMatrix = rows.map((s) => ({ stopId: s.stopId, name: s.name }));
   const m = matrixFor(product.id);
   const cells = stops.map((s, i) => {
@@ -238,6 +251,31 @@ function priceColumn(/** @type {any[]} */ stops) {
   const status = m ? matrixStatus(product, stopsForMatrix, m.key, m.mateStops) : 'ok';
   return { title: `${product.name}${status === 'red' ? ` · ${t('fareStatusRed')}` : status === 'orange' ? ` · ${t('fareStatusOrange')}` : ''}`,
     head: product.currency === 'NOK' ? t('farePriceCol') : product.currency, orange: status === 'orange', cells, open: () => showFareView(product.id) };
+}
+
+/**
+ * The Kr column of a zone product: the number of zones from the first stop and that step's price ("2 · 70"), counted over the
+ * zones the product has. Red when the stop is in none of them; "…" until the stop's zones (or Entur's zone list) are known.
+ * @param {FareProduct} product @param {any[]} stops @param {any[]} rows
+ */
+function zoneColumn(product, stops, rows) {
+  const mine = new Set((product.zones ?? []).map((z) => z.id));
+  /** @param {string} id @returns {string[] | null} */
+  const zonesOf = (id) => { const info = quayInfo.get(id); return info ? (info.fareZoneIds ?? []).filter((z) => mine.has(z)) : null; };
+  const neighbours = neighbourMap();
+  const known = !!app.fareZones;
+  const from = zonesOf(rows[0].stopId);
+  const priceOf = (/** @type {number} */ n) => { const v = stepPrice(product, n); return v == null ? '' : ` · ${Number.isInteger(v) ? v : v.toFixed(2)}`; };
+  const cells = stops.map((s) => {
+    if (s.isDwellArr || !s.stopId) return null;
+    const to = zonesOf(s.stopId);
+    if (!known || !from || !to) return { text: '…', red: false };
+    if (s === rows[0]) return from.length ? { text: `1${priceOf(1)}`, red: false } : { text: '', red: true };
+    if (!to.length || !from.length) return { text: '', red: true };
+    const n = zoneCount(from, to, neighbours);
+    return n == null ? { text: '', red: true } : { text: `${n}${priceOf(n)}`, red: false };
+  });
+  return { title: product.name, head: product.currency === 'NOK' ? t('farePriceCol') : product.currency, orange: false, cells, open: () => showFareView(product.id) };
 }
 
 /** Wire the view once: redraw with the table, and give the grid its Kr column. */
