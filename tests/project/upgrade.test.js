@@ -183,6 +183,17 @@ describe('format-1: a project as Nepos 2.6 saves it', () => {
     expect(o.vehicles.map((v) => v.source)).toEqual(['nmr', 'project', 'project']);
   });
 
+  it('format-1-2.7-fares: a fares file as 2.7.0 wrote it (no zone fields) reads back, the zone fields filled with defaults', async () => {
+    const { fs } = await load('format-1-2.7-fares');
+    const o = mustOpen(await openProject(fs));
+    expect(o.faresError).toBeNull();
+    expect(o.fares.categories).toHaveLength(2);
+    const single = o.fares.products.find((p) => p.id === 'prod-single');
+    expect(single?.prices['TST:StopPlace:1>TST:StopPlace:2']).toBe(40);
+    expect(single).toMatchObject({ zoneAuthority: '', zones: [], zoneSteps: [] });
+    expect(o.fares.products.find((p) => p.id === 'prod-zone')).toMatchObject({ basis: 'zone', zoneAuthority: '', zones: [], zoneSteps: [] });
+  });
+
   it('format-1-2.7: vehicles with own data, a train with a PEN element, an NMR train and a compound train read back', async () => {
     const { fs } = await load('format-1-2.7');
     const o = mustOpen(await openProject(fs));

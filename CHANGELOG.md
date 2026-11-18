@@ -2,6 +2,24 @@
 
 Newest first. Version rule: fixes and tweaks x.x.+1, new features x.+1.0, major or breaking changes +1.0.0.
 
+## 2.7.1 — 2026-11-18
+
+**New features**
+
+Set up fares: the new Fares tab holds your rider categories (adult, child, senior …) and fare products. Give a product a price for each stop pair, or choose Zones, pick the fare zones set a price per number of zones. Apply a product to a table set in Edit timetable, where the fares view shows the prices (a zone product shows the zones).
+
+Export fares to NeTEx: tick "Include fares" on the Export page and the delivery gets a fares file with your products, prices and discount categories. It is off by default, and the normal export is unchanged without it.
+
+Cancel a trip on chosen dates: in the Dates dialog of a trip, the new × Cancelled mode marks days the trip is planned not to run. Cancelled days are shown struck out in the calendar and counted in the note on the trip's 📅 mark, and they are copied with the trip's note and dates. In the export the trip is still published, with those days marked as cancelled (ServiceAlteration), so travellers can see the cancellation. A warning in the export check tells you if you cancel a day the trip doesn't run.
+
+**Bug fixes**
+
+Saving in a folder synced by iCloud (Mac) no longer fails when the sync holds a file for a moment. Nepos waits and tries once more, and if saving still fails the message now hints that the project folder is synced.
+
+**Your project files**
+
+Fares are stored in the project as before. A fares file from the earlier version opens as it is, and zone products add a few new fields to it. Trips with cancelled dates add a new line to the line file, so a line file saved with cancelled dates is reported as damaged by older versions of Nepos. Nothing to do if everyone on the project updates.
+
 ## 2.7.0 — 2026-11-13
 
 **New features**

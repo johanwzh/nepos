@@ -1,0 +1,19 @@
+{
+  "categories": [
+    { "id": "cat-adult", "name": "Adult", "userType": "adult", "minAge": null, "maxAge": null },
+    { "id": "cat-child", "name": "Child", "userType": "child", "minAge": 4, "maxAge": 15 }
+  ],
+  "products": [
+    {
+      "id": "prod-single", "name": "Single trip", "calendarIds": [], "basis": "pointToPoint", "coverage": "single",
+      "minutes": null, "purchase": "either", "currency": "NOK", "baseCategoryId": "cat-adult",
+      "discounts": [{ "id": "disc-1", "categoryIds": ["cat-child"], "percent": 50 }],
+      "prices": { "TST:StopPlace:1>TST:StopPlace:2": 40 }, "mirror": {}, "confirmed": {}
+    },
+    {
+      "id": "prod-zone", "name": "Zone ticket", "calendarIds": [], "basis": "zone", "coverage": "single",
+      "minutes": null, "purchase": "before", "currency": "NOK", "baseCategoryId": "cat-adult",
+      "discounts": [], "prices": {}, "mirror": {}, "confirmed": {}
+    }
+  ]
+}
