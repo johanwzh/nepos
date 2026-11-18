@@ -98,7 +98,7 @@ function openColNotes() {
   openFnEditor('col', 0, a, cells.length > 1 ? cells : undefined);
 }
 /** The note and dates copied last in the note row */
-let fnClip = /** @type {{ note: string, dates: any[], booking: any } | null} */ (null);
+let fnClip = /** @type {{ note: string, dates: any[], cancelled?: any[], booking: any } | null} */ (null);
 /** The trip-number row: selected (its column is dcCol), being typed in */
 let inTN = false, tnEdit = false, tnBuf = '';
 let inStopCol = false;
@@ -1300,11 +1300,11 @@ function renderFootRow(tbl) {
       bk.addEventListener('click', () => { inDC = true; inFN = true; dcCol = ci; dcSpanAt = -1; render(); if (!grid.readOnly) openTripBooking(); });
       td.appendChild(bk);
     }
-    if (col.dates?.length) {
+    if (col.dates?.length || col.cancelled?.length) {
       const mark = document.createElement('span');
       mark.className = 'dt-col-mark';
       mark.textContent = '📅';
-      mark.title = datesSummary(col.dates);
+      mark.title = datesSummary(col.dates ?? [], col.cancelled);
       mark.addEventListener('click', () => openDates('col', 0, ci));
       td.appendChild(mark);
     }
@@ -1796,7 +1796,7 @@ function onKeyDown(e) {
   if ((e.ctrlKey || e.metaKey) && inDC && inFN && grid.cols[dcCol]) {
     const k = e.key.toLowerCase();
     const [a, b] = dcRange();
-    if (k === 'c') { e.preventDefault(); const col = grid.cols[a]; fnClip = { note: col.note ?? '', dates: structuredClone(col.dates ?? []), booking: copyOf(col.booking) }; void navigator.clipboard?.writeText(fnClip.note).catch(() => {}); return; }
+    if (k === 'c') { e.preventDefault(); const col = grid.cols[a]; fnClip = { note: col.note ?? '', dates: structuredClone(col.dates ?? []), cancelled: structuredClone(col.cancelled ?? []), booking: copyOf(col.booking) }; void navigator.clipboard?.writeText(fnClip.note).catch(() => {}); return; }
     if (k === 'v' && !grid.readOnly && fnClip) {
       e.preventDefault();
       const clip = fnClip;
@@ -1805,7 +1805,10 @@ function onKeyDown(e) {
         for (let ci = a; ci <= b; ci++) {
           const col = grid.cols[ci];
           if (parts.has('note')) col.note = clip.note;
-          if (parts.has('dates')) col.dates = structuredClone(clip.dates);
+          if (parts.has('dates')) {
+            col.dates = structuredClone(clip.dates);
+            if (clip.cancelled?.length) col.cancelled = structuredClone(clip.cancelled); else delete col.cancelled;
+          }
           if (parts.has('booking')) { if (clip.booking) col.booking = copyOf(clip.booking); else delete col.booking; }
         }
         render();
@@ -2198,10 +2201,10 @@ function pasteStopList(ids) {
   });
 }
 
-/** Dates as a tooltip: how many days added and removed. @param {{ from: string, to: string, on: boolean }[]} dates */
-function datesSummary(dates) {
+/** Dates as a tooltip: how many ranges added, removed and cancelled. @param {{ from: string, to: string, on: boolean }[]} dates @param {{ from: string, to: string }[]} [cancelled] */
+function datesSummary(dates, cancelled = []) {
   const on = dates.filter((d) => d.on).length, off = dates.length - on;
-  return t('datesSummary', on, off);
+  return t('datesSummary', on, off, cancelled.length);
 }
 
 /** The days of the open period (its calendars). */
@@ -2227,7 +2230,12 @@ export function openDates(type, ri, ci) {
   openDatePicker({
     x: r?.left ?? 200, y: (r?.bottom ?? 160) + 4, title: t(type === 'col' ? 'dpTitleCol' : 'dpTitleCell'), base, dates: at.dates ?? [],
     removeOnly: type === 'cell', // a single time can only be switched off (user 2026-10-18)
-    onApply: (dates) => { at.dates = dates; render(); },
+    withCancel: type === 'col', cancelled: type === 'col' ? col.cancelled ?? [] : [], // only a whole trip can be cancelled (backlog 144)
+    onApply: (dates, cancelled) => {
+      at.dates = dates;
+      if (type === 'col') { if (cancelled.length) col.cancelled = cancelled; else delete col.cancelled; }
+      render();
+    },
   });
 }
 

@@ -93,6 +93,29 @@ describe('the note row', () => {
     expect(grid.cols[0].dayCode).toBe('D');
   });
 
+  it('Ctrl+C / Ctrl+V carries cancelled dates with the dates, and a trip without any clears those of the target', () => {
+    grid.cols[0].cancelled = [{ from: '20261101', to: '20261102' }];
+    loadGrid({ stops: grid.stops, cols: grid.cols });
+    down(fn(0));
+    press('c', { ctrlKey: true });
+    down(fn(2));
+    press('v', { ctrlKey: true });
+    expect(grid.cols[2].cancelled).toEqual([{ from: '20261101', to: '20261102' }]);
+    expect(grid.cols[2].cancelled).not.toBe(grid.cols[0].cancelled);
+    down(fn(1));
+    press('c', { ctrlKey: true });
+    down(fn(2));
+    press('v', { ctrlKey: true });
+    expect(grid.cols[2].cancelled).toBeUndefined();
+  });
+
+  it('the note box says how many ranges a trip is cancelled on, even with no other dates', () => {
+    grid.cols[0].cancelled = [{ from: '20261101', to: '20261101' }, { from: '20261103', to: '20261103' }, { from: '20261105', to: '20261105' }];
+    loadGrid({ stops: grid.stops, cols: grid.cols });
+    down(fn(0));
+    expect(document.querySelector('.fn-info-list')?.textContent).toContain('Datoer: 3 innstilt');
+  });
+
   it('typing in the note row does not change a day code; Enter edits the note of every selected column', () => {
     down(fn(0));
     down(fn(1), { shiftKey: true });

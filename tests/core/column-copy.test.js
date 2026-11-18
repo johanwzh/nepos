@@ -53,6 +53,15 @@ describe('code review 2026-10-17', () => {
   });
 });
 
+describe('cancelled dates in a copy', () => {
+  it('move with the copy like the dates of the trip', () => {
+    const src = { ...col('D', [cell('2330'), cell('2345')]), cancelled: [{ from: '20261224', to: '20261226' }] };
+    const copies = copiesAtInterval(src, 60, 30); // 00:30 the next day
+    expect(copies[0].cancelled).toEqual([{ from: '20261225', to: '20261227' }]);
+    expect(src.cancelled).toEqual([{ from: '20261224', to: '20261226' }]);
+  });
+});
+
 describe('copiesAtInterval and destinations', () => {
   it('gives each copy its own destinations', () => {
     const src = /** @type {any} */ ({ ...col('D', [cell('0800'), cell('0815')]), dest: { text: 'A', vias: [] }, dests: [null, { text: 'B', vias: [] }] });
