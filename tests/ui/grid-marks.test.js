@@ -27,6 +27,16 @@ beforeEach(() => {
   ] });
 });
 
+describe('a cancelled trip', () => {
+  it('shows the 📅 mark on the trip, with the number of cancelled ranges', () => {
+    grid.cols[0].cancelled = [{ from: '20261101', to: '20261101' }];
+    loadGrid({ stops: grid.stops, cols: grid.cols });
+    const mark = document.querySelector('.dt-col-mark');
+    expect(mark?.textContent).toBe('📅');
+    expect(mark?.getAttribute('title')).toContain('1 innstilt');
+  });
+});
+
 describe('a/p and x on a time', () => {
   it('shows a then x', () => {
     expect(marks(1, 0)).toBe('ax');

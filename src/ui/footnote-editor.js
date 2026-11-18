@@ -5,6 +5,7 @@ import { app } from './state.js';
 import { t } from '../i18n/strings.js';
 import { markDirty } from './shell.js';
 import { grid, render, selectedTimes, openDates, openDatesOnTimes, editDayOffset, editMaxWait, editXOnSelection, editTripBooking } from './grid.js';
+import { dateCounts } from '../core/calendars.js';
 import { openFloatBox, closeFloatBox } from './float-box.js';
 import { normalizeBooking } from '../core/booking.js';
 import { noteMarks } from '../core/note-letters.js';
@@ -32,7 +33,7 @@ export function bookingSummary(booking, label) {
 }
 
 /** The dates on a time or a trip in a few words. @param {any[]} dates */
-const datesText = (dates) => `${t('fnDatesLabel')}: ${t('datesSummary', dates.filter((d) => d.on).length, dates.filter((d) => !d.on).length)}`;
+const datesText = (dates, cancelled = []) => `${t('fnDatesLabel')}: ${t('datesSummary', ...dateCounts(dates, cancelled))}`;
 
 /**
  * The one box under the grid (backlog 116 and 119): the table's note letters, each once, in letter order, with its note and
@@ -72,7 +73,7 @@ export function updateFnPreview(where = null, marks = noteMarks(grid)) {
   if (where && active && col) {
     const at = where;
     if (!cell?.note && col.note) info.push({ text: `${t('fnTripNote')}: ${col.note}`, click: can ? () => openFnEditor('col', 0, at.ci) : undefined });
-    if (where.type === 'col' && col.dates?.length) info.push({ text: datesText(col.dates), click: can ? () => openDates('col', 0, at.ci) : undefined });
+    if (where.type === 'col' && (col.dates?.length || col.cancelled?.length)) info.push({ text: datesText(col.dates ?? [], col.cancelled), click: can ? () => openDates('col', 0, at.ci) : undefined });
     // The day offset is drawn as a line in the grid; the total is said here (backlog 78)
     if (cell?.time && cell.time !== '|' && cell.dayOffset > 0) info.push({ text: t('fnDayOffset', cell.dayOffset), click: can ? () => editDayOffset(at.ri, at.ci) : undefined });
     if (cell?.interchange?.type === 'guaranteed' && cell.interchange.maxWait != null) info.push({ text: t('fnWait', cell.interchange.maxWait), click: can ? () => editMaxWait(at.ri, at.ci) : undefined });

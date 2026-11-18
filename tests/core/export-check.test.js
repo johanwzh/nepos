@@ -230,6 +230,16 @@ describe('checkForExport', () => {
       expect(issues[0].detail).toBe('2');
     });
 
+    it('warns when a trip is cancelled on days it does not run, and not for days it runs', () => {
+      const rs = three();
+      grid0(rs).cols[0].cancelled = [{ from: '20260302', to: '20260302' }];
+      expect(codes(check(rs))).toEqual([]);
+      grid0(rs).cols[0].cancelled = [{ from: '20300101', to: '20300102' }, { from: '20260302', to: '20260302' }];
+      const issues = check(rs);
+      expect(codes(issues)).toEqual(['warning:cancel-not-running']);
+      expect(issues[0].detail).toBe('2');
+    });
+
     it('warns about route files that changed on disk', () => {
       expect(codes(check(route(), { changedOnDisk: ['50'] }))).toEqual(['warning:route-changed-on-disk']);
     });

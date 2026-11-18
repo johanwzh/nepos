@@ -59,6 +59,13 @@ describe('integrity check: data a save would lose', () => {
     expect(checkRouteFile(text).status).toBe('ok');
   });
 
+  it('does not flag #INS written among the table block records', () => {
+    const r10 = serializeERN(parseERN(sample.routes[0].text), '10', { delivery: { name: 'Test', codespace: 'TST' }, orgs: sample.orgs });
+    const lines = r10.split('\r\n');
+    lines.splice(lines.findIndex((l) => l.startsWith('#FOT;2;')), 0, '#INS;0;-1;20270518;20270519');
+    expect(checkRouteFile(lines.join('\r\n')).status).toBe('ok');
+  });
+
   it('does not flag footnotes and exceptions written in a different order', () => {
     const r10 = serializeERN(parseERN(sample.routes[0].text), '10', { delivery: { name: 'Test', codespace: 'TST' }, orgs: sample.orgs });
     const lines = r10.split('\r\n');

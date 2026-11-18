@@ -75,3 +75,13 @@ describe('tripVariants', () => {
     ]);
   });
 });
+
+describe('a cancelled day on a trip with a variant', () => {
+  it('puts the cancellation on the DSJ of whichever journey owns that day', () => {
+    const xml = build([...WEEKEND_OFF, '#INS;0;-1;20260110;20260110']);
+    const i = xml.indexOf('<OperatingDayRef ref="TST:OperatingDay:2026-01-10"/>');
+    const dsj = xml.slice(xml.lastIndexOf('<DatedServiceJourney ', i), i);
+    expect(dsj).toContain('<ServiceAlteration>cancellation</ServiceAlteration>');
+    expect(count(xml, '<ServiceAlteration>')).toBe(1);
+  });
+});

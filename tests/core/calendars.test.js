@@ -171,3 +171,22 @@ describe('byDate (43)', () => {
     expect(byDate(cals).map((c) => c.id)).toEqual(['b', 'a', 'c', 'e']);
   });
 });
+
+describe('cancelledDays', () => {
+  it('lists the days of the trip\'s cancelled ranges', async () => {
+    const { cancelledDays } = await import('../../src/core/calendars.js');
+    expect([...cancelledDays({ cancelled: [{ from: '20270518', to: '20270519' }, { from: '20270601', to: '20270601' }] })]).toEqual(['20270518', '20270519', '20270601']);
+    expect(cancelledDays({}).size).toBe(0);
+  });
+});
+
+describe('dateCounts', () => {
+  it('counts days, not ranges, for added, removed and cancelled', async () => {
+    const { dateCounts } = await import('../../src/core/calendars.js');
+    expect(dateCounts(
+      [{ from: '20261101', to: '20261103', on: true }, { from: '20261110', to: '20261110', on: false }, { from: '20261120', to: '20261121', on: false }],
+      [{ from: '20261201', to: '20261203' }, { from: '20261210', to: '20261212' }],
+    )).toEqual([3, 3, 6]);
+    expect(dateCounts([], undefined)).toEqual([0, 0, 0]);
+  });
+});

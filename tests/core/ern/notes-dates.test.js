@@ -42,6 +42,37 @@ describe('notes and dates on columns and cells', () => {
   });
 });
 
+describe('cancelled dates (#INS)', () => {
+  const base = () => serializeERN(parseERN(sample.routes[0].text), 'r', OPTS);
+  const withIns = (/** @type {string[]} */ ...recs) => base().replace('#FOT;2;-1;', recs.join('\r\n') + '\r\n#FOT;2;-1;');
+  const col = (/** @type {string} */ text, i = 0) => /** @type {any} */ (Object.values(parseERN(text).grids)[0]).cols[i];
+
+  it('reads #INS on a trip as a cancelled range', () => {
+    expect(col(withIns('#INS;0;-1;20270518;20270519')).cancelled).toEqual([{ from: '20270518', to: '20270519' }]);
+  });
+  it('keeps several ranges in file order', () => {
+    const c = col(withIns('#INS;0;-1;20270518;20270519', '#INS;0;-1;20270601;20270601')).cancelled;
+    expect(c).toEqual([{ from: '20270518', to: '20270519' }, { from: '20270601', to: '20270601' }]);
+  });
+  it('ignores a row >= 0 and an empty range', () => {
+    const c = col(withIns('#INS;0;0;20270518;20270519', '#INS;0;-1;;'));
+    expect(c.cancelled).toBeUndefined();
+    expect(c.cells[0].cancelled).toBeUndefined();
+  });
+  it('round trips, written after the column note and dates', () => {
+    const out = serializeERN(parseERN(withIns('#INS;2;-1;20270518;20270519')), 'r', OPTS);
+    expect(out).toContain('#INS;2;-1;20270518;20270519');
+    const lines = out.split('\r\n');
+    expect(lines.findIndex((l) => l.startsWith('#INS;2;'))).toBeGreaterThan(lines.findIndex((l) => l.startsWith('#UNT;2;-1;')));
+    expect(col(out, 2).cancelled).toEqual([{ from: '20270518', to: '20270519' }]);
+  });
+  it('writes no #INS without cancelled dates', () => {
+    const rs = parseERN(sample.routes[0].text);
+    /** @type {any} */ (Object.values(rs.grids)[0]).cols[0].cancelled = [];
+    expect(serializeERN(rs, 'r', OPTS)).not.toContain('#INS');
+  });
+});
+
 describe('review fixes', () => {
   it('a note with line breaks is written on one line (a newline would damage the file)', () => {
     const rs = parseERN(sample.routes[0].text);

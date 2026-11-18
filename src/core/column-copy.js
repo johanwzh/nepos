@@ -40,6 +40,7 @@ export function copiesAtInterval(col, interval, lastStart) {
       dest: col.dest ? structuredClone(col.dest) : null, // its own destinations, not shared with the original
       dests: col.dests ? structuredClone(col.dests) : undefined,
       dates: moveDates(col.dates, copyDay - startDay), // its own dates move with it
+      cancelled: moveDates(col.cancelled, copyDay - startDay),
       cells: col.cells.map((/** @type {any} */ c) => {
         if (!c) return null;
         if (!timed(c)) return { ...c, interchange: null, hubLink: null, dates: moveDates(c.dates, copyDay - startDay) };

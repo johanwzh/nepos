@@ -6,7 +6,7 @@ import { vehicleFitsLine, normalizeVehicle, isTrainNow } from './vehicles.js';
 import { findRole, aliasIssues, orgRole } from './orgs.js';
 import { ROUTE_CODE_PATTERN } from './route-names.js';
 import { journeyStops, tripVariants } from './netex/journeys.js';
-import { calendarDays, unionDays, tripDays } from './calendars.js';
+import { calendarDays, unionDays, tripDays, cancelledDays } from './calendars.js';
 import { isAllowedDayCode } from './day-codes.js';
 import { TRANSMODEL_MODES } from './modes.js';
 import { destSegments, hasViaWord, firstWord } from './destinations.js';
@@ -31,7 +31,7 @@ export const CHECK_CODES = [
   'orgs-unreadable', 'route-damaged', 'no-trips', 'route-code', 'no-period', 'no-authority', 'no-operator', 'stop-missing', 'stop-not-nsr', 'stop-id-clash', 'col-no-daycode',
   'col-one-stop', 'no-name', 'org-not-in-register', 'org-register-missing', 'org-alias-format', 'org-alias-duplicate', 'org-not-in-project', 'no-mode', 'branding-missing', 'brandings-unreadable', 'table-set-name', 'no-calendar',
   'calendar-missing', 'calendar-empty', 'day-code', 'no-operating-days', 'calendars-unreadable', 'stop-not-seen', 'stop-mode',
-  'stop-unchecked', 'col-decreasing', 'cell-dates-also', 'cell-dates-short', 'route-no-trips',
+  'stop-unchecked', 'col-decreasing', 'cell-dates-also', 'cell-dates-short', 'cancel-not-running', 'route-no-trips',
   'route-changed-on-disk', 'org-alias-missing', 'no-submode', 'speed-over', 'speed-limit-high', 'dest-missing', 'vehicle-train-empty', 'vehicle-compound-empty', 'vehicle-ref-missing', 'dest-last-dropped', 'dest-via-text', 'dest-unserved', 'dest-not-on-route', 'vehicle-mode',
   'link-missing', 'link-imported', 'hub-lost', 'hub-stale', 'hub-missing-feeder', 'vehicle-limit', 'vehicle-limit-close', 'vehicle-route-check', 'tripno-overflow', 'tripno-parity', 'tripno-duplicate',
   'network-authority-mismatch', 'network-code-duplicate', 'network-copies-differ', 'set-submode', 'set-operator',
@@ -266,6 +266,12 @@ function checkRoute(code, rs, { orgs, copy, brandings, calendars, quayInfo, add,
         if (journeyStops(grid, col).length + unnamed >= 2) trips++;
         else add('error', 'col-one-stop', { ...r, where: at });
         checkCellDates(grid, col, periodDays, at, (level, c, extra) => add(level, c, { ...r, ...extra }));
+        // A cancelled day the trip does not run is left out of the export (backlog 144)
+        if (col.cancelled?.length) {
+          const runs = new Set(tripDays(periodDays, col));
+          const n = [...cancelledDays(col)].filter((d) => !runs.has(d)).length;
+          if (n) add('warning', 'cancel-not-running', { ...r, where: at, detail: String(n) });
+        }
         // A red arc in the speed strip: faster than the mode's level, even in a straight line (user 2026-10-19)
         const profile = speedProfile(grid, col, quayInfo, mode, speedLimits);
         const over = profile.legs.filter((l) => l.kind === 'over');
