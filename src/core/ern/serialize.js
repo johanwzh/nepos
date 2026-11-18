@@ -171,6 +171,7 @@ export function serializeERN(rs, routeCode, { delivery = {}, orgs = [] } = {}) {
                     const pmu = d.on ? 8192 : 16384;
                     lines.push(`#UNT;${ci};${ri};${d.from||''};${pmu};${d.to||''};${pmu};0;0;`);
                 }
+                if (ri === -1) for (const r of at?.cancelled ?? []) if (r.from || r.to) lines.push(`#INS;${ci};-1;${r.from||''};${r.to||r.from||''}`);
             };
             /** Booking (#BOD) and its note (#BOF) at a position. @param {any} b @param {number} ci @param {number} ri */
             const bookingOf = (b, ci, ri) => {

@@ -77,12 +77,13 @@ export function parseERN(text, { lang: _lang = 'en' } = {}) {
         // Notes and dates from #FOT/#UNT: on the column (row -1) or on a cell that has a time
         // Knutepunkt (#KNP) on its row
         for (const { ri, hub } of _pendingHubs) if (ri >= 0 && ri < stopsCopy.length) stopsCopy[ri].hub = hub;
-        _pendingNotes.forEach(({ ci, ri, note, date, booking, maxWait, hubLink }) => {
+        _pendingNotes.forEach(({ ci, ri, note, date, cancel, booking, maxWait, hubLink }) => {
             if (ci < 0 || ci >= grid.cols.length) return;
             const target = ri === -1 ? grid.cols[ci] : (ri >= 0 && ri < grid.stops.length ? grid.cols[ci].cells[ri] : null);
             if (!target) return;
             if (note != null) target.note = note;
             if (date) (target.dates ??= []).push(date);
+            if (cancel && ri === -1) (target.cancelled ??= []).push(cancel);
             if (maxWait != null && target.interchange) target.interchange.maxWait = maxWait;
             if (hubLink && ri >= 0) target.hubLink = hubLink;
             if (booking) { const b = normalizeBooking({ ...(target.booking ?? {}), ...booking }); if (b) target.booking = b; }
@@ -324,6 +325,13 @@ export function parseERN(text, { lang: _lang = 'en' } = {}) {
                 const dstId = (f[4]||'').trim();
                 if (!dstId) break;
                 _pendingDsk.push({ ci: buildXtoIdx()[parseInt(f[1])] ?? parseInt(f[1]), ri: parseInt(f[2]), dstId });
+                break;
+            }
+            case '#INS': {
+                // Cancelled (innstilt) dates on a trip (row -1); a row >= 0 is reserved and ignored
+                const from=f[3]||'', to=f[4]||'';
+                if ((!from && !to) || parseInt(f[2]) !== -1) break;
+                _pendingNotes.push({ ci: buildXtoIdx()[parseInt(f[1])] ?? parseInt(f[1]), ri: -1, cancel: { from, to: to || from } });
                 break;
             }
             case '#UNT': {

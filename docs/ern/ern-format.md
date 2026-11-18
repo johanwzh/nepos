@@ -693,7 +693,7 @@ it starts on.
 NeTEx: each trip is a `ServiceJourney` without day types, plus one `DatedServiceJourney` per
 operating day (`ServiceJourneyRef` + `OperatingDayRef`), with derived UUID v5 IDs. The shared file's
 `ServiceCalendarFrame` holds only `OperatingDay`s (`<cs>:OperatingDay:YYYY-MM-DD`). No `DayType`,
-`DayTypeAssignment` or `OperatingPeriod` is written. A column's own dates (`#UNT` on the column) are applied: its days are the period's days filtered by the day code, plus the days it adds (whatever the day code says), minus the days it removes (removing wins). `#UNT` on a single cell is kept but not exported yet (the export check warns).
+`DayTypeAssignment` or `OperatingPeriod` is written. A column's own dates (`#UNT` on the column) are applied: its days are the period's days filtered by the day code, plus the days it adds (whatever the day code says), minus the days it removes (removing wins). `#UNT` on a single cell splits the trip into a variant `ServiceJourney` for the days it applies to. A column's cancelled dates (`#INS`) do not change its days: each cancelled day is still written as a `DatedServiceJourney`, now with `<ServiceAlteration>cancellation</ServiceAlteration>`.
 
 ### #LEV — Leveranse (Delivery) *Nepos*
 
@@ -774,6 +774,11 @@ A column (row `-1`) or a cell has its own note (`#FOT`, text only) and its own d
 inclusive ranges). They are separate: there is no shared footnote that ties a text to dates. Nepos
 writes the same value in both PMU fields: `8192` (bit 13, the trip also runs on these days) or
 `16384` (bit 14, it does not run on these days). A `#UNT` without dates is not written.
+
+A trip (row `-1` only) can also have cancelled dates (`#INS;col;-1;from;to`, one inclusive range per
+record, written after the column's `#FOT` and `#UNT`). They are kept apart from `#UNT` on purpose: a
+cancelled day is still a planned day, a day that does not run is not. A row of 0 or more is reserved
+and ignored when read. Older Nepos versions report a file with `#INS` as damaged.
 
 ### #TTL and #TTC — the trip-number row *Nepos 2*
 

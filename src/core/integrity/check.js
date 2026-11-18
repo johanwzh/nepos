@@ -12,7 +12,7 @@ import { isValidMode } from '../modes.js';
  */
 
 // Records the Nepos parser reads and writes back. Anything else would be dropped on save.
-const KNOWN = new Set(['#LEV', '#RUT', '#SEK', '#NTV', '#VAL', '#TRA', '#KOM', '#PER', '#TAB', '#TUR', '#TRL', '#TRC', '#FOT', '#UNT', '#TTL', '#TTC', '#TRM', '#MRK', '#EKS', '#OFF', '#UID', '#TAK', '#KAL', '#DSS', '#DST', '#DSK', '#BOD', '#BOF', '#INT', '#MVT', '#KNP', '#KNL', '#DSJ',
+const KNOWN = new Set(['#LEV', '#RUT', '#SEK', '#NTV', '#VAL', '#TRA', '#KOM', '#PER', '#TAB', '#TUR', '#TRL', '#TRC', '#FOT', '#UNT', '#INS', '#TTL', '#TTC', '#TRM', '#MRK', '#EKS', '#OFF', '#UID', '#TAK', '#KAL', '#DSS', '#DST', '#DSK', '#BOD', '#BOF', '#INT', '#MVT', '#KNP', '#KNL', '#DSJ',
   // Nepos's older names and the deprecated comment records: read, and updated to ERN 2.0
   '#MOD', '#BRA', '#CUR', '#KON', '#KOE', '#KOT']);
 
@@ -152,6 +152,10 @@ export function checkRouteFile(text) {
         if (lang && lang !== 'nob') noteOnce('destination-language-not-kept', n);
         break;
       }
+      case '#INS':
+        if (!haveTUR) damaged('out-of-order', n, rec);
+        if (!isValidDate(f[3] ?? '') || !isValidDate(f[4] ?? '')) damaged('invalid-date', n);
+        break;
       case '#UNT':
         if (!haveTUR) damaged('out-of-order', n, rec);
         if (!isValidDate(f[3] ?? '') || !isValidDate(f[5] ?? '')) damaged('invalid-date', n);

@@ -51,6 +51,13 @@ describe('checkRouteFile', () => {
     expect(checkRouteFile(tabFirst).issues).toContainEqual({ code: 'out-of-order', severity: 'damaged', line: 10, detail: '#TAB' });
   });
 
+  it('accepts #INS and marks a misplaced or invalid one as damaged', () => {
+    const ins = '#INS;0;-1;20270518;20270519\r\n';
+    expect(checkRouteFile(nepos2.replace('#FOT;2;-1;', ins + '#FOT;2;-1;')).status).toBe('ok');
+    expect(codes(nepos2.replace('#PER;;;;;;', ins + '#PER;;;;;;'))).toContain('out-of-order');
+    expect(codes(nepos2.replace('#FOT;2;-1;', '#INS;0;-1;20270532;20270533\r\n#FOT;2;-1;'))).toContain('invalid-date');
+  });
+
   it('marks lines that are not records as damaged', () => {
     expect(codes(nepos2.replace('#TRA;Bergen - Florø', 'hello'))).toContain('unreadable-line');
   });

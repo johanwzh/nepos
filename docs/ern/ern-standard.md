@@ -531,6 +531,19 @@ Footnote record. A note on the whole table, on a trip or on a time cell; one per
 | 2 | text | The note. |
 | 3 | text | Language, as a three-letter ISO 639 code. Empty means `nob`. The old values `0` (Norwegian) and `1` (English) are deprecated. |
 
+### #INS
+
+Cancelled (*innstilt*) record. A trip that is published but does not run on a date range; one per range. Written after the column's `#FOT` and `#UNT`, in the same table block.
+
+| Field | Type | Description |
+|---|---|---|
+| 0 | int | X position of the trip (its column). |
+| 1 | int | Y position. `-1` = the trip (`#TUR`). A row of 0 or more is reserved and is ignored when read. |
+| 2 | text | From date, as YYYYMMDD. |
+| 3 | text | To date, as YYYYMMDD. The range includes both dates. |
+
+Unlike a `#UNT` that removes a day, a cancelled day is still part of the plan. In NeTEx it is written as that day's `DatedServiceJourney` with `ServiceAlteration` `cancellation`. A cancelled date on which the trip does not run is ignored.
+
 ### #UNT
 
 Exception record. Dates on which a trip or a time cell differs from its period; one per exception.
@@ -1311,5 +1324,6 @@ What the record codes stand for, in alphabetical order. Most are Norwegian; a (?
 | `#TXR` | takst, regulativ (?) | Fare scale |
 | `#TAK` | takst | Fare product |
 | `#UID` | unique ID | Stable ID |
+| `#INS` | innstilt | Cancelled |
 | `#UNT` | unntak | Exception |
 | `#VAL` | valuta | Currency |
