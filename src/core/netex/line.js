@@ -5,7 +5,7 @@ import { stopLocalId } from '../quays.js';
 import { tripVariants, sjIdFor, variantSjIdOf } from './journeys.js';
 import { hubInterchangesXml } from './hub-interchanges.js';
 import { uuid5 } from '../uuid5.js';
-import { isoDate } from '../calendars.js';
+import { isoDate, cancelledDays } from '../calendars.js';
 import { submodeElement } from '../modes.js';
 import { UUID_PATTERN } from '../ern/serialize.js';
 import { destSegments, destKey } from '../destinations.js';
@@ -193,7 +193,8 @@ export function genLineXml(routeCode, rs, data, { timestamp } = {}) {
         <passingTimes>${ptXml}
         </passingTimes>${fsp}
       </ServiceJourney>`);
-                    for (const d of days) dsjs.push(`      <DatedServiceJourney id="${cs}:DatedServiceJourney:${uuid5(`${sjId}|${d}`)}" version="1"${pubAttr}>
+                    const cancelled = cancelledDays(col);
+                    for (const d of days) dsjs.push(`      <DatedServiceJourney id="${cs}:DatedServiceJourney:${uuid5(`${sjId}|${d}`)}" version="1"${pubAttr}>${cancelled.has(d) ? '\n        <ServiceAlteration>cancellation</ServiceAlteration>' : ''}
         <ServiceJourneyRef ref="${sjId}" version="1"/>
         <OperatingDayRef ref="${cs}:OperatingDay:${isoDate(d)}"/>
       </DatedServiceJourney>`);

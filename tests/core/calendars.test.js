@@ -171,3 +171,11 @@ describe('byDate (43)', () => {
     expect(byDate(cals).map((c) => c.id)).toEqual(['b', 'a', 'c', 'e']);
   });
 });
+
+describe('cancelledDays', () => {
+  it('lists the days of the trip\'s cancelled ranges', async () => {
+    const { cancelledDays } = await import('../../src/core/calendars.js');
+    expect([...cancelledDays({ cancelled: [{ from: '20270518', to: '20270519' }, { from: '20270601', to: '20270601' }] })]).toEqual(['20270518', '20270519', '20270601']);
+    expect(cancelledDays({}).size).toBe(0);
+  });
+});

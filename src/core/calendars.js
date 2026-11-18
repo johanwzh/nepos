@@ -124,6 +124,15 @@ export function rangeDays(r) {
 }
 
 /**
+ * The days a trip is cancelled on (backlog 144): its `cancelled` ranges as one set of YYYYMMDD.
+ * @param {{ cancelled?: { from: string, to: string }[] }} col
+ * @returns {Set<string>}
+ */
+export function cancelledDays(col) {
+  return new Set((col.cancelled ?? []).flatMap((r) => rangeDays(r)));
+}
+
+/**
  * A trip's operating days (spreadsheet tools spec, 2026-10-17): its period's days filtered by its day
  * code, plus the days its own dates add (whatever the day code says), minus the days they remove
  * (removing always wins).

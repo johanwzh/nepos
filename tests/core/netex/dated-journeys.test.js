@@ -55,3 +55,39 @@ describe('dated service journeys', () => {
     expect(line).not.toContain('<ServiceJourney ');
   });
 });
+
+describe('cancelled days', () => {
+  const dsjOn = (/** @type {string} */ xml, /** @type {string} */ day) => {
+    const i = xml.indexOf(`<OperatingDayRef ref="TST:OperatingDay:${day}"/>`);
+    return xml.slice(xml.lastIndexOf('<DatedServiceJourney ', i), xml.indexOf('</DatedServiceJourney>', i));
+  };
+  const CANCEL = '<ServiceAlteration>cancellation</ServiceAlteration>';
+
+  it('writes ServiceAlteration cancellation first in the DSJ of a cancelled day, and only there', () => {
+    const line = build(route('DX67', '#INS;0;-1;20270518;20270518'))[1].xml;
+    expect(line.match(/<DatedServiceJourney /g)).toHaveLength(5);
+    expect(line.split(CANCEL)).toHaveLength(2);
+    const d = dsjOn(line, '2027-05-18');
+    expect(d).toContain(CANCEL);
+    expect(d.indexOf(CANCEL)).toBeLessThan(d.indexOf('<ServiceJourneyRef'));
+    expect(d.split('\n')[1].trim()).toBe(CANCEL);
+  });
+
+  it('ignores a cancelled day the trip does not run (no extra DSJ)', () => {
+    const line = build(route('DX67', '#INS;0;-1;20270522;20270522'))[1].xml;
+    expect(line.match(/<DatedServiceJourney /g)).toHaveLength(5);
+    expect(line).not.toContain(CANCEL);
+  });
+
+  it('still writes the trip when every day is cancelled', () => {
+    const line = build(route('DX67', '#INS;0;-1;20270517;20270523'))[1].xml;
+    expect(line.match(/<ServiceJourney /g)).toHaveLength(1);
+    expect(line.match(/<DatedServiceJourney /g)).toHaveLength(5);
+    expect(line.split(CANCEL)).toHaveLength(6);
+  });
+
+  it('keeps the DSJ ids the same with and without the cancellation', () => {
+    const ids = (/** @type {string} */ t) => [...build(t)[1].xml.matchAll(/<DatedServiceJourney id="([^"]+)"/g)].map((m) => m[1]);
+    expect(ids(route('DX67', '#INS;0;-1;20270518;20270519'))).toEqual(ids(route('DX67')));
+  });
+});
