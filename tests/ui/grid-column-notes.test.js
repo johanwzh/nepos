@@ -116,6 +116,15 @@ describe('the note row', () => {
     expect(document.querySelector('.fn-info-list')?.textContent).toContain('Datoer: 3 innstilt');
   });
 
+  it('the note box counts days, not drag ranges', () => {
+    grid.cols[0].cancelled = [{ from: '20261101', to: '20261103' }, { from: '20261110', to: '20261112' }];
+    grid.cols[0].dates = [{ from: '20261201', to: '20261204', on: true }];
+    loadGrid({ stops: grid.stops, cols: grid.cols });
+    down(fn(0));
+    expect(document.querySelector('.fn-info-list')?.textContent).toContain('Datoer: 4 lagt til, 6 innstilt');
+    expect(document.querySelector('.dt-col-mark')?.getAttribute('title')).toContain('6 innstilt');
+  });
+
   it('typing in the note row does not change a day code; Enter edits the note of every selected column', () => {
     down(fn(0));
     down(fn(1), { shiftKey: true });

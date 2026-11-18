@@ -133,6 +133,16 @@ export function cancelledDays(col) {
 }
 
 /**
+ * How many days a trip's own dates add, remove and cancel (days, not drag ranges): [added, removed, cancelled].
+ * @param {{ from: string, to: string, on: boolean }[]} dates @param {{ from: string, to: string }[]} [cancelled]
+ * @returns {[number, number, number]}
+ */
+export function dateCounts(dates, cancelled = []) {
+  const n = (/** @type {{ from: string, to: string }[]} */ rs) => new Set(rs.flatMap((r) => rangeDays(r))).size;
+  return [n(dates.filter((d) => d.on)), n(dates.filter((d) => !d.on)), n(cancelled)];
+}
+
+/**
  * A trip's operating days (spreadsheet tools spec, 2026-10-17): its period's days filtered by its day
  * code, plus the days its own dates add (whatever the day code says), minus the days they remove
  * (removing always wins).

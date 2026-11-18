@@ -814,13 +814,14 @@ td.has-dates { box-shadow: inset -3px 0 0 #3a9b5b; }
 .dp-months .yv-day.dp-base { background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .dp-months .yv-day.dp-added { background: color-mix(in srgb, #3a9b5b 45%, transparent); font-weight: 700; }
 .dp-months .yv-day.dp-removed { background: color-mix(in srgb, var(--g-dec-c) 25%, transparent); text-decoration: line-through; color: var(--g-dec-c); }
-.dp-months .yv-day.dp-cancelled { text-decoration: line-through; outline: 2px solid var(--text); outline-offset: -2px; }
+/* Cancelled: a red cross over the day, thin enough to leave the number readable; the day keeps its other colour */
+.dp-months .yv-day.dp-cancelled { background-image: linear-gradient(to top right, transparent calc(50% - 1.3px), #d62b2b calc(50% - 1.3px), #d62b2b calc(50% + 1.3px), transparent calc(50% + 1.3px)), linear-gradient(to bottom right, transparent calc(50% - 1.3px), #d62b2b calc(50% - 1.3px), #d62b2b calc(50% + 1.3px), transparent calc(50% + 1.3px)); }
 .dp-legend { margin-top: 8px; font-size: 11px; color: var(--text-m); display: flex; gap: 6px; align-items: center; }
 .dp-key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-left: 6px; }
 .dp-key.dp-base { background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .dp-key.dp-added { background: color-mix(in srgb, #3a9b5b 45%, transparent); }
 .dp-key.dp-removed { background: color-mix(in srgb, var(--g-dec-c) 25%, transparent); }
-.dp-key.dp-cancelled { outline: 2px solid var(--text); outline-offset: -2px; }
+.dp-key.dp-cancelled { background-image: linear-gradient(to top right, transparent calc(50% - 1.3px), #d62b2b calc(50% - 1.3px), #d62b2b calc(50% + 1.3px), transparent calc(50% + 1.3px)), linear-gradient(to bottom right, transparent calc(50% - 1.3px), #d62b2b calc(50% - 1.3px), #d62b2b calc(50% + 1.3px), transparent calc(50% + 1.3px)); }
 /* The trip-number row */
 .g-row-tn .g-tn-label { font-size: 11px; color: var(--text-m); font-style: italic; text-align: left; padding-left: 8px; }
 .g-tn-cell { text-align: center; font-size: 12px; font-style: italic; color: var(--text-m); cursor: cell; }

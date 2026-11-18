@@ -30,7 +30,7 @@ import { jogDial } from './jog/jogDial.js';
 import { shiftTimes } from '../core/time-shift.js';
 import { openDatePicker } from './date-picker.js';
 import { placeMenu } from './place-menu.js';
-import { unionDays, tripDays } from '../core/calendars.js';
+import { unionDays, tripDays, dateCounts } from '../core/calendars.js';
 import { app } from './state.js';
 import { normalizeDests, servedRows, setDestAt, moveChange, viaDrag, applySuggestion, copyDests, pasteDests, snapshotDests, restoreDests, destLabel } from '../core/destinations.js';
 import { destColumnsOpen, onDestToggle, destCellInfo, renderDestCell, openDestEditor, toggleDestColumns } from './dest-columns.js';
@@ -2203,8 +2203,7 @@ function pasteStopList(ids) {
 
 /** Dates as a tooltip: how many ranges added, removed and cancelled. @param {{ from: string, to: string, on: boolean }[]} dates @param {{ from: string, to: string }[]} [cancelled] */
 function datesSummary(dates, cancelled = []) {
-  const on = dates.filter((d) => d.on).length, off = dates.length - on;
-  return t('datesSummary', on, off, cancelled.length);
+  return t('datesSummary', ...dateCounts(dates, cancelled));
 }
 
 /** The days of the open period (its calendars). */
