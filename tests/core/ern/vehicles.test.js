@@ -5,7 +5,6 @@ import { describe, it, expect } from 'vitest';
 import { parseERN } from '../../../src/core/ern/parse.js';
 import { serializeERN } from '../../../src/core/ern/serialize.js';
 import { checkRouteFile } from '../../../src/core/integrity/check.js';
-import { copiesAtInterval } from '../../../src/core/column-copy.js';
 
 const OPTS = { delivery: { name: 'T', codespace: 'TST' }, orgs: [] };
 const file = (/** @type {string[]} */ rows) => ['#LEV;T;TST', '#RUT;-1;1;Linje;;6;', '#SEK;-1;;0;0;0;0', '#TRA;Fram', '#UID;5f0c2e1a-1111-4aaa-8bbb-0000000000a1', '#PER;;;;;;', '#TAB;0;;;;',
@@ -46,12 +45,5 @@ describe('vehicles in ERN', () => {
   it('a 1.x vehicle reference in #TUR is still ignored', () => {
     const rs = parseERN(file([]).replace('#TUR;0;D;0;0;0;0', '#TUR;0;D;0;0;0;0;12'));
     expect(grid(rs).cols[0].vehicle).toBe('');
-  });
-
-  it('a trip copied at an interval does not keep the vehicle (one vehicle cannot run them all)', () => {
-    const col = { dayCode: 'D', uid: 'x', note: '', dates: [], tripNo: '', label: 'Rush', vehicle: 'Buss 7',
-      cells: [{ time: '0800', dayOffset: 0, suffix: '', interchange: null }] };
-    const copies = copiesAtInterval(col, 60, 10 * 60);
-    expect(copies.map((c) => [c.label, c.vehicle])).toEqual([['Rush', ''], ['Rush', '']]);
   });
 });

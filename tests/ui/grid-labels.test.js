@@ -35,8 +35,8 @@ describe('the label row', () => {
   it('is shown and hidden from the day-code menu', () => {
     loadGrid({ stops: [stop('A')], cols: [{ dayCode: 'D', cells: [cell('0700')] }] });
     expect(document.querySelector('.g-row-lb')).toBeNull();
-    /** @type {HTMLElement} */ (document.querySelector('.g-dc-cell[data-ci="0"]')).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-    expect(document.getElementById('gc-labels')?.textContent).toBe('Vis etiketter');
+    document.querySelector('.g-fn-view')?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+    expect(document.getElementById('gc-labels')?.textContent).toBe('    Vis etiketter');
     /** @type {HTMLElement} */ (document.getElementById('gc-labels')).click();
     expect(document.querySelector('.g-row-lb')).not.toBeNull();
     expect(gridData().labelRow).toBe(true);

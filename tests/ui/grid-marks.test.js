@@ -28,12 +28,11 @@ beforeEach(() => {
 });
 
 describe('a cancelled trip', () => {
-  it('shows the 📅 mark on the trip, with the number of cancelled ranges', () => {
+  it('shows the 📅 mark on the trip', () => {
     grid.cols[0].cancelled = [{ from: '20261101', to: '20261101' }];
     loadGrid({ stops: grid.stops, cols: grid.cols });
-    const mark = document.querySelector('.dt-col-mark');
+    const mark = document.querySelector('.fn-mark-dates');
     expect(mark?.textContent).toBe('📅');
-    expect(mark?.getAttribute('title')).toContain('1 innstilt');
   });
 });
 
@@ -103,8 +102,8 @@ describe('a/p and x on a time', () => {
     expect(document.querySelector('.bk-form')).not.toBeNull();
     expect(/** @type {HTMLInputElement} */ (document.querySelector('.bk-kind[value="req"]')).disabled).toBe(true);
     /** @type {HTMLElement} */ (document.querySelector('.fb-cancel')).click();
-    dc.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-    /** @type {HTMLElement} */ (document.getElementById('gc-dc-booking')).click();
+    /** @type {HTMLElement} */ (document.querySelector('.g-fn-cell[data-ci="0"]')).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    /** @type {HTMLElement} */ (document.getElementById('gc-fn-booking')).click();
     expect(document.querySelector('.bk-form')).not.toBeNull();
   });
 
@@ -138,7 +137,7 @@ describe('a/p and x on a time', () => {
     phone.dispatchEvent(new Event('input', { bubbles: true }));
     /** @type {HTMLElement} */ (document.querySelector('.fb-apply')).click();
     expect(grid.cols[0].booking).toEqual({ access: 'public', methods: ['callOffice'], phone: '55', minAhead: 'PT1H' });
-    expect(document.querySelector('.g-fn-cell[data-ci="0"] .bk-col-mark')).not.toBeNull();
+    expect(document.querySelector('.g-fn-cell[data-ci="0"] .fn-mark-booking')).not.toBeNull();
   });
 
   it('the note bar shows the note, dates, boarding rule, request stop and booking in full', () => {

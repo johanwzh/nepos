@@ -3,7 +3,6 @@
 import { describe, it, expect } from 'vitest';
 import { serializeERN } from '../../../src/core/ern/serialize.js';
 import { checkRouteFile } from '../../../src/core/integrity/check.js';
-import { copiesAtInterval } from '../../../src/core/column-copy.js';
 import { blockTrips } from '../../../src/core/blocks.js';
 import { newHub, hubState, hubRows } from '../../../src/core/interchanges/hub.js';
 import { miniErn, gridOf } from '../../fixtures/mini-line.js';
@@ -62,7 +61,6 @@ describe('#KNP and #KNL', () => {
   it('a copied column has no hubLink; a block\'s generated trips have none', () => {
     const { grid } = gridOf(miniErn());
     grid.cols[0].cells[1].hubLink = { ...LINK };
-    for (const copy of copiesAtInterval(grid.cols[0], 30, 8 * 60)) expect(copy.cells.every((/** @type {any} */ c) => !c?.hubLink)).toBe(true);
     const parent = { ...grid.cols[0], block: { every: 30, span: 120 } };
     for (const trip of blockTrips(parent)) expect(trip.cells.every((/** @type {any} */ c) => !c?.hubLink)).toBe(true);
   });

@@ -14,7 +14,7 @@ const press = (key, opts = {}) => document.dispatchEvent(new KeyboardEvent('keyd
 const down = (el, opts = {}) => el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, ...opts }));
 const vh = (/** @type {number} */ ci) => /** @type {HTMLElement} */ (document.querySelector(`.g-row-vh .g-lb-cell[data-ci="${ci}"]`));
 const lb = (/** @type {number} */ ci) => /** @type {HTMLElement} */ (document.querySelector(`.g-row-lb:not(.g-row-vh) .g-lb-cell[data-ci="${ci}"]`));
-const dcMenu = () => /** @type {HTMLElement} */ (document.querySelector('.g-dc-cell[data-ci="0"]')).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+const dcMenu = () => document.querySelector('.g-fn-view')?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })); // the rows menu in the corner of the note row (backlog 148)
 
 let wired = false;
 beforeEach(() => {
@@ -44,7 +44,7 @@ describe('the vehicle row', () => {
     loadGrid({ stops: [stop('A')], cols: [{ dayCode: 'D', cells: [cell('0700')] }] });
     expect(document.querySelector('.g-row-vh')).toBeNull();
     dcMenu();
-    expect(document.getElementById('gc-vehicles')?.textContent).toBe('Vis kjøretøy');
+    expect(document.getElementById('gc-vehicles')?.textContent).toBe('    Vis kjøretøy');
     /** @type {HTMLElement} */ (document.getElementById('gc-vehicles')).click();
     expect(document.querySelector('.g-row-vh')).not.toBeNull();
     expect(document.querySelector('.g-row-lb:not(.g-row-vh)')).toBeNull();
@@ -56,7 +56,7 @@ describe('the vehicle row', () => {
     window.confirm = () => true;
     try {
       dcMenu();
-      expect(document.getElementById('gc-vehicles')?.textContent).toBe('Skjul kjøretøy');
+      expect(document.getElementById('gc-vehicles')?.textContent).toBe('✓ Vis kjøretøy');
       /** @type {HTMLElement} */ (document.getElementById('gc-vehicles')).click();
     } finally { window.confirm = was; }
     expect(document.querySelector('.g-row-vh')).toBeNull();
