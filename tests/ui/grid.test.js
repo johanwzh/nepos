@@ -12,6 +12,7 @@ import { newRouteState } from '../../src/ui/route-state.js';
 const stop = (name, stopId = null) => ({ name, stopId, bold: false, sep: false, isDwellArr: false, price: null });
 const cell = (time) => ({ time, dayOffset: 0, suffix: '', interchange: null, footnoteId: null });
 const press = (key, opts = {}) => document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...opts }));
+const fnMenu = (/** @type {number} */ ci) => /** @type {HTMLElement} */ (document.querySelector(`.g-fn-cell[data-ci="${ci}"]`)).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); // the note row's menu (backlog 148)
 const typeKeys = (s) => [...s].forEach((k) => press(k));
 const cellText = (r, c) => document.querySelector(`[data-r="${r}"][data-c="${c}"]`)?.textContent;
 
@@ -231,32 +232,6 @@ describe('sorting columns (user test 2026-10-17)', () => {
   });
 });
 
-describe('copying a column at an interval (user test 2026-10-17)', () => {
-  beforeEach(() => {
-    initGrid();
-    loadGrid({
-      stops: [stop('A'), stop('B')],
-      cols: [{ dayCode: 'D', footnote: '', footnoteId: null, cells: [cell('0700'), cell('0745')] },
-        { dayCode: 'D', footnote: '', footnoteId: null, cells: [cell('1000'), cell('1045')] }],
-    }, { readOnly: false });
-    // the 07:45 arrival connects to the 10:00 column
-    grid.cols[0].cells[1].interchange = { targetR: 0, targetC: 1, type: 'guaranteed' };
-  });
-
-  it('says how many copies it will make, puts them after the column, and keeps interchanges pointing right', () => {
-    /** @type {HTMLElement} */ (document.querySelector('.g-dc-cell[data-ci="0"]')).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-    /** @type {HTMLElement} */ (document.getElementById('gc-copy-int')).click();
-    const box = /** @type {HTMLElement} */ (document.querySelector('.float-box'));
-    const set = (/** @type {string} */ sel, /** @type {string} */ v) => { const i = /** @type {HTMLInputElement} */ (box.querySelector(sel)); i.value = v; i.dispatchEvent(new Event('input')); };
-    set('.cpi-interval', '30');
-    set('.cpi-last', '09:00');
-    expect(box.querySelector('.cpi-sum')?.textContent).toContain('4');
-    /** @type {HTMLElement} */ (box.querySelector('.fb-apply')).click();
-    expect(grid.cols.map((c) => c.cells[0].time)).toEqual(['0700', '0730', '0800', '0830', '0900', '1000']);
-    expect(grid.cols[0].cells[1].interchange.targetC).toBe(5); // still the 10:00 column
-  });
-});
-
 describe('nudging times with the jog, a power tool (user test 2026-10-17; power tools spec 2026-10-24)', () => {
   beforeEach(() => { initGrid(); initPowerTools(); setTool(''); });
   const at = (/** @type {number} */ r, /** @type {number} */ c) => /** @type {HTMLElement} */ (document.querySelector(`[data-r="${r}"][data-c="${c}"]`));
@@ -341,8 +316,8 @@ describe('the date picker (user test 2026-10-17)', () => {
     document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
   };
   const openForColumn = () => {
-    /** @type {HTMLElement} */ (document.querySelector('.g-dc-cell[data-ci="0"]')).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-    /** @type {HTMLElement} */ (document.getElementById('gc-dc-dates')).click();
+    fnMenu(0);
+    /** @type {HTMLElement} */ (document.getElementById('gc-fn-dates')).click();
     return /** @type {HTMLElement} */ (document.querySelector('.float-box'));
   };
 
@@ -379,13 +354,13 @@ describe('the date picker (user test 2026-10-17)', () => {
 
 describe('the trip-number row (user test 2026-10-17)', () => {
   beforeEach(() => { initGrid(); window.confirm = () => true; });
-  const dcMenu = () => /** @type {HTMLElement} */ (document.querySelector('.g-dc-cell[data-ci="0"]')).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  const dcMenu = () => document.querySelector('.g-fn-view')?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })); // the rows menu in the corner of the note row (backlog 148)
   const tn = (/** @type {number} */ ci) => /** @type {HTMLElement} */ (document.querySelector(`.g-tn-cell[data-ci="${ci}"]`));
 
   it('is shown from the day-code menu, between the day codes and the first stop, and takes typed numbers', () => {
     expect(document.querySelector('.g-row-tn')).toBeNull();
     dcMenu();
-    expect(document.getElementById('gc-tripno')?.textContent).toBe('Vis turnummer');
+    expect(document.getElementById('gc-tripno')?.textContent).toBe('    Vis turnummer');
     /** @type {HTMLElement} */ (document.getElementById('gc-tripno')).click();
     const row = /** @type {HTMLElement} */ (document.querySelector('.g-row-tn'));
     expect(row.textContent).toContain('Turnummer');
@@ -412,7 +387,7 @@ describe('the trip-number row (user test 2026-10-17)', () => {
     grid.tripRow = true;
     grid.cols[0].tripNo = '7';
     dcMenu();
-    expect(document.getElementById('gc-tripno')?.textContent).toBe('Skjul turnummer');
+    expect(document.getElementById('gc-tripno')?.textContent).toBe('✓ Vis turnummer');
     /** @type {HTMLElement} */ (document.getElementById('gc-tripno')).click();
     expect(document.querySelector('.g-row-tn')).toBeNull();
     expect(grid.cols[0].tripNo).toBe('');
@@ -459,23 +434,6 @@ describe('the right-click menu stays inside the window (user test 2026-10-17)', 
 describe('loose ends (2026-10-17)', () => {
   beforeEach(() => { initGrid(); });
   const at = (/** @type {number} */ r, /** @type {number} */ c) => /** @type {HTMLElement} */ (document.querySelector(`[data-r="${r}"][data-c="${c}"]`));
-
-  it('after copying at an interval, the marker stays on the column it was on', () => {
-    loadGrid({ stops: [stop('A'), stop('B')], cols: [
-      { dayCode: 'D', note: '', dates: [], cells: [cell('0700'), cell('0745')] },
-      { dayCode: 'D', note: '', dates: [], cells: [cell('1000'), cell('1045')] }] }, { readOnly: false });
-    at(0, 1).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
-    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-    /** @type {HTMLElement} */ (document.querySelector('.g-dc-cell[data-ci="0"]')).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-    /** @type {HTMLElement} */ (document.getElementById('gc-copy-int')).click();
-    const box = /** @type {HTMLElement} */ (document.querySelector('.float-box'));
-    const set = (/** @type {string} */ sel, /** @type {string} */ v) => { const i = /** @type {HTMLInputElement} */ (box.querySelector(sel)); i.value = v; i.dispatchEvent(new Event('input')); };
-    set('.cpi-interval', '30');
-    set('.cpi-last', '08:00');
-    /** @type {HTMLElement} */ (box.querySelector('.fb-apply')).click();
-    press('ArrowDown'); press('ArrowUp'); // back on the time grid
-    expect(/** @type {HTMLElement} */ (document.querySelector('.is-anchor')).textContent).toBe('1000');
-  });
 
   it('a drag released outside the window stops at the next move', () => {
     at(0, 0).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));

@@ -1014,20 +1014,13 @@ table#tbl { border-collapse: collapse; table-layout: fixed; }
 /* The note letter beside a time (booking spec 2026-10-22; it replaced the corner triangle) */
 .g-td-time { position: relative; }
 .g-td-time .g-fn-l { color: #d06000; font-style: italic; }
-/* Footnote row indicator in column header */
-.fn-col-dot {
-    display: inline-block; width: 8px; height: 8px;
-    border-radius: 50%; background: #d06000;
-    cursor: pointer; margin: auto;
-}
-.fn-col-dot:hover { background: var(--accent); }
 
 .g-row-ins td {
     height: 22px; background: var(--bg-hdr);
     border: 1px solid var(--border); text-align: center; vertical-align: middle;
 }
 .g-row-foot td {
-    height: 18px; background: var(--bg-raised);
+    height: 24px; background: var(--bg-raised);
     border: 1px solid var(--border-lt); text-align: center; font-size: 11px;
     color: var(--text-m); vertical-align: middle;
 }
@@ -1447,7 +1440,6 @@ table#tbl { border-collapse: collapse; table-layout: fixed; }
 
 
 /* Booking (2.4): the trip's booking mark in the note row, the x window and the booking form */
-.bk-col-mark { cursor: pointer; font-size: 11px; margin-right: 2px; }
 .xw { display: flex; flex-direction: column; gap: 6px; }
 .xw-choice { text-align: left; padding: 6px 10px; border: 1px solid var(--border, #ccc); border-radius: 6px; background: none; cursor: pointer; }
 .xw-choice.on { border-color: var(--accent, #2a6fdb); font-weight: 600; }
@@ -1647,7 +1639,6 @@ body.pt-intervals #tbl .g-dc-cell { pointer-events: auto; opacity: 1; cursor: gr
 .iv-often { display: flex; flex-wrap: wrap; gap: 4px; }
 .g-dc-cell .jd { vertical-align: middle; }
 
-.cpi-tip { font-size: 11px; opacity: .75; margin-top: 4px; }
 
 /* A block in the day-code row (user 2026-10-24): a line from the day code across the band, ending with a tick */
 .g-dc-cell.g-blk-dc-start, .g-dc-cell.g-blk-dc, .g-dc-cell.g-blk-dc-end { position: relative; }

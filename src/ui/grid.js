@@ -18,7 +18,6 @@ import { openFnEditor, closeFnEditor, updateFnPreview } from './footnote-editor.
 import { interpolateTime, extrapolateTime, speedUnit, toKmh, interpolateSpan, fixDayOffsets } from '../core/interpolate.js';
 import { openDayCodeHelper } from './day-code-helper.js';
 import { sortColumns } from '../core/column-sort.js';
-import { openCopyInterval } from './copy-interval.js';
 import { activeTool, setJogHandler, onToolChange, setUnpackHandler, notifySelection, jogStep, setEscGuard } from './power-tools.js';
 
 /** The tools that lock the cells: all but the Tidsforskyver, which leaves them editable (hypothesis, user 2026-10-28). */
@@ -1162,7 +1161,7 @@ function dropTarget(e) {
 
 /** The destination cells' menu. @param {number} x @param {number} y */
 function showDestCtx(x, y) {
-  for (const id of ['gctx-time', 'gctx-stop', 'gctx-dc']) $(id).style.display = 'none';
+  for (const id of ['gctx-time', 'gctx-stop', 'gctx-dc', 'gctx-fn', 'gctx-view']) $(id).style.display = 'none';
   $('gctx-dest').style.display = '';
   $('gc-dest-remove').className = 'gci red' + (destStartingAt(ctxDestR, ctxDestC) ? '' : ' dis');
   const m = $('grid-ctx');
@@ -1266,47 +1265,74 @@ function renderFootRow(tbl) {
   tr.className = 'g-row-foot';
   tr.insertCell().className = 'cw-ins g-sticky0';
   krCell(tr, '');
-  tr.insertCell().className = 'cw-name g-sticky1';
+  // The corner: a button with the menu of the rows that can be shown or hidden (trip numbers, labels, vehicles; backlog 148)
+  const corner = tr.insertCell();
+  corner.className = 'cw-name g-sticky1';
+  if (!grid.readOnly) {
+    const vb = document.createElement('span');
+    vb.className = 'g-fn-view';
+    vb.textContent = '▾';
+    vb.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault(); e.stopPropagation();
+      const r = vb.getBoundingClientRect();
+      showPanel('gctx-view', r.left, r.bottom + 2);
+    });
+    corner.appendChild(vb);
+  }
   grid.cols.forEach((col, ci) => {
     const td = tr.insertCell();
     td.className = 'cw-time g-fn-cell';
     td.dataset.ci = String(ci);
     if (inDC && inFN && inDcRange(ci)) td.classList.add('fn-sel');
-    // A note cell can be selected (user 2026-10-21): Shift+click for several, a double-click opens the note
-    td.addEventListener('mousedown', (e) => {
-      if (e.button !== 0) return;
-      e.preventDefault();
+    // The note cell (backlog 148): a button with a menu for the note, dates and booking; a click on the cell around the
+    // button selects it (user 2026-10-21: Shift+click for several, a double-click opens the note), a right-click anywhere
+    // in it opens the same menu as the button
+    /** @param {MouseEvent} e */
+    const selectFn = (e) => {
       if (ixMode) { exitIx(); return; }
       commitEdit(); commitDayCode(); commitTripNo();
       if (inStopEdit) commitStopEdit();
       if (e.shiftKey && inDC && inFN) extendDc(ci);
       else { inStopCol = false; inTN = false; inDest = false; inLB = false; inDC = true; inFN = true; dcEdit = false; dcCol = ci; dcSpanAt = -1; }
+    };
+    td.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      selectFn(e);
       render();
       if (e.detail >= 2 && !grid.readOnly) openColNotes();
     });
-    // The column's note and dates, as small marks over the day code
-    if (col.note) {
-      const dot = document.createElement('span');
-      dot.className = 'fn-col-dot';
-      dot.title = col.note;
-      dot.addEventListener('click', () => openFnEditor('col', 0, ci));
-      td.appendChild(dot);
+    td.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (ixMode || grid.readOnly || col.virt) return;
+      if (!(inDC && inFN && inDcRange(ci))) selectFn(e);
+      render();
+      const at = document.querySelector(`.g-fn-cell[data-ci="${ci}"] .fn-btn`)?.getBoundingClientRect();
+      showPanel('gctx-fn', at?.left ?? e.clientX, at ? at.bottom + 2 : e.clientY);
+    });
+    if (!col.virt) {
+      const b = document.createElement('span');
+      b.className = 'fn-btn' + (col.note || col.dates?.length || col.cancelled?.length || col.booking ? ' on' : '');
+      b.textContent = '≡';
+      b.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault(); e.stopPropagation();
+        selectFn(e);
+        render();
+        if (grid.readOnly) return;
+        const at = document.querySelector(`.g-fn-cell[data-ci="${ci}"] .fn-btn`)?.getBoundingClientRect();
+        showPanel('gctx-fn', at?.left ?? e.clientX, at ? at.bottom + 2 : e.clientY);
+      });
+      td.appendChild(b);
     }
-    // The trip's booking: an icon next to the dates (booking spec 2026-10-22)
-    if (col.booking) {
-      const bk = document.createElement('span');
-      bk.className = 'bk-col-mark';
-      bk.textContent = '☎';
-      bk.addEventListener('click', () => { inDC = true; inFN = true; dcCol = ci; dcSpanAt = -1; render(); if (!grid.readOnly) openTripBooking(); });
-      td.appendChild(bk);
-    }
-    if (col.dates?.length || col.cancelled?.length) {
-      const mark = document.createElement('span');
-      mark.className = 'dt-col-mark';
-      mark.textContent = '📅';
-      mark.title = datesSummary(col.dates ?? [], col.cancelled);
-      mark.addEventListener('click', () => openDates('col', 0, ci));
-      td.appendChild(mark);
+    // What is set, as small marks beside the button: the note, the dates and the booking (one each, in this order)
+    for (const [on, cls, glyph] of /** @type {[any, string, string][]} */ ([[col.note, 'fn-mark-note', '✎'], [col.dates?.length || col.cancelled?.length, 'fn-mark-dates', '📅'], [col.booking, 'fn-mark-booking', '☎']])) {
+      if (!on) continue;
+      const m = document.createElement('span');
+      m.className = `fn-mark ${cls}`;
+      m.textContent = glyph;
+      td.appendChild(m);
     }
   });
   tr.insertCell().className = 'cw-ins g-add';
@@ -2421,10 +2447,9 @@ function showCtx(x, y, isDC = false) {
   $('gctx-time').style.display = !isStop && !isDC ? '' : 'none';
   $('gctx-stop').style.display = isStop ? '' : 'none';
   $('gctx-dc').style.display = isDC ? '' : 'none';
+  $('gctx-fn').style.display = 'none';
+  $('gctx-view').style.display = 'none';
   $('gctx-dest').style.display = 'none';
-  if (isDC) $('gc-tripno').textContent = t(grid.tripRow ? 'ctxTripHide' : 'ctxTripShow');
-  if (isDC) $('gc-labels').textContent = t(grid.labelRow ? 'ctxLabelsHide' : 'ctxLabelsShow');
-  if (isDC) $('gc-vehicles').textContent = t(grid.vehicleRow ? 'ctxVehiclesHide' : 'ctxVehiclesShow');
   // Several selected: delete them all from here too (user 2026-10-26: the × alone was hard to find)
   $('gc-del-cols').className = 'gci red' + (selectedColRun().length > 1 ? '' : ' dis');
   $('gc-del-rows').className = 'gci red' + (selectedRowRun().length > 1 ? '' : ' dis');
@@ -2461,6 +2486,24 @@ function showCtx(x, y, isDC = false) {
   const m = $('grid-ctx');
   m.style.display = 'block';
   placeMenu(m, x, y); // inside the window, also near its bottom and right edge
+}
+/**
+ * One of the small menus of the note row (backlog 148): the note, dates and booking of the selected columns ('gctx-fn'), or the
+ * rows that can be shown ('gctx-view', ticked when shown).
+ * @param {'gctx-fn' | 'gctx-view'} panel @param {number} x @param {number} y
+ */
+function showPanel(panel, x, y) {
+  if (toolLocksCells() || grid.readOnly) return;
+  for (const id of ['gctx-time', 'gctx-stop', 'gctx-dc', 'gctx-fn', 'gctx-view', 'gctx-dest']) $(id).style.display = id === panel ? '' : 'none';
+  if (panel === 'gctx-view') {
+    const on = (/** @type {boolean} */ v) => (v ? '✓ ' : '    ');
+    $('gc-tripno').textContent = on(!!grid.tripRow) + t('ctxTripShow');
+    $('gc-labels').textContent = on(!!grid.labelRow) + t('ctxLabelsShow');
+    $('gc-vehicles').textContent = on(!!grid.vehicleRow) + t('ctxVehiclesShow');
+  }
+  const m = $('grid-ctx');
+  m.style.display = 'block';
+  placeMenu(m, x, y);
 }
 function hideCtx() {
   const m = $('grid-ctx');
@@ -2816,16 +2859,10 @@ export function initGrid() {
       render();
     });
   }
-  $('gc-copy-int').addEventListener('click', (e) => {
-    hideCtx();
-    const ci = ctxDCCol >= 0 ? ctxDCCol : dcCol;
-    if (grid.readOnly || !grid.cols[ci]) return;
-    openCopyInterval({ col: grid.cols[ci], x: e.clientX, y: e.clientY, onApply: (copies) => insertColumnsAfter(ci, copies) });
-  });
-  $('gc-dc-dates').addEventListener('click', () => { hideCtx(); openDates('col', 0, ctxDCCol >= 0 ? ctxDCCol : dcCol); });
+  $('gc-fn-dates').addEventListener('click', () => { hideCtx(); openDates('col', 0, dcRange()[0]); });
   $('gc-cell-dates').addEventListener('click', () => { hideCtx(); openDates('cell', ctxR, ctxC); });
-  $('gc-dc-note').addEventListener('click', () => { hideCtx(); openColNotes(); });
-  $('gc-dc-booking').addEventListener('click', () => { hideCtx(); if (!grid.readOnly) openTripBooking(); });
+  $('gc-fn-note').addEventListener('click', () => { hideCtx(); openColNotes(); });
+  $('gc-fn-booking').addEventListener('click', () => { hideCtx(); if (!grid.readOnly) openTripBooking(); });
   $('gc-del-cols').addEventListener('click', () => { hideCtx(); const run = selectedColRun(); if (run.length > 1 && !grid.readOnly) deleteCols(run); });
   $('gc-del-rows').addEventListener('click', () => { hideCtx(); const run = selectedRowRun(); if (run.length > 1 && !grid.readOnly) deleteRows(run); });
 }

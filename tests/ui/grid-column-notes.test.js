@@ -122,7 +122,6 @@ describe('the note row', () => {
     loadGrid({ stops: grid.stops, cols: grid.cols });
     down(fn(0));
     expect(document.querySelector('.fn-info-list')?.textContent).toContain('Datoer: 4 lagt til, 6 innstilt');
-    expect(document.querySelector('.dt-col-mark')?.getAttribute('title')).toContain('6 innstilt');
   });
 
   it('typing in the note row does not change a day code; Enter edits the note of every selected column', () => {

@@ -311,9 +311,9 @@ describe('dates on a single time (user 2026-10-18)', () => {
   });
 
   it('keeps both choices for a whole trip', () => {
-    const dc = /** @type {HTMLElement} */ (document.querySelector('.g-dc-cell[data-ci="0"]'));
-    dc.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 5, clientY: 5 }));
-    document.getElementById('gc-dc-dates')?.click();
+    const fnc = /** @type {HTMLElement} */ (document.querySelector('.g-fn-cell[data-ci="0"]'));
+    fnc.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 5, clientY: 5 }));
+    document.getElementById('gc-fn-dates')?.click();
     expect(document.querySelector('.dp-box .dp-mode[data-mode="add"]')).not.toBeNull();
   });
 });
