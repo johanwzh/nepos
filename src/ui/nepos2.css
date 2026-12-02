@@ -994,13 +994,14 @@ select option { background: var(--bg-panel); color: var(--text); }
 /* The note row's cells can be selected (user 2026-10-21), marked like a selected day code */
 .g-fn-cell { cursor: cell; white-space: nowrap; }
 /* The note row's button (backlog 148): a note icon; blue and filled when the trip has a note, dates or a booking; the small marks say which */
-.fn-btn { display: inline-block; box-sizing: border-box; width: 18px; height: 16px; line-height: 13px; border: 1.5px solid var(--text-m); border-radius: 4px; font-size: 12px; font-weight: 700; color: var(--text-m); cursor: pointer; vertical-align: middle; }
+.fn-btn { display: inline-block; box-sizing: border-box; width: 14px; height: 12px; line-height: 9px; border: 1px solid var(--text-m); border-radius: 3px; font-size: 10px; font-weight: 700; color: var(--text-m); cursor: pointer; vertical-align: middle; }
 .fn-btn:hover { border-color: var(--accent); color: var(--accent); }
 .fn-btn.on { border-color: var(--accent); background: var(--accent-bg); color: var(--accent); }
-.fn-mark { font-size: 10px; margin-left: 3px; vertical-align: middle; pointer-events: none; }
-.fn-mark-note { color: var(--accent); font-size: 11px; }
-.g-fn-view { display: inline-block; box-sizing: border-box; width: 18px; height: 16px; line-height: 13px; border-radius: 4px; background: var(--text); color: var(--bg-raised); font-size: 11px; cursor: pointer; vertical-align: middle; margin-left: 4px; }
-.g-fn-view:hover { background: var(--accent); }
+.fn-mark { font-size: 8px; line-height: 1; margin-left: 2px; vertical-align: middle; pointer-events: none; }
+.fn-mark-note { color: var(--accent); font-size: 9px; }
+.g-fn-view { display: inline-block; box-sizing: border-box; width: 16px; height: 14px; line-height: 12px; border-radius: 3px; background: var(--accent); color: #fff; font-size: 9px; cursor: pointer; vertical-align: middle; }
+.g-fn-view:hover { filter: brightness(1.15); }
+.g-row-foot td.g-sticky1 { text-align: left; padding-left: 6px; }
 .g-fn-cell.fn-sel { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--accent-bg) !important; }
 
 /* ─── Oversikt (dashboard design 2026-10-21): calm, airy, a day view ─────────────────────────── */

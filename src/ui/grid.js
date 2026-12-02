@@ -1272,12 +1272,14 @@ function renderFootRow(tbl) {
     const vb = document.createElement('span');
     vb.className = 'g-fn-view';
     vb.textContent = '▾';
+    const openView = () => { const r = vb.getBoundingClientRect(); showPanel('gctx-view', r.left, r.bottom + 2); };
     vb.addEventListener('mousedown', (e) => {
       if (e.button !== 0) return;
       e.preventDefault(); e.stopPropagation();
-      const r = vb.getBoundingClientRect();
-      showPanel('gctx-view', r.left, r.bottom + 2);
+      openView();
     });
+    // A right-click anywhere in the corner does what the button does
+    corner.addEventListener('contextmenu', (e) => { e.preventDefault(); openView(); });
     corner.appendChild(vb);
   }
   grid.cols.forEach((col, ci) => {

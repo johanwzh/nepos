@@ -97,6 +97,12 @@ describe('the rows menu in the corner', () => {
     expect(el('gc-labels').textContent).toMatch(/^✓ Vis etiketter/);
   });
 
+  it('a right-click in the corner opens the same menu', () => {
+    corner().parentElement?.firstElementChild; // the row's first cell is not the corner
+    /** @type {HTMLElement} */ (corner().parentElement).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    expect(shown('gctx-view')).toBe(true);
+  });
+
   it('toggles the trip-number row', () => {
     down(corner());
     el('gc-tripno').click();
