@@ -744,14 +744,19 @@ export function onStopInfo(fn) {
  *   info: what NSR said (null: it does not know the Quay); undefined: not asked yet
  */
 export function setStopOnRow(ri, pick) {
-  const rows = stopRows(ri);
+  // Only the row asked for changes (backlog 150): two rows with the same stop are linked for the arrival/departure
+  // behaviour only, never for choosing the stop. If the two no longer match, they stop being one waiting stop.
+  const row = grid.stops[ri];
+  const rows = row ? [row] : [];
   if (!rows.length || grid.readOnly) return;
+  const arrAt = row.isDwellArr ? ri : grid.stops[ri - 1]?.isDwellArr ? ri - 1 : -1;
   if (pick.info) quayInfo.set(pick.quayId, pick.info);
   else if (pick.info === null) quayInfo.set(pick.quayId, null);
   for (const r of rows) {
     r.stopId = pick.quayId;
     if (pick.name) r.name = pick.name;
   }
+  if (arrAt >= 0 && grid.stops[arrAt].stopId !== grid.stops[arrAt + 1]?.stopId) grid.stops[arrAt].isDwellArr = false;
   if (pick.info) for (const fn of stopInfoListeners) fn(pick.info);
   render();
   if (pick.info !== undefined) return;

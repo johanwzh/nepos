@@ -176,12 +176,13 @@ describe('stop picking on the map (stop picking 2: click = pick)', () => {
     expect(grid.stops.map((s) => s.stopId)).toEqual(['NSR:Quay:7203', 'NSR:Quay:11972', 'NSR:Quay:11972', null]);
   });
 
-  it('gives both rows of a dwell stop the Quay, also when picked on the arrival row', async () => {
+  it('gives only the picked row of a dwell stop the Quay (backlog 150)', async () => {
     pickRow(1);
     await openStorsenter();
     pick('quay', 'NSR:Quay:62');
     expect(grid.stops[1].stopId).toBe('NSR:Quay:62');
-    expect(grid.stops[2].stopId).toBe('NSR:Quay:62');
+    expect(grid.stops[2].stopId).toBe('NSR:Quay:11972');
+    expect(grid.stops[1].isDwellArr).toBe(false);
   });
 
   it('never picks a Quay of another mode than the line', async () => {

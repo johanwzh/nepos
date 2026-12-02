@@ -200,7 +200,7 @@ describe('dwell stops', () => {
     await flush();
   }
 
-  it('gives both rows of a dwell stop the new ID, so it stays one stop after saving', async () => {
+  it('changes only the row that was edited, and the two rows stop being one waiting stop (backlog 150)', async () => {
     setQuayLookup(fakeLookup);
     const fs = createMemoryFs();
     await createProject(fs, { name: 'Test', codespace: 'TST' });
@@ -211,12 +211,26 @@ describe('dwell stops', () => {
     await selectRoute('60');
     expect(grid.stops[1].isDwellArr).toBe(true);
     await setStopId(2, 'NSR:Quay:11963');
-    expect(grid.stops[1].stopId).toBe('NSR:Quay:11963');
+    expect(grid.stops[1].stopId).toBe('NSR:Quay:11972');
+    expect(grid.stops[2].stopId).toBe('NSR:Quay:11963');
+    expect(grid.stops[1].isDwellArr).toBe(false);
     document.getElementById('ef-save').click();
     await flush();
     await selectRoute('50');
     await selectRoute('60');
-    expect(grid.stops.map((s) => s.stopId)).toEqual(['NSR:Quay:7203', 'NSR:Quay:11963', 'NSR:Quay:11963', 'NSR:Quay:563']);
+    expect(grid.stops.map((s) => s.stopId)).toEqual(['NSR:Quay:7203', 'NSR:Quay:11972', 'NSR:Quay:11963', 'NSR:Quay:563']);
+    expect(grid.stops[1].isDwellArr).toBe(false);
+  });
+
+  it('keeps a waiting stop when the edited row gets the same stop as its partner', async () => {
+    setQuayLookup(fakeLookup);
+    const fs = createMemoryFs();
+    await createProject(fs, { name: 'Test', codespace: 'TST' });
+    await writeRoute(fs, '60', DWELL);
+    await openFs(fs);
+    /** @type {any} */ (document.getElementById('check-dlg')).close();
+    await selectRoute('60');
+    await setStopId(2, 'NSR:Quay:11972');
     expect(grid.stops[1].isDwellArr).toBe(true);
   });
 
