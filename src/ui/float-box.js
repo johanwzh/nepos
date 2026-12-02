@@ -8,22 +8,26 @@ let closeOpen = null;
 
 /**
  * @param {{ x: number, y: number, title: string, body: HTMLElement, cls?: string,
- *           onApply: () => boolean | void, onCancel?: () => void, applyLabel?: string }} opts
- *   onApply returns false to keep the box open
+ *           onApply: () => boolean | void, onCancel?: () => void, applyLabel?: string,
+ *           onClear?: () => void, canClear?: boolean }} opts
+ *   onApply returns false to keep the box open; onClear: a Clear button left in the bottom strip (backlog 148), which
+ *   closes the box and empties what the box edits; greyed out unless canClear
  * @returns {{ box: HTMLElement, setApplyEnabled: (on: boolean) => void, close: () => void, place: () => void }}
  *   place: put it inside the window again, by its size now (after drawing its content)
  */
-export function openFloatBox({ x, y, title, body, cls = '', onApply, onCancel, applyLabel }) {
+export function openFloatBox({ x, y, title, body, cls = '', onApply, onCancel, applyLabel, onClear, canClear = true }) {
   closeOpen?.();
   const box = document.createElement('div');
   box.className = `float-box ${cls}`.trim();
   box.innerHTML = `<div class="fb-head"><b></b><button class="fb-x" title="Esc">✕</button></div><div class="fb-body"></div>
-    <div class="fb-foot"><button class="pop-btn fb-cancel"></button><button class="pop-btn primary fb-apply" title="Ctrl+Enter"></button></div>`;
+    <div class="fb-foot"><button class="pop-btn fb-clear" hidden></button><button class="pop-btn fb-cancel"></button><button class="pop-btn primary fb-apply" title="Ctrl+Enter"></button></div>`;
   /** @type {HTMLElement} */ (box.querySelector('.fb-head b')).textContent = title;
   /** @type {HTMLElement} */ (box.querySelector('.fb-body')).appendChild(body);
   const apply = /** @type {HTMLButtonElement} */ (box.querySelector('.fb-apply'));
   apply.textContent = applyLabel ?? t('fnApply');
   /** @type {HTMLElement} */ (box.querySelector('.fb-cancel')).textContent = t('cancel');
+  const clear = /** @type {HTMLButtonElement} */ (box.querySelector('.fb-clear'));
+  if (onClear) { clear.hidden = false; clear.textContent = t('fbClear'); clear.disabled = !canClear; }
   document.body.appendChild(box);
 
   /** @type {ResizeObserver | null} */
@@ -45,6 +49,7 @@ export function openFloatBox({ x, y, title, body, cls = '', onApply, onCancel, a
   box.addEventListener('keydown', (e) => e.stopPropagation());
   document.addEventListener('keydown', onKey, true);
   apply.addEventListener('click', doApply);
+  clear.addEventListener('click', () => { if (clear.disabled) return; close(); onClear?.(); });
   box.querySelector('.fb-cancel')?.addEventListener('click', cancel);
   box.querySelector('.fb-x')?.addEventListener('click', cancel);
   closeOpen = close;

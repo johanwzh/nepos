@@ -2503,9 +2503,15 @@ function showPanel(panel, x, y) {
     $('gc-labels').textContent = on(!!grid.labelRow) + t('ctxLabelsShow');
     $('gc-vehicles').textContent = on(!!grid.vehicleRow) + t('ctxVehiclesShow');
   }
+  if (panel === 'gctx-fn') $('gc-fn-clear').className = 'gci red' + (selectedAnnotated() ? '' : ' dis');
   const m = $('grid-ctx');
   m.style.display = 'block';
   placeMenu(m, x, y);
+}
+/** Does any selected column of the note row have a note, dates, cancelled days or a booking? */
+function selectedAnnotated() {
+  const [a, b] = dcRange();
+  return grid.cols.slice(a, b + 1).some((/** @type {any} */ c) => !c.virt && (c.note || c.dates?.length || c.cancelled?.length || c.booking));
 }
 function hideCtx() {
   const m = $('grid-ctx');
@@ -2863,6 +2869,17 @@ export function initGrid() {
   }
   $('gc-fn-dates').addEventListener('click', () => { hideCtx(); openDates('col', 0, dcRange()[0]); });
   $('gc-cell-dates').addEventListener('click', () => { hideCtx(); openDates('cell', ctxR, ctxC); });
+  $('gc-fn-clear').addEventListener('click', () => {
+    hideCtx();
+    if (grid.readOnly) return;
+    const [a, b] = dcRange();
+    for (let ci = a; ci <= b; ci++) {
+      const col = grid.cols[ci];
+      if (!col || col.virt) continue;
+      col.note = ''; col.dates = []; delete col.cancelled; delete col.booking;
+    }
+    render();
+  });
   $('gc-fn-note').addEventListener('click', () => { hideCtx(); openColNotes(); });
   $('gc-fn-booking').addEventListener('click', () => { hideCtx(); if (!grid.readOnly) openTripBooking(); });
   $('gc-del-cols').addEventListener('click', () => { hideCtx(); const run = selectedColRun(); if (run.length > 1 && !grid.readOnly) deleteCols(run); });

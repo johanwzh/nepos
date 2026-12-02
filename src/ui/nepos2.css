@@ -774,6 +774,9 @@ dialog.n2-dialog { margin: auto; max-width: min(720px, calc(100vw - 48px)); }
 .fb-x { border: none; background: transparent; color: var(--text-m); cursor: pointer; font-size: 13px; }
 .fb-body { padding: 4px 12px 10px; }
 .fb-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--border-lt); }
+.fb-foot .fb-clear[hidden] { display: none; }
+.fb-foot .fb-clear { margin-right: auto; color: var(--g-dec-c); }
+.fb-foot .fb-clear:disabled { color: var(--text-f); }
 .float-box button:disabled { opacity: .45; cursor: default; }
 .dch-days { display: flex; gap: 4px; margin-bottom: 8px; }
 .dch-day { min-width: 34px; height: 30px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-raised); color: var(--text-m); cursor: pointer; font: inherit; font-size: 12px; }
@@ -795,7 +798,6 @@ body.scrubbing, body.scrubbing * { cursor: ns-resize !important; user-select: no
 /* The note box: text only */
 .note-box { display: flex; flex-direction: column; gap: 6px; width: 340px; }
 .note-text { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-raised); color: var(--text); }
-.note-remove { align-self: flex-start; border: none; background: transparent; color: var(--g-dec-c); font: inherit; font-size: 12px; cursor: pointer; padding: 0; }
 td.has-dates { box-shadow: inset -3px 0 0 #3a9b5b; }
 /* The date picker: six months, 3 × 2; normal = runs by calendars and day code, green = added, red struck = removed */
 .dp-box { width: min(900px, calc(100vw - 32px)); }

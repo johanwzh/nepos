@@ -173,23 +173,20 @@ export function openFnEditor(type, ri, ci, cells, row) {
   const changed = (/** @type {string} */ v) => (row ? v !== shared || (v !== '' && ats.some((/** @type {any} */ x) => (x.note ?? '') !== v)) : v !== shared);
   const body = document.createElement('div');
   body.className = 'note-box';
-  body.innerHTML = `<input type="text" class="note-text">
-    <button class="note-remove"${ats.some((/** @type {any} */ x) => x.note) ? '' : ' hidden'}></button>`;
+  body.innerHTML = '<input type="text" class="note-text">';
   // One line: a note becomes a NeTEx Notice text (user 2026-10-18)
   const text = /** @type {HTMLInputElement} */ (body.querySelector('.note-text'));
   const value = () => text.value.replace(/\s*[\r\n]+\s*/g, ' ').trim();
   text.value = shared;
   text.placeholder = t('noteHint');
-  const remove = /** @type {HTMLButtonElement} */ (body.querySelector('.note-remove'));
-  remove.textContent = t('noteRemove');
   const anchor = /** @type {HTMLElement | null} */ (document.querySelector(type === 'col' ? `.g-dc-cell[data-ci="${ci}"]` : `[data-r="${ri}"][data-c="${ci}"]`));
   const r = anchor?.getBoundingClientRect();
   const set = (/** @type {string} */ v) => { for (const x of ats) x.note = v; markDirty(); render(); updateFnPreview({ type, ri, ci }); };
   const box = openFloatBox({
     x: r?.left ?? 200, y: (r?.bottom ?? 160) + 4, title: ats.length > 1 ? t('noteTitleCells', ats.length) : t(type === 'col' ? 'noteTitleCol' : 'noteTitleCell'), body, cls: 'note-float',
     onApply: () => { if (changed(value())) set(value()); },
+    onClear: () => set(''), canClear: ats.some((/** @type {any} */ x) => x.note),
   });
-  remove.addEventListener('click', () => { box.close(); set(''); });
   text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); if (changed(value())) set(value()); box.close(); } });
   text.focus();
 }

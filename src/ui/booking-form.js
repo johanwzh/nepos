@@ -122,6 +122,7 @@ export function openBookingForm({ booking, req = false, allowReq = true, startFr
   const fb = openFloatBox({
     x, y, title: title ?? t('xwTitle'), body, cls: 'bk-box',
     onApply: () => { if (kind() === 'booking' && firstStep(current()).codes.length) return false; onApply(result()); },
+    onClear: () => onApply({ req: false, booking: null }), canClear: !!own || (req && allowReq),
   });
   const errs = /** @type {HTMLElement} */ (body.querySelector('.bk-errs'));
   const check = () => {

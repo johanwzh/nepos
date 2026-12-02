@@ -118,3 +118,71 @@ describe('the day-code menu', () => {
     expect(ids).toEqual(['gc-dc-days', 'gc-sort-time', 'gc-sort-dc', 'gc-del-cols']);
   });
 });
+
+describe('Clear (backlog 148): the same button, left in the bottom strip, in all three dialogs', () => {
+  const clearBtn = () => /** @type {HTMLButtonElement | null} */ (document.querySelector('.float-box .fb-foot .fb-clear'));
+  const cancelOpen = () => /** @type {HTMLElement} */ (document.querySelector('.fb-cancel')).click();
+
+  it('the note dialog: Clear removes the note; there is no link above the strip any more', () => {
+    grid.cols[0].note = 'Hei';
+    loadGrid({ stops: grid.stops, cols: grid.cols });
+    down(btn(0)); el('gc-fn-note').click();
+    expect(document.querySelector('.note-remove')).toBeNull();
+    expect(clearBtn()?.disabled).toBe(false);
+    expect(document.querySelector('.fb-foot')?.firstElementChild).toBe(clearBtn()); // left of Cancel and Apply
+    clearBtn()?.click();
+    expect(grid.cols[0].note).toBe('');
+    expect(document.querySelector('.float-box')).toBeNull();
+  });
+
+  it('is disabled when the dialog has nothing to clear', () => {
+    down(btn(0)); el('gc-fn-note').click();
+    expect(clearBtn()?.disabled).toBe(true);
+    cancelOpen();
+    down(btn(0)); el('gc-fn-dates').click();
+    expect(clearBtn()?.disabled).toBe(true);
+    cancelOpen();
+    down(btn(0)); el('gc-fn-booking').click();
+    expect(clearBtn()?.disabled).toBe(true);
+  });
+
+  it('the dates dialog: Clear removes the trip\'s own dates and its cancelled days', () => {
+    grid.cols[0].dates = [{ from: '20261201', to: '20261201', on: true }];
+    grid.cols[0].cancelled = [{ from: '20261202', to: '20261202' }];
+    loadGrid({ stops: grid.stops, cols: grid.cols });
+    down(btn(0)); el('gc-fn-dates').click();
+    expect(clearBtn()?.disabled).toBe(false);
+    clearBtn()?.click();
+    expect(grid.cols[0].dates).toEqual([]);
+    expect(grid.cols[0].cancelled).toBeUndefined();
+    expect(document.querySelector('.float-box')).toBeNull();
+  });
+
+  it('the booking dialog: Clear removes the booking', () => {
+    grid.cols[0].booking = { phone: '55', access: 'public', methods: ['callOffice'] };
+    loadGrid({ stops: grid.stops, cols: grid.cols });
+    down(btn(0)); el('gc-fn-booking').click();
+    expect(clearBtn()?.disabled).toBe(false);
+    clearBtn()?.click();
+    expect(grid.cols[0].booking).toBeUndefined();
+    expect(document.querySelector('.float-box')).toBeNull();
+  });
+});
+
+describe('Clear all in the note row\'s menu', () => {
+  it('removes the note, dates, cancelled days and booking of every selected column', () => {
+    for (const c of grid.cols) { c.note = 'x'; c.dates = [{ from: '20261201', to: '20261201', on: true }]; c.cancelled = [{ from: '20261202', to: '20261202' }]; c.booking = { phone: '55' }; }
+    loadGrid({ stops: grid.stops, cols: grid.cols });
+    down(fn(0)); down(fn(1), { shiftKey: true });
+    fn(0).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    expect(el('gc-fn-clear').className).not.toContain('dis');
+    el('gc-fn-clear').click();
+    for (const c of grid.cols) { expect(c.note).toBe(''); expect(c.dates).toEqual([]); expect(c.cancelled).toBeUndefined(); expect(c.booking).toBeUndefined(); }
+    expect(document.querySelector('.fn-btn.on')).toBeNull();
+  });
+
+  it('is greyed out when there is nothing to clear', () => {
+    down(btn(0));
+    expect(el('gc-fn-clear').className).toContain('dis');
+  });
+});
