@@ -1071,7 +1071,9 @@ details.n2-group > div.n2-issue { margin-left: 22px; opacity: .9; }
 /* The stop search window at the stop cell (stop picking 2, 2.5): stop places as headings, their Quays as a tree */
 .ss-box { width: 380px; }
 .ss-box .fb-body { display: flex; flex-direction: column; gap: 4px; min-height: 0; }
-.ss-q { width: 100%; box-sizing: border-box; }
+.ss-q { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; height: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-raised); color: var(--text); }
+.ss-q::placeholder { color: var(--text-f); }
+.ss-q:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .ss-status { color: var(--text-f); font-size: 12px; }
 .ss-status:empty { display: none; }
 .ss-tree { overflow-y: auto; max-height: 320px; }
