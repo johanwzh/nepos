@@ -3,6 +3,7 @@
 // under the map. Created only when the panel is first opened.
 import { app } from './state.js';
 import { $, onRefresh, currentPage, panelOpen, onPanelToggle, runAction, persistSettings } from './shell.js';
+import { editingLine } from './editor-host.js';
 import { t } from '../i18n/strings.js';
 import { grid, selectedColumn, selectedRowIndex, onGridRender } from './grid.js';
 import { quayInfo, onQuaysLoaded } from './quays.js';
@@ -118,7 +119,7 @@ function drawPicker() {
 /** Draw the selected trip, or the picker. Never touches the grid. */
 function update() {
   scheduled = false;
-  if (!panelOpen('map') || currentPage() !== 'edit') return;
+  if (!panelOpen('map') || !editingLine()) return;
   ensureMap();
   const v = /** @type {import('./map-view.js').MapView} */ (view);
   v.resize(); // only when the size changed (map-view): a real resize repaints and fires move events (final review I6)

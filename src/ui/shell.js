@@ -408,7 +408,8 @@ export function initShell() {
   panels.nav.open = true; // the mini view is always shown (navigation spec §3.1)
   applyPanel('nav');
   $('map-strip').addEventListener('click', () => toggleMap());
-  $('close-nav').addEventListener('click', () => { if (!tabsLocked()) setPage('lines'); });
+  // the list of the kind the Editor shows: lines, calendars or resources
+  $('close-nav').addEventListener('click', () => { if (!tabsLocked()) setPage(app.editorKind === 'calendar' ? 'calendars' : app.editorKind === 'resource' ? 'assets' : 'lines'); });
   $('close-map').addEventListener('click', () => { pinMap(false); if (panels.map.open) togglePanel('map'); });
   $('pin-map')?.addEventListener('click', () => pinMap(!mapPin));
 
@@ -453,11 +454,11 @@ export function initShell() {
     // A power tool on: finish with it first (Esc) — nothing else opens or changes page (user 2026-10-24)
     if (document.body.classList.contains('pt-on')) { if (!['j', 'i', 'l'].includes(e.key.toLowerCase())) { e.preventDefault(); e.stopPropagation(); } return; }
     // The map is part of the timetable page: Alt+M opens and closes it there.
-    if (e.key.toLowerCase() === 'm') { if (curPage === 'edit') { e.preventDefault(); e.stopPropagation(); toggleMap(); } return; }
+    if (e.key.toLowerCase() === 'm') { if (curPage === 'edit' && app.editorKind === 'line') { e.preventDefault(); e.stopPropagation(); toggleMap(); } return; }
     // The destination columns, likewise (destination displays spec)
-    if (e.key.toLowerCase() === 'd') { if (curPage === 'edit' && !document.body.classList.contains('marey-on')) { e.preventDefault(); e.stopPropagation(); toggleDestColumns(); } return; }
+    if (e.key.toLowerCase() === 'd') { if (curPage === 'edit' && app.editorKind === 'line' && !document.body.classList.contains('marey-on')) { e.preventDefault(); e.stopPropagation(); toggleDestColumns(); } return; }
     // The visual timetable (Marey chart, 2.5): in place of the timetable
-    if (e.key.toLowerCase() === 'v') { if (curPage === 'edit' && app.routeState) { e.preventDefault(); e.stopPropagation(); toggleMarey(); } return; }
+    if (e.key.toLowerCase() === 'v') { if (curPage === 'edit' && app.editorKind === 'line' && app.routeState) { e.preventDefault(); e.stopPropagation(); toggleMarey(); } return; }
     // the tabs in the order shown; a tab held back from this build (a feature flag) has no shortcut
     const view = /^[1-9]$/.test(e.key) ? shownTabs()[Number(e.key) - 1]?.dataset.page : undefined;
     if (view) { e.preventDefault(); e.stopPropagation(); if (!tabsLocked() || view === 'edit') goTab(view); }

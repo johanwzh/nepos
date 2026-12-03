@@ -4,6 +4,7 @@
 // flashes. Map picking only works while a stop cell is selected. Services and the map are injectable for tests.
 import { app } from './state.js';
 import { $, onRefresh, autoMap, currentPage } from './shell.js';
+import { editingLine } from './editor-host.js';
 import { t } from '../i18n/strings.js';
 import { searchStopPlaces, nearbyStopPlaces } from '../services/geocoder.js';
 import { getStopPlace, getStopPlaces, lookupQuays } from '../services/nsr.js';
@@ -114,7 +115,7 @@ const known = (id) => quayInfo.get(id) ?? null;
 function followRow() {
   const row = grid.active && !grid.readOnly ? selectedStopRow() : null;
   // Unpinned, the map is there while a stop cell is selected 
-  if (currentPage() === 'edit') autoMap(row != null);
+  if (editingLine()) autoMap(row != null);
   if (row === state.row) { render(); return; }
   state.row = row;
   if (keepView) { render(); return; }

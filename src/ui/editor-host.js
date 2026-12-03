@@ -1,0 +1,60 @@
+// The Editor's content (2.8 step 4, part G): one place that shows the open line, a calendar or a resource editor.
+// The line's parts are only hidden while another kind shows: app.routeState and the grid stay as they are, so going
+// back finds the line as it was left (same table set, scroll, selection).
+import { app } from './state.js';
+import { setPage, currentPage, onRefresh } from './shell.js';
+
+/** @typedef {'line' | 'calendar' | 'resource'} EditorKind */
+const KINDS = /** @type {EditorKind[]} */ (['line', 'calendar', 'resource']);
+
+/** @type {Partial<Record<EditorKind, (host: HTMLElement) => boolean>>} true when it drew an editor (false: the item is gone) */
+const renderers = {};
+/** @type {(() => void)[]} */
+const listeners = [];
+
+/** An editor registers how it draws into the Editor's content area. @param {'calendar' | 'resource'} kind @param {(host: HTMLElement) => boolean} fn */
+export function registerEditor(kind, fn) {
+  renderers[kind] = fn;
+  onRefresh(renderEditorContent);
+}
+
+/** Run after the Editor's content changed (the navigator marks the shown item). @param {() => void} fn */
+export function onEditorShown(fn) {
+  if (!listeners.includes(fn)) listeners.push(fn);
+}
+
+/** Is the open line what the Editor shows now? The line's keys and tools act only then. */
+export const editingLine = () => currentPage() === 'edit' && app.editorKind === 'line';
+
+/**
+ * Show an item in the Editor and go there. For 'line' the open line is shown again as it was.
+ * @param {EditorKind} kind @param {string | null} [id]
+ */
+export function showInEditor(kind, id = null) {
+  if (kind === 'calendar') { app.calendarSelected = id; app.calendarMonth = ''; }
+  else if (kind === 'resource') app.resourceSelected = id;
+  app.editorKind = kind;
+  if (currentPage() !== 'edit') setPage('edit'); // its refreshers draw the content
+  else renderEditorContent();
+}
+
+/** Draw the Editor's content again (a change inside an editor); nothing when another page is shown. */
+export function redrawEditor() {
+  if (currentPage() === 'edit' && app.editorKind !== 'line') renderEditorContent();
+}
+
+/** Show the kind in `app.editorKind`; an editor whose item is gone sends the Editor back to the line. */
+export function renderEditorContent() {
+  const host = document.getElementById('edit-other');
+  if (!host) return;
+  let kind = app.meta ? app.editorKind : 'line';
+  if (currentPage() === 'edit' && kind !== 'line') {
+    host.replaceChildren();
+    if (!renderers[kind]?.(host)) kind = 'line';
+  }
+  if (kind === 'line') host.replaceChildren();
+  app.editorKind = kind;
+  host.hidden = kind === 'line';
+  for (const k of KINDS) document.body.classList.toggle(`edit-kind-${k}`, k === kind);
+  for (const fn of listeners) fn();
+}

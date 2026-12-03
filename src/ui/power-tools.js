@@ -7,6 +7,7 @@
 import { t } from '../i18n/strings.js';
 import { jogDial } from './jog/jogDial.js';
 import { currentPage } from './shell.js';
+import { editingLine } from './editor-host.js';
 import { HUBS } from './features.js';
 
 /** @typedef {'' | 'jog' | 'intervals' | 'route' | 'hub' | 'optimize'} ToolName */
@@ -215,7 +216,7 @@ export function initPowerTools() {
   if (keysWired) return;
   keysWired = true;
   document.addEventListener('keydown', (e) => {
-    if (currentPage() !== 'edit' || document.querySelector('dialog[open]')) return;
+    if (!editingLine() || document.querySelector('dialog[open]')) return;
     if (e.key === 'Escape' && active && !document.querySelector('.float-box') && !escGuard()) {
       e.preventDefault(); e.stopPropagation();
       if (!toolEsc[active]?.()) setTool('');

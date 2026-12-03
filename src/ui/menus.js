@@ -55,12 +55,12 @@ const MENUS = [
   ] },
   // Rediger: making and saving lines and calendars (the two lists have "+ Ny" buttons too).
   { label: () => t('menuEdit'), items: () => {
-    const onCalendars = currentPage() === 'calendars';
+    const onCalendars = currentPage() === 'edit' && app.editorKind === 'calendar';
     const canSave = onCalendars ? !!app.calendarSelected && app.calendarDrafts.has(app.calendarSelected) : !!app.activeRoute && app.dirty;
     const unsaved = unsavedCodes().length + unsavedCalendarCount() + unsavedFareCount() + unsavedResourceCount();
     return [
       { label: t('newLine'), disabled: !app.meta, action: () => { void newRoute().then(() => setPage('edit')); } },
-      { label: t('newCalendar'), disabled: !app.meta, action: () => { setPage('calendars'); newCalendarDraft(); } },
+      { label: t('newCalendar'), disabled: !app.meta, action: () => { newCalendarDraft(); } },
       'separator',
       { label: t('saveCurrent'), hint: 'Ctrl+S', disabled: !canSave, action: () => { if (onCalendars) saveOpenCalendar(); else void saveRoute(); } },
       { label: t('saveAllChanges'), hint: 'Ctrl+Shift+S', disabled: !unsaved, action: () => { void saveEverything(); } },

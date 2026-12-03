@@ -2,7 +2,7 @@
 // as one kind of row. The navigator reads it now; the list view (2.8 part H) will reuse it. Pure reading:
 // nothing here changes the project except openItem, which opens an item where it is edited.
 import { app } from './state.js';
-import { setPage } from './shell.js';
+import { showInEditor } from './editor-host.js';
 import { t } from '../i18n/strings.js';
 import { selectRoute } from './route-editor.js';
 import { lineRows, sortLines, loadLineSort } from './line-rows.js';
@@ -53,7 +53,7 @@ function lineItems() {
       kind: 'line', id: r.code, name: r.label,
       search: [r.label, r.publicCode, r.name, r.brand].filter(Boolean).join(' '),
       iconSvg: modeIconSvg(r.mode, r.submode),
-      unsaved: r.unsaved, errors, warnings, notExported: !r.exported, active: app.activeRoute === r.code,
+      unsaved: r.unsaved, errors, warnings, notExported: !r.exported, active: app.activeRoute === r.code && app.editorKind === 'line',
       title: [r.name || r.label, r.publicCode, r.unsaved ? t('unsavedTip') : '', r.damaged ? t('statusDamaged') : '',
         problems && !r.damaged ? t('lineProblems', r.errors, r.warnings) : ''].filter(Boolean).join(' · '),
     };
@@ -77,7 +77,7 @@ function calendarItems() {
     const name = cal.name || t('tableSetUnnamed');
     out.push({
       kind: 'calendar', id, name, search: name, iconSvg: CAL_GLYPH, state, unsaved: app.calendarDrafts.has(id),
-      errors: 0, warnings: empty ? 1 : 0, active: false,
+      errors: 0, warnings: empty ? 1 : 0, active: app.editorKind === 'calendar' && app.calendarSelected === id,
       title: [name, t(state === 'expired' ? 'navCalExpired' : state === 'future' ? 'navCalFuture' : 'navCalCurrent'), empty ? t('calStatusEmpty') : ''].filter(Boolean).join(' · '),
     });
   }
@@ -100,7 +100,7 @@ function resourceItems(kind) {
     else if (r.kind === 'label') iconSvg = `<span class="nav-swatch" style="background:${esc(r.tag.colour)}"></span>`;
     const gone = r.kind === 'org' && r.gone;
     return /** @type {Item} */ ({
-      kind, id: r.id, name, search: name, iconSvg, unsaved: r.unsaved, errors: gone ? 1 : 0, warnings: 0, active: false,
+      kind, id: r.id, name, search: name, iconSvg, unsaved: r.unsaved, errors: gone ? 1 : 0, warnings: 0, active: app.editorKind === 'resource' && app.resourceSelected === r.id,
       title: [name, r.unsaved ? t('unsavedTip') : '', gone ? t('orgGone') : ''].filter(Boolean).join(' · '),
     });
   }).sort((a, b) => byName(a.name, b.name));
@@ -129,13 +129,12 @@ export function projectItems() {
 }
 
 /**
- * Open an item where it is edited today (step 2); step 3 changes this to the Editor.
+ * Open an item in the Editor (a network in its dialog).
  * @param {Item} item
  */
 export function openItem(item) {
-  if (item.kind === 'line') { void selectRoute(item.id); return; }
-  if (item.kind === 'calendar') { app.calendarSelected = item.id; app.calendarMonth = ''; setPage('calendars'); return; }
+  if (item.kind === 'line') { void selectRoute(item.id).then(() => showInEditor('line')); return; }
+  if (item.kind === 'calendar') { showInEditor('calendar', item.id); return; }
   if (item.kind === 'network') { openNetworkOrGroupDialog('net', item.id); return; }
-  app.resourceSelected = item.id;
-  setPage('assets');
+  showInEditor('resource', item.id);
 }

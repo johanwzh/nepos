@@ -8,6 +8,7 @@
 // bus line a routed leg is measured along the road (a leg whose stop has moved since stays a straight line).
 import { app } from './state.js';
 import { onRefresh, currentPage, setStatusHover } from './shell.js';
+import { editingLine } from './editor-host.js';
 import { t } from '../i18n/strings.js';
 import { grid, selectedColumn, selectedRowIndex, selectRow, onGridRender } from './grid.js';
 import { quayInfo, onQuaysLoaded } from './quays.js';
@@ -47,7 +48,7 @@ function roadKm(col) {
 function render() {
   const box = document.getElementById('speed-strip');
   if (!box) return;
-  box.hidden = currentPage() !== 'edit' || !grid.active;
+  box.hidden = !editingLine() || !grid.active;
   if (box.hidden) return;
   const col = grid.cols[selectedColumn()];
   const p = col ? speedProfile(grid, col, quayInfo, lineMode(), app.meta?.speedLimits, roadKm(col)) : null;

@@ -5,6 +5,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { loadAppMarkup, flush } from './dom-setup.js';
 import { app } from '../../src/ui/state.js';
 import { initShell, setPage, currentPage } from '../../src/ui/shell.js';
+import { showInEditor, renderEditorContent } from '../../src/ui/editor-host.js';
 import { initCalendarsPage } from '../../src/ui/calendars-page.js';
 import { createMemoryFs, readText } from '../../src/project/fs.js';
 import { writeCalendars } from '../../src/project/calendars-store.js';
@@ -15,10 +16,12 @@ import { calendarDays } from '../../src/core/calendars.js';
 
 /** @type {any} */ let fs;
 const page = () => /** @type {HTMLElement} */ (document.getElementById('calendars-body'));
-const q = (/** @type {string} */ sel) => /** @type {HTMLElement} */ (page().querySelector(sel));
+const other = () => /** @type {HTMLElement} */ (document.getElementById('edit-other'));
+// the list is on its tab; the editor is in the Editor's content area (2.8 step 4)
+const q = (/** @type {string} */ sel) => /** @type {HTMLElement} */ (page().querySelector(sel) ?? other().querySelector(sel));
 const click = (/** @type {string} */ sel) => q(sel).click();
 const rows = () => /** @type {HTMLElement[]} */ ([...page().querySelectorAll('.lv-row')]);
-const titles = () => [...page().querySelectorAll('.yv-title')].map((e) => e.textContent);
+const titles = () => [...other().querySelectorAll('.yv-title')].map((e) => e.textContent);
 const day = (/** @type {string} */ d) => q(`.yv-day[data-date="${d}"]`);
 /** @param {string} d */
 const toggle = (d) => { day(d).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })); document.body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); };
@@ -35,7 +38,7 @@ beforeEach(() => {
   initShell(); initCalendarsPage(); initCalendarReplace();
   fs = createMemoryFs();
   Object.assign(app, { fs, meta: { formatVersion: 1, name: 'X', codespace: 'TST' }, calendars: [], calendarsError: null, calendarDrafts: new Map(),
-    calendarSelected: null, calendarMonth: '', routes: [], orgs: [], orgsError: null, drafts: new Map(), activeRoute: null, routeState: null });
+    calendarSelected: null, editorKind: 'line', calendarMonth: '', routes: [], orgs: [], orgsError: null, drafts: new Map(), activeRoute: null, routeState: null });
   window.confirm = vi.fn(() => true);
   setPage('calendars');
 });
@@ -73,8 +76,7 @@ describe('Kalendere: a page of its own', () => {
 describe('the calendar editor', () => {
   it('removes and adds the public holidays in the months shown', () => {
     app.calendars = [{ id: 'c1', name: 'V', ranges: [['20261201', '20270131']] }];
-    app.calendarSelected = 'c1';
-    setPage('calendars');
+    showInEditor('calendar', 'c1');
     click('.ce-hol-off');
     let days = app.calendarDrafts.get('c1') ? calendarDays(/** @type {any} */ (app.calendarDrafts.get('c1'))) : [];
     expect(days).not.toContain('20261225');
@@ -89,8 +91,7 @@ describe('the calendar editor', () => {
 
   it('opens at the first valid month with the span as its heading, and steps a row of three months', () => {
     app.calendars = [{ id: 'c1', name: 'V', ranges: [['20270104', '20270619']] }];
-    app.calendarSelected = 'c1';
-    setPage('calendars');
+    showInEditor('calendar', 'c1');
     expect(q('.ce-span').textContent).toBe('04.01.2027 – 19.06.2027');
     expect(titles()).toHaveLength(12);
     expect(titles()[0]).toContain('Januar 2027');
@@ -103,8 +104,7 @@ describe('the calendar editor', () => {
 
   it('never moves the months when days change; "I dag" puts this month in the middle of the second row', () => {
     app.calendars = [{ id: 'c1', name: 'V', ranges: [['20261201', '20270301']] }];
-    app.calendarSelected = 'c1';
-    setPage('calendars');
+    showInEditor('calendar', 'c1');
     expect(titles()[0]).toContain('Desember 2026');
     toggle('20261201');                 // take the first day away: the view stays
     toggle('20261202');
@@ -123,11 +123,10 @@ describe('the calendar editor', () => {
   it('keeps edits unsaved until Lagre, marks them, and Forkast throws them away', async () => {
     app.calendars = [{ id: 'c1', name: 'V', ranges: [['20270104', '20270105']] }];
     await writeCalendars(fs, app.calendars);
-    app.calendarSelected = 'c1';
-    setPage('calendars');
+    showInEditor('calendar', 'c1');
     toggle('20270106');
     expect(app.calendars[0].ranges).toEqual([['20270104', '20270105']]); // lines still see the saved one
-    expect(q('.ce-switch .active .n-unsaved')).not.toBe(null);
+    expect(document.querySelector('#edit-other .ce-state .n-unsaved')).not.toBe(null);
     click('.ce-discard');
     expect(app.calendarDrafts.size).toBe(0);
     expect(day('20270106').classList.contains('on')).toBe(false);
@@ -151,21 +150,22 @@ describe('the calendar editor', () => {
     expect(await saved()).toMatchObject([{ name: 'Sommer', ranges: [['20261020', '20261020']] }]);
   });
 
-  it('switches between calendars in the navigator on the right, and goes back to the list', () => {
-    app.calendars = [{ id: 'c1', name: 'A', ranges: [] }, { id: 'c2', name: 'B', ranges: [] }];
+  it('throwing away a new calendar that was never saved returns the Editor to the line', () => {
+    showInEditor('calendar', null);
+    expect(app.editorKind).toBe('line'); // nothing to show
+    app.calendars = [{ id: 'c1', name: 'A', ranges: [] }];
+    showInEditor('calendar', 'c1');
+    expect(app.editorKind).toBe('calendar');
+    app.calendars = [];
     app.calendarSelected = 'c1';
-    setPage('calendars');
-    /** @type {HTMLElement} */ ([...page().querySelectorAll('.ce-switch [data-cal]')].find((e) => e.textContent?.includes('B'))).click();
-    expect(app.calendarSelected).toBe('c2');
-    click('.ce-back');
-    expect(app.calendarSelected).toBeNull();
-    expect(rows()).toHaveLength(2);
+    renderEditorContent();
+    expect(app.editorKind).toBe('line');
+    expect(other().hidden).toBe(true);
   });
 
   it('duplicates as next season, 52 weeks later, as an unsaved calendar', async () => {
     app.calendars = [{ id: 'c1', name: 'Vinter 26/27', ranges: [['20260817', '20261220']] }];
-    app.calendarSelected = 'c1';
-    setPage('calendars');
+    showInEditor('calendar', 'c1');
     click('.ce-dup');
     const copy = app.calendarDrafts.get(/** @type {string} */ (app.calendarSelected));
     expect(copy).toMatchObject({ name: 'Vinter 26/27 (kopi)', ranges: [['20270816', '20271219']] });
@@ -178,8 +178,7 @@ describe('the calendar editor', () => {
     app.calendars = [{ id: 'c1', name: 'Vinter', ranges: [] }];
     await writeCalendars(fs, app.calendars);
     app.routes = [{ code: 'r', text: ROUTE, status: 'ok', issues: [] }];
-    app.calendarSelected = 'c1';
-    setPage('calendars');
+    showInEditor('calendar', 'c1');
     click('.ce-del');
     await flush();
     expect(/** @type {any} */ (window.confirm).mock.calls[0][0]).toContain('10 Oslo - Gol · Oslo - Gol');
@@ -193,10 +192,9 @@ describe('the calendar editor', () => {
     await writeRoute(fs, 'r2', r2);
     app.routes = [{ code: 'r1', text: r1, status: 'ok', issues: [] }, { code: 'r2', text: r2, status: 'ok', issues: [] }];
     app.calendars = [{ id: 'c1', name: 'Gammel', ranges: [] }, { id: 'c2', name: 'Ny', ranges: [] }];
-    app.calendarSelected = 'c1';
     const write = fs.writeBytes;
     fs.writeBytes = async (/** @type {string} */ p, /** @type {Uint8Array} */ b) => { if (p.includes('r2')) throw new Error('låst'); return write(p, b); };
-    setPage('calendars');
+    showInEditor('calendar', 'c1');
     click('.ce-replace');
     /** @type {HTMLSelectElement} */ (document.getElementById('cal-replace-to')).value = 'c2';
     /** @type {HTMLElement} */ (document.getElementById('cal-replace-ok')).click();
@@ -279,18 +277,19 @@ describe('Kalendere list, unified with Linjer', () => {
   });
 });
 
-describe('the editor\'s navigator follows the list', () => {
-  it('lists the calendars the list shows, in its order, on the right', () => {
-    app.calendars = [{ id: 'c1', name: 'Vinter', ranges: [] }, { id: 'c2', name: 'Sommer', ranges: [] }, { id: 'c3', name: 'Høst', ranges: [] }];
+describe('the calendars tab is the list only; the editor is in the Editor (2.8 step 4)', () => {
+  it('opens a double-clicked calendar in the Editor, with no navigator of its own, and the tab stays a list', () => {
+    app.calendars = [{ id: 'c1', name: 'Vinter', ranges: [] }, { id: 'c2', name: 'Sommer', ranges: [] }];
     setPage('calendars');
-    const search = /** @type {HTMLInputElement} */ (q('#cl-search'));
-    search.value = 'er';
-    search.dispatchEvent(new Event('input'));
     rows()[0].dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-    const nav = [...page().querySelectorAll('.ce-switch [data-cal]')].map((e) => e.textContent);
-    expect(nav).toEqual(['Sommer', 'Vinter']);
-    const wrap = /** @type {HTMLElement} */ (q('.cl-editor'));
-    expect(wrap.lastElementChild?.classList.contains('ce-switch')).toBe(true);
+    expect(currentPage()).toBe('edit');
+    expect(app.editorKind).toBe('calendar');
+    expect(other().hidden).toBe(false);
+    expect(other().querySelector('.cl-editor')).not.toBeNull();
+    expect(other().querySelector('.ce-switch, .ce-back, .ce-add')).toBeNull();
+    setPage('calendars');
+    expect(page().querySelector('.cl-editor')).toBeNull();
+    expect(rows()).toHaveLength(2);
   });
 });
 

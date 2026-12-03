@@ -5,6 +5,7 @@
 // Eksporteres switches on the rows are saved at once (line-flags.js, 2.5).
 import { unsavedDot } from './components.js';
 import { app } from './state.js';
+import { showInEditor } from './editor-host.js';
 import { $, onRefresh, onLinesChanged, showMessage, currentPage, setPage, runAction } from './shell.js';
 import { t } from '../i18n/strings.js';
 import { modeIconSvg } from './mode-icons.js';
@@ -290,9 +291,7 @@ export function initLineTable() {
   el.addEventListener('click', (e) => {
     const chip = /** @type {HTMLElement | null} */ (/** @type {HTMLElement} */ (e.target).closest('.lt-calchip'));
     if (!chip) return;
-    app.calendarSelected = /** @type {string} */ (chip.dataset.cal);
-    app.calendarMonth = '';
-    setPage('calendars');
+    showInEditor('calendar', /** @type {string} */ (chip.dataset.cal));
   });
   // the "Bytt kalender" window
   if (!document.getElementById('lt-cal-dlg')) {

@@ -1809,3 +1809,11 @@ body.marey-on .marey { display: block; }
 .fare-view { display: none; flex: 1; min-height: 0; overflow: auto; padding: 8px 12px; }
 body.fare-on #tbl-wrap { display: none !important; }
 body.fare-on .fare-view { display: block; }
+
+/* The Editor shows a calendar or a resource (2.8 step 4): the line's parts are hidden, not unloaded */
+.edit-other { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; background: var(--bg-panel); }
+.edit-other[hidden] { display: none; }
+body.edit-kind-calendar :is(#route-hdr, #kom-bar, #ts-tabs, #cal-bar, #cal-timeline, #edit-work, #edit-footer),
+body.edit-kind-resource :is(#route-hdr, #kom-bar, #ts-tabs, #cal-bar, #cal-timeline, #edit-work, #edit-footer) { display: none !important; }
+/* the tools pane keeps its place and size; its tools belong to the line */
+body.edit-kind-calendar #power-tools > *, body.edit-kind-resource #power-tools > * { visibility: hidden; }

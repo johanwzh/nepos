@@ -5,7 +5,8 @@
 // register and only its export ID (alias) can be changed, after the fixed "ABC:Authority:" prefix.
 // Edits wait in app.resourceDrafts until Lagre.
 // The register's status and refresh live in Prosjektinnstillinger (entur-settings.js).
-import { unsavedDot, nameWithDot, unsavedState } from './components.js';
+import { unsavedDot, unsavedState } from './components.js';
+import { showInEditor, redrawEditor, registerEditor } from './editor-host.js';
 import { app } from './state.js';
 import { onRefresh, currentPage, runAction } from './shell.js';
 import { t } from '../i18n/strings.js';
@@ -235,7 +236,7 @@ export function newTagDraft(kind, extra = {}) {
   const l = { ...TAGS[kind].make(TAGS[kind].list().length), ...extra };
   drafts().set(tagKey(kind, l), l);
   open(tagKey(kind, l));
-  /** @type {HTMLInputElement | null} */ (document.querySelector('#re-name'))?.focus();
+  /** @type {HTMLInputElement | null} */ (document.querySelector('#edit-other #re-name'))?.focus();
 }
 
 /** Write the organisations with this role's alias draft applied (not when the alias is wrong). @param {string} id */
@@ -300,13 +301,12 @@ export function newBrandingDraft() {
   const b = newBranding(app.meta?.codespace ?? '');
   drafts().set(brandKey(b), b);
   open(brandKey(b));
-  /** @type {HTMLInputElement | null} */ (document.querySelector('#re-name'))?.focus();
+  /** @type {HTMLInputElement | null} */ (document.querySelector('#edit-other #re-name'))?.focus();
 }
 
-/** @param {string | null} id */
+/** Open a resource in the Editor; null leaves it for the line. @param {string | null} id */
 function open(id) {
-  app.resourceSelected = id;
-  renderResourcesPage();
+  showInEditor(id ? 'resource' : 'line', id);
 }
 
 /** Only one kind is deleted at a time: merkevarer, labels or vehicles (organisations come from the register). @param {string[]} ids */
@@ -368,31 +368,7 @@ function makeView(host) {
   });
 }
 
-/** The resources in the list's order and filter (the editor's navigator follows it). */
-function resourceOrder() {
-  const all = allResources();
-  const ids = view ? view.order().filter((id) => all.some((r) => r.id === id)) : [];
-  return ids.length ? ids : [...all].sort((a, b) => a.name.localeCompare(b.name, 'nb')).map((r) => r.id);
-}
-
-// ─── The editors ────────────────────────────────────────────────────────────
-/** @param {Resource} r */
-function navigator(r) {
-  const side = el('div', 're-nav');
-  const back = el('button', 're-back', t('rsBack'));
-  back.addEventListener('click', () => open(null));
-  side.appendChild(back);
-  const ids = resourceOrder();
-  if (!ids.includes(r.id)) ids.unshift(r.id);
-  for (const other of /** @type {Resource[]} */ (ids.map(resource).filter(Boolean))) {
-    const item = el('div', `re-item re-${other.kind}${other.id === r.id ? ' active' : ''}`); item.innerHTML = nameWithDot(navName(other), other.unsaved);
-    item.dataset.id = other.id;
-    item.addEventListener('click', () => { if (other.id !== r.id) open(other.id); });
-    side.appendChild(item);
-  }
-  return side;
-}
-
+// ─── The editors (drawn into the Editor's content area, step 4) ───────────────
 /**
  * The editor's footer: state, Forkast, Lagre.
  * @param {Resource} r @param {boolean} valid
@@ -603,25 +579,24 @@ function orgForm(main, r) {
   main.appendChild(footer(r, check() && !app.orgsError));
 }
 
-/** @param {HTMLElement} body @param {Resource} r */
-function renderEditor(body, r) {
+/** One resource's editor, as it was on the Resources page, without its own navigator. @param {HTMLElement} host @param {Resource} r */
+export function renderResourceEditor(host, r) {
   const wrap = el('div', 're-editor');
   const main = el('div', 're-main');
   if (r.kind === 'branding') brandingForm(main, r); else if (isTag(r)) tagForm(main, r); else orgForm(main, r);
-  wrap.append(navigator(r), main);
-  body.appendChild(wrap);
+  wrap.append(main);
+  host.appendChild(wrap);
 }
 
 // ─── The page ───────────────────────────────────────────────────────────────
+/** The resources list on its tab; the editor, when it is shown in the Editor, is drawn again too. */
 export function renderResourcesPage() {
+  redrawEditor();
   if (currentPage() !== 'assets') return;
   const body = document.getElementById('resources-body');
   if (!body) return;
   const reset = (/** @type {string} */ mode) => { body.innerHTML = ''; body.dataset.mode = mode; };
   if (!app.meta) { reset('none'); body.appendChild(el('p', 'assets-coming', t('noProjectOpen'))); return; }
-  const r = app.resourceSelected ? resource(app.resourceSelected) : null;
-  if (r) { reset('editor'); renderEditor(body, r); return; }
-  app.resourceSelected = null;
   const problems = [app.orgsError ? t('orgsUnreadable') : '', app.brandingsError ? t('brandsUnreadable') : ''].filter(Boolean).join(' ');
   if (body.dataset.mode !== 'list' || !view || body.dataset.problems !== problems) {
     reset('list');
@@ -634,16 +609,25 @@ export function renderResourcesPage() {
   /** @type {ReturnType<typeof createListView>} */ (view).render();
 }
 
+/** The Editor's resource editor: false when the resource is gone (deleted, or a new one thrown away). @param {HTMLElement} host */
+function renderEditorHost(host) {
+  const r = app.resourceSelected ? resource(app.resourceSelected) : null;
+  if (!r) { app.resourceSelected = null; return false; }
+  renderResourceEditor(host, r);
+  return true;
+}
+
 let keysWired = false;
 export function initResourcesPage() {
   onRefresh(renderResourcesPage);
+  registerEditor('resource', renderEditorHost);
   if (keysWired) return;
   keysWired = true;
   // Ctrl+S (user 2026-10-21): in an editor it saves that resource, on the list every unsaved one (as Kalendere)
   document.addEventListener('keydown', (e) => {
-    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 's' || currentPage() !== 'assets' || document.querySelector('dialog[open]')) return;
+    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 's' || ![ 'assets', 'edit' ].includes(currentPage()) || (currentPage() === 'edit' && app.editorKind !== 'resource') || document.querySelector('dialog[open]')) return;
     e.preventDefault();
-    const id = app.resourceSelected;
+    const id = currentPage() === 'edit' ? app.resourceSelected : null;
     void (id ? save(id) : saveAllResources());
   }, true);
 }

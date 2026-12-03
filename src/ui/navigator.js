@@ -11,6 +11,7 @@ import { newDraft } from './calendars-page.js';
 import { newBrandingDraft, newTagDraft } from './resources-page.js';
 import { openNetworkOrGroupDialog } from './networks.js';
 import { unsavedDot } from './components.js';
+import { onEditorShown } from './editor-host.js';
 
 /** @typedef {import('./project-items.js').Item} Item @typedef {import('./project-items.js').ItemKind} ItemKind */
 
@@ -97,10 +98,10 @@ function rowEl(item) {
 function newEntries() {
   return [
     { kind: 'line', label: t('navNewLine'), enabled: true, run: () => { void newRoute(); } },
-    { kind: 'calendar', label: t('navNewCalendar'), enabled: !app.calendarsError, run: () => { setPage('calendars'); newDraft(); } },
-    { kind: 'branding', label: t('navNewBranding'), enabled: !app.brandingsError, run: () => { setPage('assets'); newBrandingDraft(); } },
-    { kind: 'vehicle', label: t('navNewVehicle'), enabled: !app.vehiclesError, run: () => { setPage('assets'); newTagDraft('vehicle'); } },
-    { kind: 'label', label: t('navNewLabel'), enabled: !app.labelsError, run: () => { setPage('assets'); newTagDraft('label'); } },
+    { kind: 'calendar', label: t('navNewCalendar'), enabled: !app.calendarsError, run: () => newDraft() },
+    { kind: 'branding', label: t('navNewBranding'), enabled: !app.brandingsError, run: () => newBrandingDraft() },
+    { kind: 'vehicle', label: t('navNewVehicle'), enabled: !app.vehiclesError, run: () => newTagDraft('vehicle') },
+    { kind: 'label', label: t('navNewLabel'), enabled: !app.labelsError, run: () => newTagDraft('label') },
     { kind: 'network', label: t('navNewNetwork'), enabled: true, run: () => openNetworkOrGroupDialog('net', null, { onDone: notifyLinesChanged }) },
   ];
 }
@@ -131,6 +132,7 @@ function toggleNewMenu() {
 
 export function initNavigator() {
   onRefresh(renderNavigator);
+  onEditorShown(renderNavigator);
   onLinesChanged(renderNavigator);
   const input = /** @type {HTMLInputElement | null} */ (document.getElementById('nav-search'));
   if (input && !input.dataset.wired) {

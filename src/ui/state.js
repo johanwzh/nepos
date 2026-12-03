@@ -61,6 +61,8 @@ export const app = {
   fareZonesStatus: 'idle',
   /** @type {{ changed: string[], missing: string[] }} found by the last register refresh */
   orgChanges: { changed: [], missing: [] },
+  /** @type {'line' | 'calendar' | 'resource'} what the Editor shows (2.8 step 4) */
+  editorKind: 'line',
   /** @type {string | null} the calendar shown in the calendar editor */
   calendarSelected: null,
   /** @type {number} (unused since the run of months; kept for old state) */
