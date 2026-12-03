@@ -2,6 +2,16 @@
 
 Newest first. Version rule: fixes and tweaks x.x.+1, new features x.+1.0, major or breaking changes +1.0.0.
 
+## 2.7.2 — 2026-12-03
+
+**Improvements**
+
+The menu for timetable columns has been revamped. All annotations are now located in the cell above the daycode. Special data lines (Vehicles, Labels and Trip numbers) can now be enabled with the small menu button above the stop places column.
+
+**Bug fixes**
+
+Minor bugfix related to editing stops.
+
 ## 2.7.1 — 2026-11-18
 
 **New features**
