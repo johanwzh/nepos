@@ -1389,7 +1389,7 @@ details.n2-group > div.n2-issue { margin-left: 22px; opacity: .9; }
 .nav-state-current .nav-ic { color: var(--ok, #2e7d32); }
 .nav-state-future .nav-ic { color: var(--accent); }
 .nav-issues.has-errors { color: var(--danger, #c62828); }
-.nav-new-wrap { flex: none; padding: 6px 10px; border-top: 1px solid var(--border); }
+.nav-new-wrap { flex: none; padding: 6px 10px; }
 .nav-new { width: 100%; padding: 4px 8px; font-size: 12px; border: 1px dashed var(--border); border-radius: 999px; background: transparent; color: var(--text); cursor: pointer; }
 .nav-new:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .nav-new:disabled { opacity: .5; cursor: default; }
@@ -1401,7 +1401,6 @@ details.n2-group > div.n2-issue { margin-left: 22px; opacity: .9; }
 .ef-state { display: inline-flex; align-items: center; }
 
 /* The navigator as a list (2.8 step 3): a box of groups, banded headers, a fixed icon column, a fixed rhythm */
-#panel-nav { background: var(--nav-pane-bg, var(--bg-raised)); }
 #panel-nav .route-list { margin: 8px; padding: 0; background: var(--bg-raised); border: 1px solid var(--border-lt); border-radius: 4px; }
 .nav-ghdr { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 6px 0 8px; background: var(--bg-panel); border-bottom: 1px solid var(--border-lt); cursor: pointer; user-select: none; }
 .nav-gname { flex: 1; min-width: 0; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--text); font-weight: 600; }
@@ -1418,3 +1417,6 @@ details.n2-group > div.n2-issue { margin-left: 22px; opacity: .9; }
 .nav-issues { height: 14px; padding-left: 22px; font-size: 10.5px; line-height: 14px; color: var(--warn, #b26a00); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nav-issues.has-errors { color: var(--danger, #c62828); }
 .lv-tag + .n-unsaved, .lv-cell .n-unsaved { margin-left: 4px; }
+.nav-line .nav-ic { width: 18px; height: 18px; border-radius: 4px; background: var(--text); color: var(--bg-raised); opacity: 1; }
+.nav-line .nav-ic svg { width: 14px; height: 14px; }
+.nav-line .nav-issues { padding-left: 24px; }
