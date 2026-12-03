@@ -5,6 +5,7 @@
 // register and only its export ID (alias) can be changed, after the fixed "ABC:Authority:" prefix.
 // Edits wait in app.resourceDrafts until Lagre.
 // The register's status and refresh live in Prosjektinnstillinger (entur-settings.js).
+import { unsavedDot, nameWithDot, unsavedState } from './components.js';
 import { app } from './state.js';
 import { onRefresh, currentPage, runAction } from './shell.js';
 import { t } from '../i18n/strings.js';
@@ -154,7 +155,7 @@ function statusCell(r) {
   const parts = [];
   if (r.kind === 'org' && r.changed) parts.push(`<span class="lv-tag ending">${esc(t('orgChanged'))}</span>`);
   if (r.kind === 'org' && r.gone) parts.push(`<span class="lv-tag expired">${esc(t('orgGone'))}</span>`);
-  if (r.unsaved) parts.push('<span class="lv-unsaved">●</span>');
+  if (r.unsaved) parts.push(unsavedDot());
   return parts.join(' ');
 }
 
@@ -384,7 +385,7 @@ function navigator(r) {
   const ids = resourceOrder();
   if (!ids.includes(r.id)) ids.unshift(r.id);
   for (const other of /** @type {Resource[]} */ (ids.map(resource).filter(Boolean))) {
-    const item = el('div', `re-item re-${other.kind}${other.id === r.id ? ' active' : ''}`, `${navName(other)}${other.unsaved ? ' ●' : ''}`);
+    const item = el('div', `re-item re-${other.kind}${other.id === r.id ? ' active' : ''}`); item.innerHTML = nameWithDot(navName(other), other.unsaved);
     item.dataset.id = other.id;
     item.addEventListener('click', () => { if (other.id !== r.id) open(other.id); });
     side.appendChild(item);
@@ -398,7 +399,7 @@ function navigator(r) {
  */
 function footer(r, valid) {
   const foot = el('div', 'ce-foot');
-  const state = el('span', 're-state ef-state', r.unsaved ? `● ${t('unsavedChanges')}` : '');
+  const state = el('span', 're-state ef-state'); if (r.unsaved) state.innerHTML = unsavedState();
   const discard = /** @type {HTMLButtonElement} */ (el('button', 're-discard ef-discard', t('discardLine')));
   discard.disabled = !r.unsaved;
   discard.addEventListener('click', () => {
@@ -414,7 +415,7 @@ function footer(r, valid) {
 
 /** Mark the footer as changed without rebuilding the form (the field keeps its focus). @param {HTMLElement} main @param {boolean} valid */
 function touched(main, valid) {
-  main.querySelector('.re-state')?.replaceChildren(document.createTextNode(`● ${t('unsavedChanges')}`));
+  { const st = main.querySelector('.re-state'); if (st) st.innerHTML = unsavedState(); }
   const s = /** @type {HTMLButtonElement} */ (main.querySelector('.re-save'));
   s.disabled = !valid;
   s.textContent = t('save');

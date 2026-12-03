@@ -1,6 +1,6 @@
 // The navigator (2.8 part C, backlog 88): one pane for everything the project holds. A search filter over all of it,
 // a folding group per kind (rows from the shared item model, project-items.js), a New menu above Tools.
-// Rows: icon or calendar marker, name, • when unsaved; issues in small print under the name.
+// Rows: icon or calendar marker, name, the unsaved dot right after the name; issues in small print under the name.
 import { app } from './state.js';
 import { $, onRefresh, onLinesChanged, notifyLinesChanged, setPage } from './shell.js';
 import { newRoute } from './route-editor.js';
@@ -10,6 +10,7 @@ import { projectItems, openItem } from './project-items.js';
 import { newDraft } from './calendars-page.js';
 import { newBrandingDraft, newTagDraft } from './resources-page.js';
 import { openNetworkOrGroupDialog } from './networks.js';
+import { unsavedDot } from './components.js';
 
 /** @typedef {import('./project-items.js').Item} Item @typedef {import('./project-items.js').ItemKind} ItemKind */
 
@@ -34,10 +35,10 @@ const matches = (item) => item.search.toLowerCase().includes(query.trim().toLowe
 
 /** @param {Item} item */
 function rowHtml(item) {
-  const dot = item.unsaved ? '<span class="rl-unsaved">•</span>' : '';
+  const dot = item.unsaved ? unsavedDot() : '';
   const problems = item.errors + item.warnings;
   const issues = problems ? `<div class="nav-issues${item.errors ? ' has-errors' : ''}">${esc(t('navIssues', item.errors, item.warnings))}</div>` : '';
-  const icon = item.iconSvg ? `<span class="nav-ic">${item.iconSvg}</span>` : '';
+  const icon = `<span class="nav-ic">${item.iconSvg}</span>`; // a fixed slot in every row
   return `<div class="rl-top">${icon}<span class="rl-code">${esc(item.name)}</span>${dot}</div>${issues}`;
 }
 
@@ -64,7 +65,7 @@ export function renderNavigator() {
     group.dataset.kind = g.kind;
     const hdr = document.createElement('div');
     hdr.className = 'nav-ghdr';
-    hdr.innerHTML = `<span class="nav-gname">${esc(t(`navG${g.kind[0].toUpperCase()}${g.kind.slice(1)}`))}</span><button type="button" class="nav-fold" title="${esc(t('navFold'))}">${folded ? '▲' : '▼'}</button>`;
+    hdr.innerHTML = `<span class="nav-gname">${esc(t(`navG${g.kind[0].toUpperCase()}${g.kind.slice(1)}`))}</span><span class="nav-gcount">${items.length}</span><button type="button" class="nav-fold" title="${esc(t('navFold'))}">${folded ? '▲' : '▼'}</button>`;
     hdr.addEventListener('click', () => {
       if (searching) return; // a search shows every group with matches, open
       const f = loadFolds();

@@ -76,7 +76,7 @@ describe('unsaved edits per line', () => {
     typeKeys('0811'); press('Enter');           // edit line 20
     await selectRoute('21');
     expect(window.confirm).not.toHaveBeenCalled();
-    expect(document.querySelector('.route-item.active ~ * .rl-unsaved, .rl-unsaved')).not.toBe(null);
+    expect(document.querySelector('.nav-item .n-unsaved')).not.toBe(null);
     await selectRoute('20');
     expect(cellTime(0, 0)).toBe('0811');
     expect(app.dirty).toBe(true);

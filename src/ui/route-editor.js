@@ -2,6 +2,7 @@
 // dates), the comment bar, the footer (direction, organisations, save, delete), saving, new and
 // delete. Ported from Nepos 1.5.7 (nepos.html lines 2556–2643, 2694–2706, 3008–3048, 3153–3405)
 // with the Nepos 2 project layer, read-only damaged routes and a guard for unsaved changes.
+import { unsavedState } from './components.js';
 import { app } from './state.js';
 import { $, onRefresh, refreshAll, runAction, markDirty, setBeforeLeave, beforeLeave, showMessage, currentPage, onBeforeViewChange, notifyLinesChanged } from './shell.js';
 import { t } from '../i18n/strings.js';
@@ -489,7 +490,7 @@ function renderFooter() {
     <span class="ef-heavy" id="ef-heavy" hidden></span>
     <div class="ef-spacer"></div>
     ${ro ? `<span class="n2-readonly-note">${esc(t('statusDamaged'))}</span>` : `
-    <span class="ef-state" id="ef-state">${app.dirty ? `● ${esc(t('unsavedChanges'))}` : ''}</span>
+    <span class="ef-state" id="ef-state">${app.dirty ? unsavedState() : ''}</span>
     <button class="ef-discard" id="ef-discard"${app.dirty ? '' : ' disabled'}>${esc(t('discardLine'))}</button>
     <button class="ef-save-btn${app.dirty ? ' dirty' : ''}" id="ef-save"${app.dirty ? '' : ' disabled'}>${esc(t(app.dirty ? 'save' : 'savedBtn'))}</button>`}`;
 

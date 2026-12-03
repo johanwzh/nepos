@@ -3,6 +3,7 @@
 // a switcher on the left, the name and span, a run of months, and save/discard like lines. Edits
 // live in app.calendarDrafts until saved, so lines, the timeline and the export use the saved
 // calendar meanwhile. The file is never written when it could not be read.
+import { unsavedDot, nameWithDot, unsavedState } from './components.js';
 import { app } from './state.js';
 import { onRefresh, currentPage, runAction, setPage } from './shell.js';
 import { t } from '../i18n/strings.js';
@@ -208,7 +209,7 @@ function statusCell(r) {
   const text = v === 'valid' ? t('lvValid') : v === 'future' ? t('lvFuture') : v === 'ending' ? t('lvEnding') : v === 'expired' ? t('lineExpired') : t('calStatusEmpty');
   const parts = [`<span class="lv-tag ${v}">${esc(text)}</span>`];
   if (!r.uses.length && r.days.length) parts.push(`<span class="lv-tag none">${esc(t('calStatusUnused'))}</span>`);
-  if (r.unsaved) parts.push('<span class="lv-unsaved">●</span>');
+  if (r.unsaved) parts.push(unsavedDot());
   return parts.join(' ');
 }
 
@@ -232,7 +233,7 @@ function makeView(host) {
       box.innerHTML = `<input id="cl-search" type="search" autocomplete="off" placeholder="${esc(t('calSearch'))}">
         <select id="cl-f-status"><option value="">${esc(t('ltAllStatus'))}</option><option value="valid">${esc(t('lvValid'))}</option><option value="future">${esc(t('lvFuture'))}</option>
           <option value="ending">${esc(t('lvEnding'))}</option><option value="expired">${esc(t('lineExpired'))}</option><option value="none">${esc(t('calStatusEmpty'))}</option>
-          <option value="unused">${esc(t('calStatusUnused'))}</option><option value="unsaved">${esc(t('unsavedDot'))}</option></select>`;
+          <option value="unused">${esc(t('calStatusUnused'))}</option><option value="unsaved">${esc(t('unsavedTip'))}</option></select>`;
       for (const id of ['cl-search', 'cl-f-status']) {
         const f = /** @type {HTMLInputElement} */ (box.querySelector('#' + id));
         if (state[id] != null) f.value = state[id];
@@ -313,7 +314,7 @@ function renderEditor(/** @type {HTMLElement} */ body, /** @type {Calendar} */ c
   const ids = calendarOrder();
   if (!ids.includes(cal.id)) ids.unshift(cal.id);
   for (const c of /** @type {Calendar[]} */ (ids.map(current).filter(Boolean))) {
-    const item = el('div', `ce-item${c.id === cal.id ? ' active' : ''}`, `${c.name || t('tableSetUnnamed')}${app.calendarDrafts.has(c.id) ? ' ●' : ''}`);
+    const item = el('div', `ce-item${c.id === cal.id ? ' active' : ''}`); item.innerHTML = nameWithDot(c.name || t('tableSetUnnamed'), app.calendarDrafts.has(c.id));
     item.dataset.cal = c.id;
     item.addEventListener('click', () => { if (c.id !== cal.id) open(c.id); });
     side.appendChild(item);
@@ -336,7 +337,7 @@ function renderEditor(/** @type {HTMLElement} */ body, /** @type {Calendar} */ c
     app.calendarDrafts.set(cal.id, draft);
     name.classList.toggle('invalid', !draft.name);
     /** @type {HTMLButtonElement} */ (main.querySelector('.ce-save')).disabled = !draft.name;
-    main.querySelector('.ce-state')?.replaceChildren(document.createTextNode(`● ${t('unsavedChanges')}`));
+    { const st = main.querySelector('.ce-state'); if (st) st.innerHTML = unsavedState(); }
   });
   const s = span(cal);
   head.append(name, el('div', 'ce-span', s ? `${show(s[0])} – ${show(s[1])}` : t('calNoDates')));
@@ -388,7 +389,7 @@ function renderEditor(/** @type {HTMLElement} */ body, /** @type {Calendar} */ c
 
   const dirty = app.calendarDrafts.has(cal.id);
   const foot = el('div', 'ce-foot');
-  const state = el('span', 'ce-state ef-state', dirty ? `● ${t('unsavedChanges')}` : '');
+  const state = el('span', 'ce-state ef-state'); if (dirty) state.innerHTML = unsavedState();
   const discard = /** @type {HTMLButtonElement} */ (el('button', 'ce-discard ef-discard', t('discardLine')));
   discard.disabled = !dirty;
   discard.addEventListener('click', () => {

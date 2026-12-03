@@ -121,7 +121,8 @@ describe('the merkevare editor', () => {
     expect(url.value).toBe('https://ex.no');
     url.value = 'https://ny.no';
     url.dispatchEvent(new Event('input'));
-    expect(q('.re-state').textContent).toContain('●');
+    expect(q('.re-state .n-unsaved')).not.toBe(null);
+    expect(q('.re-state').textContent).toBe('Ulagrede endringer');
     q('.re-discard').click();
     expect(/** @type {HTMLInputElement} */ (q('#re-url')).value).toBe('https://ex.no');
     const wrap = q('.re-editor');

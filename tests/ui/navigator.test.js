@@ -123,10 +123,11 @@ describe('navigator: groups', () => {
     const cal = () => /** @type {HTMLElement} */ (document.querySelector('.nav-calendar'));
     expect(cal().classList.contains('nav-state-expired')).toBe(true);
     expect(cal().querySelector('svg.nav-cal')).not.toBe(null);
-    expect(cal().querySelector('.rl-unsaved')).toBe(null);
+    expect(cal().querySelector('.n-unsaved')).toBe(null);
     app.calendarDrafts.set('cal-1', { id: 'cal-1', name: 'V2', ranges: [['20200101', '20200301']] });
     refreshAll();
-    expect(cal().querySelector('.rl-unsaved')?.textContent).toBe('•');
+    expect(cal().querySelector('.n-unsaved')).not.toBe(null);
+    expect(cal().querySelector('.nav-ic ~ .rl-code + .n-unsaved')).not.toBe(null); // right after the name
     expect(cal().textContent).toContain('V2');
   });
 
@@ -235,5 +236,30 @@ describe('navigator: the New menu', () => {
     expect(btns.find((b) => b.dataset.kind === 'branding')?.disabled).toBe(false);
     close();
     app.labelsError = null;
+  });
+});
+
+describe('navigator: as a list (step 3)', () => {
+  beforeEach(reset);
+
+  it('puts an icon slot in every row, whatever the kind', () => {
+    app.vehicles = [{ id: 'v1', name: 'Bus 12', colour: '#00ff00', transportMode: 'bus' }];
+    app.labels = [{ id: 'l1', name: 'Rush', colour: '#ff0000' }];
+    app.networks = new Map([['TST:Network:n', { id: 'TST:Network:n', name: 'Nordnett', code: 'NN', authorityId: '', colour: '' }]]);
+    refreshAll();
+    const rows = /** @type {HTMLElement[]} */ ([...document.querySelectorAll('.nav-item')]);
+    expect(rows.length).toBeGreaterThan(6);
+    for (const r of rows) expect(r.querySelector('.nav-ic svg, .nav-ic .nav-swatch'), r.dataset.kind).not.toBe(null);
+    expect(document.querySelector('.nav-branding .nav-ic svg.kind-icon')).not.toBe(null);
+    expect(document.querySelector('.nav-network .nav-ic svg.kind-icon')).not.toBe(null);
+  });
+
+  it('shows the count in each group band, and the number of matches while searching', () => {
+    const count = (/** @type {string} */ k) => document.querySelector('.nav-group[data-kind="'+k+'"] .nav-gcount')?.textContent;
+    expect(count('line')).toBe('2');
+    expect(count('calendar')).toBe('1');
+    expect(count('branding')).toBe('1');
+    search('ferje');
+    expect(count('line')).toBe('1');
   });
 });
