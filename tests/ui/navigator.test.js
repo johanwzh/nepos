@@ -254,6 +254,11 @@ describe('navigator: as a list (step 3)', () => {
     expect(document.querySelector('.nav-network .nav-ic svg.kind-icon')).not.toBe(null);
   });
 
+  it('gives line rows the heavy inverted icon, unlike vehicles', () => {
+    expect(document.querySelector('.nav-line .nav-ic svg.mode-icon')).not.toBe(null);
+    expect(document.querySelector('.nav-line')?.classList.contains('nav-line')).toBe(true);
+  });
+
   it('shows the count in each group band, and the number of matches while searching', () => {
     const count = (/** @type {string} */ k) => document.querySelector('.nav-group[data-kind="'+k+'"] .nav-gcount')?.textContent;
     expect(count('line')).toBe('2');

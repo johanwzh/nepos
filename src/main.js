@@ -68,7 +68,6 @@ initSpeedStrip();
 
 // Development only: /?sample opens an in-memory sample project, so the screens can be checked
 // without the browser's folder picker. Never active in a production build.
-if (import.meta.env.DEV) { const { initDevNavBg } = await import('./ui/dev-nav-bg.js'); initDevNavBg(); } // THROWAWAY (2.8 step 3)
 const sample = import.meta.env.DEV && new URLSearchParams(location.search).has('sample');
 await initProjectUi({ restoreLast: !sample });
 refreshAll();
