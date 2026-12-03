@@ -14,7 +14,7 @@ import { writeRoute } from '../project/routes.js';
 import { writeBrandings } from '../project/brandings-store.js';
 import { writeOrgs } from '../project/orgs-store.js';
 import { writeProjectCodespace } from '../project/meta.js';
-import { loadRecentFolders, rememberFolder, forgetFolder } from './recent-folders.js';
+import { loadRecentFolders, rememberFolder, forgetFolder, keepRecentFolders } from './recent-folders.js';
 
 /** @type {() => Promise<void>} the menu reloads its list */
 let onRecentChanged = async () => {};
@@ -372,8 +372,9 @@ export async function initProjectUi({ restoreLast = true } = {}) {
   for (const theme of ['light', 'dark', 'system']) $(`new-theme-${theme}`).addEventListener('change', () => { app.settings.theme = theme; applyTheme(); });
   $('new-create').addEventListener('click', createFromDialog);
   onRefresh(renderPlaceholder);
-  if (!restoreLast) return;
   if (!supported()) return;
+  void keepRecentFolders();
+  if (!restoreLast) return;
   const last = (await loadRecentFolders())[0]?.handle;
   if (!last) return;
   app.lastHandle = last;
