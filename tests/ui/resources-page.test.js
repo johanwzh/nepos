@@ -7,7 +7,8 @@ import { loadAppMarkup, flush } from './dom-setup.js';
 import { app } from '../../src/ui/state.js';
 import { initShell, setPage, openProjectSettings, refreshAll } from '../../src/ui/shell.js';
 import { initResourcesPage } from '../../src/ui/resources-page.js';
-import { resetListStates } from '../../src/ui/list-view.js';
+import { resetListStates, resetGroupedStates } from '../../src/ui/list-view.js';
+import { initListsPage, openList } from '../../src/ui/lists-page.js';
 import { initEnturSettings } from '../../src/ui/entur-settings.js';
 import { initMenus } from '../../src/ui/menus.js';
 import { createMemoryFs, readText } from '../../src/project/fs.js';
@@ -16,21 +17,21 @@ import { writeBrandings } from '../../src/project/brandings-store.js';
 import { registerCompanies, projectCopy } from '../fixtures/orgs.js';
 
 /** @type {any} */ let fs;
-const page = () => /** @type {HTMLElement} */ (document.getElementById('resources-body'));
+const page = () => /** @type {HTMLElement} */ (document.getElementById('lists-root'));
 const other = () => /** @type {HTMLElement} */ (document.getElementById('edit-other'));
 // the list is on its tab; an editor is in the Editor's content area (2.8 step 4)
 const q = (/** @type {string} */ sel) => /** @type {HTMLElement} */ (page().querySelector(sel) ?? other().querySelector(sel));
-const rows = () => /** @type {HTMLElement[]} */ ([...page().querySelectorAll('.lv-row')]);
+const rows = () => /** @type {HTMLElement[]} */ ([...page().querySelectorAll('.lv-group:is([data-kind=branding],[data-kind=vehicle],[data-kind=org],[data-kind=label]) .lv-row')]);
 const names = () => rows().map((r) => r.querySelector('.lv-c-name')?.textContent);
 const click = (/** @type {HTMLElement} */ el, opts = {}) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, ...opts }));
 const dbl = (/** @type {HTMLElement} */ el) => el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
 const BRANDING = { id: 'TST:Branding:x', name: 'Ekspressen', shortName: '', description: '', url: 'https://ex.no', imageUrl: '' };
 
 beforeEach(async () => {
-  resetListStates();
+  resetListStates(); resetGroupedStates();
   loadAppMarkup();
   initShell();
-  initResourcesPage();
+  initResourcesPage(); initListsPage();
   initEnturSettings();
   fs = createMemoryFs();
   await writeOrgs(fs, projectCopy());
@@ -41,25 +42,26 @@ beforeEach(async () => {
     orgChanges: { changed: [], missing: [] },
     routes: [{ code: '1', text: '#SEK;NOG:Operator:bbbbbbbbbb2;Eksempel Buss AS;0;1;0;0\r\n#BRA;TST:Branding:x\r\n', status: 'ok', issues: [] }] });
   window.confirm = vi.fn(() => true);
-  setPage('assets');
+  setPage('lists');
 });
 
 describe('Ressurser: merkevarer and organisations in one list', () => {
   it('lists both by name on the shared frame, with a type, and no submenu', () => {
     expect(document.querySelector('.assets-nav')).toBeNull();
-    expect(names()).toEqual(['Eksempel Buss AS', 'Eksempel fylkeskommune', 'Ekspressen']);
-    expect(rows()[2].querySelector('.lv-c-type')?.textContent).toBe('Merkevare');
+    // each kind is its own group, in the navigator's order: brandings, then organisations
+    expect(names()).toEqual(['Ekspressen', 'Eksempel Buss AS', 'Eksempel fylkeskommune']);
+    expect(rows()[0].querySelector('.lv-c-type')).toBeNull(); // a Brandings group needs no Type column
     // an organisation is listed by its role, as in NeTEx
-    expect(rows()[0].querySelector('.lv-c-type')?.textContent).toBe('Operatør');
-    expect(rows()[1].querySelector('.lv-c-type')?.textContent).toBe('Autoritet');
-    expect(rows()[0].querySelector('.lv-band')).toBeNull(); // no calendar, no timeline
-    expect(rows()[2].querySelector('.lv-c-used')?.textContent).toContain('1');
+    expect(rows()[1].querySelector('.lv-c-type')?.textContent).toBe('Operatør');
+    expect(rows()[2].querySelector('.lv-c-type')?.textContent).toBe('Autoritet');
+    expect(rows()[1].querySelector('.lv-band')).toBeNull(); // no calendar, no timeline
+    expect(rows()[0].querySelector('.lv-c-used')?.textContent).toContain('1');
   });
 
   it('lists a company with both roles twice, one row per role and export ID', () => {
     app.orgs = [...projectCopy(), ...registerCompanies().slice(2).map((c) => ({ ...c, authority: c.authority && { ...c.authority, alias: '' }, operator: c.operator && { ...c.operator, alias: '' } }))];
     setPage('edit');
-    setPage('assets');
+    setPage('lists');
     const fjord = rows().filter((r) => r.querySelector('.lv-c-name')?.textContent === 'Fjord AS');
     expect(fjord.map((r) => r.querySelector('.lv-c-type')?.textContent)).toEqual(['Autoritet', 'Operatør']);
     expect(fjord.map((r) => r.querySelector('.lv-c-export')?.textContent)).toEqual(['TST:Authority:ccccccccc3', 'TST:Operator:ddddddddd4']);
@@ -69,32 +71,30 @@ describe('Ressurser: merkevarer and organisations in one list', () => {
     app.orgs = [...projectCopy(), ...registerCompanies().slice(2).map((c) => ({ ...c, authority: c.authority && { ...c.authority, alias: '' }, operator: c.operator && { ...c.operator, alias: '' } }))];
     app.routes = [{ code: '1', text: '#SEK;NOG:Operator:bbbbbbbbbb2;Eksempel Buss AS;0;1;0;0\r\n#TRA;Skole;;;;;;;;schoolBus;NOG:Operator:ddddddddd4\r\n#TRA;Rute\r\n', status: 'ok', issues: [] }];
     setPage('edit');
-    setPage('assets');
+    setPage('lists');
     const used = (/** @type {string} */ type) => rows().find((r) => r.querySelector('.lv-c-name')?.textContent === 'Fjord AS' && r.querySelector('.lv-c-type')?.textContent === type)?.querySelector('.lv-c-used')?.textContent;
     expect(used('Operatør')).toContain('1');
     expect(used('Autoritet')).toContain('0');
   });
 
-  it('filters on type and searches', () => {
+  it('filters the organisations on role, and one search covers every group', () => {
+    openList('org');
     const type = /** @type {HTMLSelectElement} */ (q('#rs-f-type'));
-    type.value = 'branding';
-    type.dispatchEvent(new Event('change'));
-    expect(names()).toEqual(['Ekspressen']);
     type.value = 'authority';
     type.dispatchEvent(new Event('change'));
-    expect(names()).toEqual(['Eksempel fylkeskommune']);
+    expect([...page().querySelectorAll('.lv-group[data-kind="org"] .lv-c-name')].map((e) => e.textContent)).toEqual(['Eksempel fylkeskommune']);
     type.value = '';
     type.dispatchEvent(new Event('change'));
-    const search = /** @type {HTMLInputElement} */ (q('#rs-search'));
+    const search = /** @type {HTMLInputElement} */ (q('#lv-search'));
     search.value = 'fylke';
     search.dispatchEvent(new Event('input'));
     expect(names()).toEqual(['Eksempel fylkeskommune']);
   });
 
   it('deletes only merkevarer, after asking how many lines use them', async () => {
-    click(rows()[0]); // an organisation
+    click(rows()[1]); // an organisation
     expect(/** @type {HTMLButtonElement} */ (q('#rs-del')).disabled).toBe(true);
-    click(rows()[2]); // the merkevare
+    click(rows()[0]); // the merkevare
     expect(/** @type {HTMLButtonElement} */ (q('#rs-del')).disabled).toBe(false);
     q('#rs-del').click();
     await flush(); await flush();
@@ -105,7 +105,7 @@ describe('Ressurser: merkevarer and organisations in one list', () => {
 
 describe('the merkevare editor', () => {
   it('"+ Ny merkevare" opens an unsaved one; Lagre writes it once it has a name', async () => {
-    q('#rs-new').click();
+    openList('branding'); q('#rs-new').click();
     expect(q('.re-editor')).not.toBeNull();
     const name = /** @type {HTMLInputElement} */ (q('#re-name'));
     expect(/** @type {HTMLButtonElement} */ (q('.re-save')).disabled).toBe(true);
@@ -118,7 +118,7 @@ describe('the merkevare editor', () => {
   });
 
   it('edits name and website in the Editor; Forkast throws the change away; it has no navigator of its own', () => {
-    dbl(rows()[2]);
+    dbl(rows()[0]);
     const url = /** @type {HTMLInputElement} */ (q('#re-url'));
     expect(url.value).toBe('https://ex.no');
     url.value = 'https://ny.no';
@@ -136,7 +136,7 @@ describe('the merkevare editor', () => {
 describe('saving everything', () => {
   it('Ctrl+Shift+S saves the unsaved resources too', async () => {
     initMenus();
-    q('#rs-new').click();
+    openList('branding'); q('#rs-new').click();
     const name = /** @type {HTMLInputElement} */ (q('#re-name'));
     name.value = 'Kystbussen';
     name.dispatchEvent(new Event('input'));
@@ -223,7 +223,7 @@ describe('the organisation register in Prosjektinnstillinger', () => {
   it('says so in Ressurser when the organisation file cannot be read', () => {
     app.orgsError = 'unreadable';
     setPage('edit');
-    setPage('assets');
+    setPage('lists');
     expect(page().textContent).toContain('kan ikke leses');
   });
 });
@@ -231,8 +231,8 @@ describe('the organisation register in Prosjektinnstillinger', () => {
 describe('Ressurser: labels (62)', () => {
   it('makes a label with a name and a colour, and saves it to data/labels.json', async () => {
     app.labels = [];
-    setPage('edit'); setPage('assets');
-    click(/** @type {HTMLElement} */ (document.getElementById('rs-new-label')));
+    setPage('edit'); setPage('lists');
+    openList('label'); click(/** @type {HTMLElement} */ (document.getElementById('rs-new-label')));
     const name = /** @type {HTMLInputElement} */ (q('#re-name'));
     name.value = 'Rush';
     name.dispatchEvent(new Event('input'));
@@ -248,17 +248,17 @@ describe('Ressurser: labels (62)', () => {
   it('lists labels with their type, colour and how many lines use them', () => {
     app.labels = [{ id: 'l1', name: 'Normal', colour: '#2e8b57' }];
     app.routes = [{ code: '1', text: '#TTL;-1;0;;10;Etikett;1\r\n#TTC;0;;10;Normal;256\r\n', status: 'ok', issues: [] }];
-    setPage('edit'); setPage('assets');
+    setPage('edit'); setPage('lists');
     const row = rows().find((r) => r.querySelector('.lv-c-name')?.textContent === 'Normal');
-    expect(row?.querySelector('.lv-c-type')?.textContent).toBe('Etikett');
+    expect(row?.querySelector('.lv-c-type')).toBeNull(); // a Labels group needs no Type column
     expect(row?.querySelector('.lv-c-detail')?.textContent).toBe('#2e8b57');
     expect(row?.querySelector('.lv-c-used')?.textContent).toContain('1');
   });
 
   it('refuses a second label with the same name', () => {
     app.labels = [{ id: 'l1', name: 'Normal', colour: '#2e8b57' }];
-    setPage('edit'); setPage('assets');
-    click(/** @type {HTMLElement} */ (document.getElementById('rs-new-label')));
+    setPage('edit'); setPage('lists');
+    openList('label'); click(/** @type {HTMLElement} */ (document.getElementById('rs-new-label')));
     const name = /** @type {HTMLInputElement} */ (q('#re-name'));
     name.value = 'Normal';
     name.dispatchEvent(new Event('input'));
@@ -268,7 +268,7 @@ describe('Ressurser: labels (62)', () => {
 
   it('deletes a label', async () => {
     app.labels = [{ id: 'l1', name: 'Normal', colour: '#2e8b57' }];
-    setPage('edit'); setPage('assets');
+    setPage('edit'); setPage('lists');
     const row = /** @type {HTMLElement} */ (rows().find((r) => r.querySelector('.lv-c-name')?.textContent === 'Normal'));
     dbl(row);
     click(q('.re-del'));
@@ -280,10 +280,10 @@ describe('Ressurser: labels (62)', () => {
 describe('Ressurser: labels, review fixes', () => {
   it('does not save two new labels with the same name', async () => {
     app.labels = [];
-    setPage('edit'); setPage('assets');
+    setPage('edit'); setPage('lists');
     for (let i = 0; i < 2; i++) {
-      app.resourceSelected = null; setPage('edit'); setPage('assets'); // back to the list
-      click(/** @type {HTMLElement} */ (document.getElementById('rs-new-label')));
+      app.resourceSelected = null; setPage('edit'); setPage('lists'); // back to the list
+      openList('label'); click(/** @type {HTMLElement} */ (document.getElementById('rs-new-label')));
       const name = /** @type {HTMLInputElement} */ (q('#re-name'));
       name.value = 'Rush';
       name.dispatchEvent(new Event('input'));
@@ -295,8 +295,8 @@ describe('Ressurser: labels, review fixes', () => {
 
   it('refuses ; in a label name (ERN fields are separated by ;)', () => {
     app.labels = [];
-    setPage('edit'); setPage('assets');
-    click(/** @type {HTMLElement} */ (document.getElementById('rs-new-label')));
+    setPage('edit'); setPage('lists');
+    openList('label'); click(/** @type {HTMLElement} */ (document.getElementById('rs-new-label')));
     const name = /** @type {HTMLInputElement} */ (q('#re-name'));
     name.value = 'A;B';
     name.dispatchEvent(new Event('input'));
@@ -307,8 +307,8 @@ describe('Ressurser: labels, review fixes', () => {
 describe('Ressurser: vehicles (user 2026-10-20)', () => {
   it('makes a vehicle with a name and a colour, and saves it to data/vehicles.json', async () => {
     app.vehicles = [];
-    setPage('edit'); setPage('assets');
-    click(/** @type {HTMLElement} */ (document.getElementById('rs-new-vehicle')));
+    setPage('edit'); setPage('lists');
+    openList('vehicle'); click(/** @type {HTMLElement} */ (document.getElementById('rs-new-vehicle')));
     expect(q('.re-title').textContent).toMatch(/^Kjøretøy/);
     const name = /** @type {HTMLInputElement} */ (q('#re-name'));
     name.value = 'Buss 7';
@@ -324,17 +324,18 @@ describe('Ressurser: vehicles (user 2026-10-20)', () => {
     app.labels = [{ id: 'l1', name: 'Buss 7', colour: '#2e8b57' }];
     app.vehicles = [{ id: 'v1', name: 'Buss 7', colour: '#2f6fb5' }];
     app.routes = [{ code: '1', text: '#TTL;-1;0;;10;Kjøretøy;2\r\n#TTC;0;;10;Buss 7;512\r\n', status: 'ok', issues: [] }];
-    setPage('edit'); setPage('assets');
-    const typed = (/** @type {string} */ type) => rows().find((r) => r.querySelector('.lv-c-name')?.textContent === 'Buss 7' && r.querySelector('.lv-c-type')?.textContent === type);
-    expect(typed('Kjøretøy')?.querySelector('.lv-c-used')?.textContent).toContain('1');
-    expect(typed('Etikett')?.querySelector('.lv-c-used')?.textContent).toContain('0');
+    setPage('edit'); setPage('lists');
+    const inGroup = (/** @type {string} */ kind) => [...page().querySelectorAll(`.lv-group[data-kind="${kind}"] .lv-row`)].find((r) => r.querySelector('.lv-c-name')?.textContent === 'Buss 7');
+    expect(inGroup('vehicle')?.querySelector('.lv-c-type')?.textContent).toBe('Kjøretøy'); // Vehicles keep their Type column
+    expect(inGroup('vehicle')?.querySelector('.lv-c-used')?.textContent).toContain('1');
+    expect(inGroup('label')?.querySelector('.lv-c-used')?.textContent).toContain('0');
   });
 
   it('a vehicle may share a label\'s name, but not another vehicle\'s', () => {
     app.labels = [{ id: 'l1', name: 'Buss 7', colour: '#2e8b57' }];
     app.vehicles = [{ id: 'v1', name: 'Buss 12', colour: '#2f6fb5' }];
-    setPage('edit'); setPage('assets');
-    click(/** @type {HTMLElement} */ (document.getElementById('rs-new-vehicle')));
+    setPage('edit'); setPage('lists');
+    openList('vehicle'); click(/** @type {HTMLElement} */ (document.getElementById('rs-new-vehicle')));
     const name = /** @type {HTMLInputElement} */ (q('#re-name'));
     name.value = 'Buss 7';
     name.dispatchEvent(new Event('input'));
@@ -347,7 +348,7 @@ describe('Ressurser: vehicles (user 2026-10-20)', () => {
   it('deletes a vehicle; labels and vehicles are deleted separately', async () => {
     app.labels = [{ id: 'l1', name: 'Normal', colour: '#2e8b57' }];
     app.vehicles = [{ id: 'v1', name: 'Buss 7', colour: '#2f6fb5' }];
-    setPage('edit'); setPage('assets');
+    setPage('edit'); setPage('lists');
     const row = /** @type {HTMLElement} */ (rows().find((r) => r.querySelector('.lv-c-name')?.textContent === 'Buss 7'));
     dbl(row);
     click(q('.re-del'));
@@ -363,8 +364,8 @@ describe('Ressurser: a vehicle\'s own data (user 2026-10-20)', () => {
 
   it('saves short code, mode, fuel, low floor, seats, size and weight', async () => {
     app.vehicles = [];
-    setPage('edit'); setPage('assets');
-    click(/** @type {HTMLElement} */ (document.getElementById('rs-new-vehicle')));
+    setPage('edit'); setPage('lists');
+    openList('vehicle'); click(/** @type {HTMLElement} */ (document.getElementById('rs-new-vehicle')));
     type('re-name', 'Buss 7');
     type('re-shortCode', 'B7');
     type('re-transportMode', 'bus');
@@ -386,7 +387,7 @@ describe('Ressurser: a vehicle\'s own data (user 2026-10-20)', () => {
 
   const radio = (/** @type {string} */ v) => { const r = field('re-source-' + v); r.checked = true; r.dispatchEvent(new Event('change')); };
   const sw = (/** @type {string} */ id, /** @type {boolean} */ on) => { const f = field(id); f.checked = on; f.dispatchEvent(new Event('change')); };
-  const newVeh = () => { app.vehicles = []; setPage('edit'); setPage('assets'); click(/** @type {HTMLElement} */ (document.getElementById('rs-new-vehicle'))); };
+  const newVeh = () => { app.vehicles = []; setPage('edit'); setPage('lists'); openList('vehicle'); click(/** @type {HTMLElement} */ (document.getElementById('rs-new-vehicle'))); };
 
   it('a register vehicle (NMR) shows only the reference; the hidden fields keep their values (108)', async () => {
     newVeh();
@@ -433,8 +434,8 @@ describe('Ressurser: a vehicle\'s own data (user 2026-10-20)', () => {
   it('a compound train joins two trains, the second reversed, and is listed as one (123)', async () => {
     const train = (/** @type {string} */ id, /** @type {string} */ name) => /** @type {any} */ ({ id, name, colour: '#000', transportMode: 'rail', isTrain: true, elements: [{ id: 'e' + id }] });
     app.vehicles = [train('t1', 'Tog A'), train('t2', 'Tog B')];
-    setPage('edit'); setPage('assets');
-    click(/** @type {HTMLElement} */ (document.getElementById('rs-new-compound')));
+    setPage('edit'); setPage('lists');
+    openList('vehicle'); click(/** @type {HTMLElement} */ (document.getElementById('rs-new-compound')));
     type('re-name', 'A+B');
     type('re-ctCount', '2');
     type('re-ct-0-train', 't1');
@@ -444,22 +445,22 @@ describe('Ressurser: a vehicle\'s own data (user 2026-10-20)', () => {
     await flush(); await flush();
     expect(app.vehicles[2]).toMatchObject({ name: 'A+B', vehicleKind: 'compoundTrain', transportMode: 'rail', trains: [{ vehicleId: 't1', reversed: false }, { vehicleId: 't2', reversed: true }] });
     app.resourceSelected = null;
-    setPage('edit'); setPage('assets');
+    setPage('edit'); setPage('lists');
     const rowC = rows().find((r) => r.querySelector('.lv-c-name')?.textContent === 'A+B');
     expect(rowC?.querySelector('.lv-c-detail')?.textContent).toContain('Sammensatt tog');
   });
 
   it('says the colour is the timetable label\'s, not the vehicle\'s', () => {
     app.vehicles = [];
-    setPage('edit'); setPage('assets');
-    click(/** @type {HTMLElement} */ (document.getElementById('rs-new-vehicle')));
+    setPage('edit'); setPage('lists');
+    openList('vehicle'); click(/** @type {HTMLElement} */ (document.getElementById('rs-new-vehicle')));
     expect(other().textContent).toMatch(/ikke kjøretøyets farge/);
   });
 
   it('will not save a wrong number', () => {
     app.vehicles = [];
-    setPage('edit'); setPage('assets');
-    click(/** @type {HTMLElement} */ (document.getElementById('rs-new-vehicle')));
+    setPage('edit'); setPage('lists');
+    openList('vehicle'); click(/** @type {HTMLElement} */ (document.getElementById('rs-new-vehicle')));
     type('re-name', 'Buss 7');
     type('re-seats', '4.5');
     expect(field('re-seats').classList.contains('invalid')).toBe(true);
@@ -468,7 +469,7 @@ describe('Ressurser: a vehicle\'s own data (user 2026-10-20)', () => {
 
   it('lists a vehicle with its short code, mode and fuel', () => {
     app.vehicles = [{ id: 'v1', name: 'Buss 7', colour: '#2f6fb5', shortCode: 'B7', transportMode: 'bus', fuelType: 'electricity' }];
-    setPage('edit'); setPage('assets');
+    setPage('edit'); setPage('lists');
     const row = rows().find((r) => r.querySelector('.lv-c-name')?.textContent === 'Buss 7');
     expect(row?.querySelector('.lv-c-detail')?.textContent).toBe('B7 · Buss · Elektrisitet');
   });
@@ -479,8 +480,8 @@ describe('Ressurser: Ctrl+S (user 2026-10-21)', () => {
 
   it('saves the open vehicle', async () => {
     app.vehicles = [];
-    setPage('edit'); setPage('assets');
-    click(/** @type {HTMLElement} */ (document.getElementById('rs-new-vehicle')));
+    setPage('edit'); setPage('lists');
+    openList('vehicle'); click(/** @type {HTMLElement} */ (document.getElementById('rs-new-vehicle')));
     const name = /** @type {HTMLInputElement} */ (q('#re-name'));
     name.value = 'Buss 7';
     name.dispatchEvent(new Event('input'));
@@ -490,7 +491,7 @@ describe('Ressurser: Ctrl+S (user 2026-10-21)', () => {
   });
 
   it('saves an organisation\'s alias typed in the field', async () => {
-    setPage('edit'); setPage('assets');
+    setPage('edit'); setPage('lists');
     const row = /** @type {HTMLElement} */ (rows().find((r) => r.querySelector('.lv-c-type')?.textContent === 'Operatør'));
     dbl(row);
     const alias = /** @type {HTMLInputElement} */ (q('.re-alias'));
@@ -507,7 +508,7 @@ describe('the save / discard bar on Ressurser (2.5)', () => {
   it('is enabled with a draft, and Save empties the drafts', async () => {
     app.resourceDrafts.set('b:TST:Branding:x', { ...BRANDING, name: 'Ekspressen 2' });
     setPage('edit');
-    setPage('assets');
+    setPage('lists');
     const save = /** @type {HTMLButtonElement} */ (q('.lv-foot-save'));
     expect(save.disabled).toBe(false);
     save.click();
@@ -518,7 +519,7 @@ describe('the save / discard bar on Ressurser (2.5)', () => {
   it('Discard changes in list throws the resource drafts away', () => {
     app.resourceDrafts.set('b:TST:Branding:x', { ...BRANDING, name: 'Ekspressen 2' });
     setPage('edit');
-    setPage('assets');
+    setPage('lists');
     q('.lv-foot-discard').click();
     expect(app.resourceDrafts.size).toBe(0);
     expect(app.brandings[0].name).toBe('Ekspressen');

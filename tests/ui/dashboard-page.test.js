@@ -45,7 +45,7 @@ async function openProject(endsIn, extra, text = route('50')) {
   if (extra) await extra(fs);
   await openFs(fs, { landing: true });
   app.orgRegister = { companies: registerCompanies(), fetchedAt: new Date().toISOString() };
-  setPage('lines'); setPage('tasks');
+  setPage('lists'); setPage('tasks');
   /** @type {any} */ (document.getElementById('check-dlg')).close();
   await settle();
   return fs;
@@ -67,7 +67,7 @@ describe('Oppgaver', () => {
   it('is where a project opens, and Alt+1 goes there; its tab reads Oppgaver (user 2026-11-01)', async () => {
     await openProject(200);
     expect(currentPage()).toBe('tasks');
-    setPage('lines');
+    setPage('lists');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: '1', altKey: true, bubbles: true }));
     expect(currentPage()).toBe('tasks');
     expect(document.querySelector('.tab[data-page="tasks"]')?.textContent).toBe('Oppgaver');
@@ -101,7 +101,7 @@ describe('Oppgaver', () => {
     await openProject(200);
     app.exports = { 50: { at: new Date().toISOString(), hash: textHash(lineErn('50', lineState('50'))) } };
     routeAllLegs('50');
-    setPage('lines'); setPage('tasks');
+    setPage('lists'); setPage('tasks');
     expect(body().textContent).toContain('Alt ser bra ut');
     expect(body().querySelector('.home-ok')?.textContent).toContain('Linjen er gyldig til minst');
   });

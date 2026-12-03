@@ -324,21 +324,21 @@ dialog.n2-dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
 
 /* Form controls on the newer pages and dialogs: one base look. :where() keeps it the weakest rule,
    so any class-specific style (the grid, the menu bar, the primary buttons) still wins. */
-:where(#page-assets, #page-export, #page-calendars, #page-fares, #edit-other, .n2-dialog, #route-hdr, .line-table, .sp, .org-pick-pop) :where(input:not([type=checkbox]):not([type=radio]):not([type=color]), select) {
+:where(#page-lists, #page-export, #page-fares, #edit-other, .n2-dialog, #route-hdr, .line-table, .sp, .org-pick-pop) :where(input:not([type=checkbox]):not([type=radio]):not([type=color]), select) {
   font: inherit; font-size: 13px; height: 28px; padding: 0 8px; box-sizing: border-box;
   border: 1px solid var(--border); border-radius: 4px; background: var(--bg-raised); color: var(--text);
 }
-:where(#page-assets, #page-export, #page-calendars, #page-fares, #edit-other, .n2-dialog, #route-hdr, .line-table, .sp) :where(textarea) {
+:where(#page-lists, #page-export, #page-fares, #edit-other, .n2-dialog, #route-hdr, .line-table, .sp) :where(textarea) {
   font: inherit; font-size: 13px; padding: 6px 8px; box-sizing: border-box;
   border: 1px solid var(--border); border-radius: 4px; background: var(--bg-raised); color: var(--text);
 }
-:where(#page-assets, #page-export, #page-calendars, #page-fares, #edit-other, .n2-dialog, #route-hdr, .line-table, .sp, .org-pick-pop) :where(input, select, textarea):focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-:where(#page-assets, #page-export, #page-calendars, #page-fares, #edit-other, .n2-dialog, .line-table, .sp) :where(button) {
+:where(#page-lists, #page-export, #page-fares, #edit-other, .n2-dialog, #route-hdr, .line-table, .sp, .org-pick-pop) :where(input, select, textarea):focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+:where(#page-lists, #page-export, #page-fares, #edit-other, .n2-dialog, .line-table, .sp) :where(button) {
   font: inherit; font-size: 13px; padding: 4px 12px; min-height: 28px; cursor: pointer;
   border: 1px solid var(--border); border-radius: 4px; background: var(--bg-raised); color: var(--text);
 }
-:where(#page-assets, #page-export, #page-calendars, #page-fares, #edit-other, .n2-dialog, .line-table, .sp) :where(button):hover:not(:disabled) { background: var(--accent-bg); }
-:where(#page-assets, #page-export, #page-calendars, #page-fares, #edit-other, .n2-dialog, .line-table, .sp) :where(button):disabled { opacity: .5; cursor: default; }
+:where(#page-lists, #page-export, #page-fares, #edit-other, .n2-dialog, .line-table, .sp) :where(button):hover:not(:disabled) { background: var(--accent-bg); }
+:where(#page-lists, #page-export, #page-fares, #edit-other, .n2-dialog, .line-table, .sp) :where(button):disabled { opacity: .5; cursor: default; }
 .brand-add { margin-top: 8px; }
 .n2-field { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
 /* Dialog fields read as live, not disabled: the label and its control in the normal text colour */
@@ -649,15 +649,23 @@ dialog.n2-dialog { margin: auto; max-width: min(720px, calc(100vw - 48px)); }
 .lv-c-status { display: flex; gap: 4px; align-items: center; flex-wrap: nowrap; }
 .lt-orgs { display: flex; flex-direction: column; gap: 6px; }
 .lt-orgs .org-pick-btn { width: 100%; max-width: none; }
-#line-table { position: absolute; inset: 0; }
+#lists-root { position: absolute; inset: 0; }
 .cl-list-host { flex: 1; min-height: 0; }
 :is(#calendars-body, #edit-other) .ce-switch { border-right: none; border-left: 1px solid var(--border-lt); order: 2; }
-/* Ressurser: merkevarer and organisations in one list; their editors with the navigator on the right */
-#page-assets { flex-direction: column; }
-.resources-body { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--bg-panel); }
-.resources-body > .assets-coming, .resources-body > .rs-problems { padding: 12px 16px; margin: 0; }
-.rs-list-host { flex: 1; min-height: 0; position: relative; }
-.rs-list-host > .lv { position: absolute; inset: 0; }
+/* The Lists tab: every group in one list, each with a navigator-style band (2.8 step 5) */
+#lists-root { display: flex; flex-direction: column; background: var(--bg-panel); color: var(--text); }
+#lists-root[hidden] { display: none; }
+#lists-root > .lv { flex: 1; min-height: 0; }
+.lv-gbody { flex: 1; overflow-y: auto; user-select: none; position: relative; }
+.lv-ghdr { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 12px 0 18px; background: var(--bg-hdr); cursor: pointer; user-select: none; }
+.lv-gname { flex: 1; min-width: 0; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--text); font-weight: 600; }
+.lv-gcount { font-size: 11px; color: var(--text-m); }
+.lv-gfold { border: none; background: transparent; color: var(--text-m); font-size: 9px; padding: 0 2px; cursor: pointer; }
+.lv-ghdr:hover .lv-gfold { color: var(--text); }
+.lv-group.current > .lv-ghdr .lv-gname { color: var(--accent); }
+.lv-group > .lv-head { position: static; }
+.lv-sub { margin-left: 6px; font-size: 11px; color: var(--text-m); }
+.lv-search { width: 100%; box-sizing: border-box; }
 .re-editor { display: flex; flex: 1; min-height: 0; }
 .re-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 16px 20px 0; overflow: auto; font-size: 13px; }
 .re-title { font-size: 18px; font-weight: 600; padding-bottom: 8px; border-bottom: 1px solid var(--border-lt); }

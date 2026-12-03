@@ -11,6 +11,8 @@ import { initFootnoteEditor } from '../../src/ui/footnote-editor.js';
 import { initRouteEditor, selectRoute } from '../../src/ui/route-editor.js';
 import { initCalendarsPage } from '../../src/ui/calendars-page.js';
 import { initResourcesPage } from '../../src/ui/resources-page.js';
+import { initListsPage } from '../../src/ui/lists-page.js';
+import { resetGroupedStates, resetListStates } from '../../src/ui/list-view.js';
 import { showInEditor, renderEditorContent } from '../../src/ui/editor-host.js';
 import { createMemoryFs } from '../../src/project/fs.js';
 import { createProject } from '../../src/project/create.js';
@@ -33,7 +35,8 @@ beforeEach(async () => {
   initNavigator();
   await initProjectUi({ restoreLast: false });
   if (!wired) { initGrid(); initFootnoteEditor(); wired = true; }
-  initRouteEditor(); initCalendarsPage(); initResourcesPage();
+  resetListStates(); resetGroupedStates();
+  initRouteEditor(); initCalendarsPage(); initResourcesPage(); initListsPage();
   window.confirm = vi.fn(() => true);
   const fs = createMemoryFs();
   await createProject(fs, { name: 'Test', codespace: 'TST' });
@@ -70,7 +73,7 @@ describe('showInEditor', () => {
   });
 
   it('goes to the Editor from another tab', () => {
-    setPage('calendars');
+    setPage('lists');
     showInEditor('calendar', 'c1');
     expect(currentPage()).toBe('edit');
     expect(el('edit-other').querySelector('.cl-editor')).not.toBeNull();
@@ -103,12 +106,15 @@ describe('showInEditor', () => {
     expect(el('edit-other').hidden).toBe(true);
   });
 
-  it('the ⤢ of the navigator opens the list of the kind shown', () => {
+  it('the ⤢ of the navigator opens the Lists tab at the group of the item shown', () => {
+    const current = () => /** @type {HTMLElement | null} */ (document.querySelector('#lists-root .lv-group.current'))?.dataset.kind;
     showInEditor('calendar', 'c1');
     el('close-nav').click();
-    expect(currentPage()).toBe('calendars');
+    expect(currentPage()).toBe('lists');
+    expect(current()).toBe('calendar');
     showInEditor('resource', 'b:TST:Branding:b');
     el('close-nav').click();
-    expect(currentPage()).toBe('assets');
+    expect(currentPage()).toBe('lists');
+    expect(current()).toBe('branding');
   });
 });

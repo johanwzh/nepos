@@ -84,11 +84,11 @@ beforeEach(async () => {
 });
 
 describe('the Import tab', () => {
-  it('is a main tab, Alt+7 (left of Export), that starts by asking for a zip', () => {
+  it('is a main tab, Alt+5 (left of Export), that starts by asking for a zip', () => {
     const tab = /** @type {HTMLElement} */ (document.querySelector('.tab[data-page="import"]'));
     expect(tab.hidden).toBe(false);
-    setPage('lines');
-    press('7', { altKey: true });
+    setPage('lists');
+    press('5', { altKey: true });
     expect(currentPage()).toBe('import');
     expect(text('h2')).toBe('Importer et NeTEx-datasett');
     expect(q('#imp-file')).not.toBeNull();
@@ -188,7 +188,7 @@ describe('the Import tab', () => {
     expect(app.routes.map((r) => r.code)).toContain(code);
     expect(app.lineLinks.get(code)?.links['NSR:Quay:1|NSR:Quay:2|bus'].status).toBe('imported');
     expect(imp.batch).toBeNull();
-    expect(text('.imp-notice')).toBe('1 linje importert: finn den under Linjer.');
+    expect(text('.imp-notice')).toBe('1 linje importert: finn den under Lister.');
     expect(all('.lv-row')[0].textContent).toContain('Importert');
   });
 
@@ -246,7 +246,7 @@ describe('the Import tab', () => {
 
   it('stays in memory across tabs, picks up organisations changed in Resources, and warns before the page closes', async () => {
     await startWithLine();
-    setPage('lines');
+    setPage('lists');
     setPage('import');
     expect(all('#imp-batch .lv-row')).toHaveLength(1);
     // an organisation that carries the incoming ID (as saved in Resources) is found at once
@@ -537,12 +537,12 @@ describe('Import safety', () => {
     button('#imp-import').click();
     await settle();
     window.confirm = vi.fn(() => false);
-    document.querySelector('.tab[data-page="lines"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    document.querySelector('.tab[data-page="lists"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(window.confirm).toHaveBeenCalledTimes(1);
     expect(currentPage()).toBe('import');
     window.confirm = vi.fn(() => true);
-    document.querySelector('.tab[data-page="lines"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(currentPage()).toBe('lines');
+    document.querySelector('.tab[data-page="lists"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(currentPage()).toBe('lists');
     held.release();
     await settle();
     expect(await fs.list('data/routes')).toHaveLength(1);

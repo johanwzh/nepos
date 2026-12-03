@@ -293,7 +293,7 @@ function togglePanel(side) {
   for (const fn of panelListeners) fn();
 }
 
-// ─── Pages (Alt+1…7, or 8 with the Import tab) ─────────────────────────
+// ─── Pages (Alt+1…6, or 7 with the Import tab) ─────────────────────────
 let curPage = 'edit';
 
 /** @type {((page: string) => boolean)[]} */
@@ -408,8 +408,6 @@ export function initShell() {
   panels.nav.open = true; // the mini view is always shown (navigation spec §3.1)
   applyPanel('nav');
   $('map-strip').addEventListener('click', () => toggleMap());
-  // the list of the kind the Editor shows: lines, calendars or resources
-  $('close-nav').addEventListener('click', () => { if (!tabsLocked()) setPage(app.editorKind === 'calendar' ? 'calendars' : app.editorKind === 'resource' ? 'assets' : 'lines'); });
   $('close-map').addEventListener('click', () => { pinMap(false); if (panels.map.open) togglePanel('map'); });
   $('pin-map')?.addEventListener('click', () => pinMap(!mapPin));
 

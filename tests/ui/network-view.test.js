@@ -60,7 +60,7 @@ beforeEach(async () => {
   await writeRoute(fs, '60', route('60', 'NOG:Operator:cccccccccc3', '0800'));
   await openFs(fs, { landing: true });
   app.orgRegister = { companies: registerCompanies(), fetchedAt: new Date().toISOString() };
-  setPage('lines'); setPage('home');
+  setPage('lists'); setPage('home');
   /** @type {any} */ (document.getElementById('check-dlg')).close();
   await settle();
   drawn.network = null; drawn.trips = [];
@@ -160,7 +160,7 @@ describe('Nettverkskart', () => {
     await toAnalyse();
     await toNetwork();
     drawn.destroyed = 0; drawn.network = null;
-    setPage('lines');
+    setPage('lists');
     await settle();
     expect(drawn.destroyed).toBe(1);
     setPage('home');

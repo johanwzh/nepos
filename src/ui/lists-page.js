@@ -1,0 +1,132 @@
+// The Lists tab (2.8 step 5): the lines, calendars, brandings, vehicles, organisations, labels and networks in one list,
+// grouped like the navigator. Each group is the list it was on its own tab (list-view.js, createGroupedListView);
+// this module puts them together, adds the Networks group, and is how the rest of the app opens a list: openList().
+import { app } from './state.js';
+import { $, onRefresh, onLinesChanged, setPage, currentPage } from './shell.js';
+import { t } from '../i18n/strings.js';
+import { createGroupedListView } from './list-view.js';
+import { lineGroup } from './line-table.js';
+import { calendarGroup } from './calendars-page.js';
+import { unsavedCalendarCount, saveAllCalendars, discardAllCalendars } from './calendar-drafts.js';
+import { resourceGroups, unsavedResourceCount, saveAllResources, discardAllResources } from './resources-page.js';
+import { saveAllRoutes, discardLineChanges } from './route-editor.js';
+import { unsavedCodes } from './drafts.js';
+import { allNetworks, linesOfNetwork, deleteNetwork, openNetworkOrGroupDialog, authorityName } from './networks.js';
+
+/** @param {string} s */
+const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** @type {ReturnType<typeof createGroupedListView> | null} */
+let view = null;
+
+/** @param {string} id */
+function editNetwork(id) {
+  openNetworkOrGroupDialog('net', id, { onDone: () => renderLists() });
+}
+
+/** @param {string[]} ids */
+function deleteNetworks(ids) {
+  for (const id of ids) {
+    const n = allNetworks().get(id);
+    if (!n) continue;
+    if (!confirm(t('ntDeleteNetwork', n.name || n.code, linesOfNetwork(id).length))) continue;
+    deleteNetwork(id);
+  }
+  renderLists();
+}
+
+/** The Networks group: the lines' Networks (a Network lives on the lines, so this list only edits them). */
+function networkGroup() {
+  return {
+    kind: 'network',
+    title: () => t('navGNetwork'),
+    spec: /** @type {import('./list-view.js').ListSpec} */ ({
+      id: 'networks',
+      defaultSort: { col: 'name', dir: 1 },
+      rows: () => [...allNetworks().values()],
+      rowId: (n) => n.id,
+      columns: [
+        { key: 'name', label: () => t('ltCol_name'), width: 'minmax(0, 2fr)', sort: (n) => n.name, cell: (n) => `${esc(n.name || t('tableSetUnnamed'))}${n.code ? ` <span class="lv-sub">${esc(n.code)}</span>` : ''}`, text: (n) => n.name },
+        { key: 'authority', label: () => t('ntAuthority'), width: 'minmax(0, 1.5fr)', sort: (n) => authorityName(n.authorityId), cell: (n) => esc(authorityName(n.authorityId)), text: (n) => authorityName(n.authorityId) },
+        { key: 'lines', label: () => t('calColLines'), width: '90px', sort: (n) => linesOfNetwork(n.id).length, cell: (n) => String(linesOfNetwork(n.id).length), text: (n) => String(linesOfNetwork(n.id).length) },
+      ],
+      search: (n) => [n.name, n.code, authorityName(n.authorityId)],
+      tools: [
+        { id: 'nw-new', label: () => t('ntNewNetwork'), run: () => openNetworkOrGroupDialog('net', null, { onDone: () => renderLists() }) },
+        { id: 'nw-edit', label: () => t('lvEdit'), enabled: (sel) => sel.length === 1, run: (sel) => editNetwork(sel[0]) },
+        { id: 'nw-del', label: () => t('ltDelete'), danger: true, enabled: (sel) => sel.length > 0, run: deleteNetworks },
+      ],
+      onEdit: editNetwork,
+      onDelete: deleteNetworks,
+      empty: () => t(allNetworks().size ? 'noMatches' : 'ntNone'),
+    }),
+  };
+}
+
+/** The groups, in the navigator's order: Lines, Calendars, Brandings, Vehicles, Organisations, Labels, Networks. */
+function groups() {
+  const [branding, vehicle, org, label] = resourceGroups();
+  return [
+    { kind: 'line', title: () => t('navGLine'), spec: lineGroup() },
+    { kind: 'calendar', title: () => t('navGCalendar'), spec: calendarGroup() },
+    branding, vehicle, org, label,
+    networkGroup(),
+  ];
+}
+
+const unsavedAll = () => unsavedCodes().length + unsavedCalendarCount() + unsavedResourceCount();
+
+/** Draw the list when its tab is shown. */
+export function renderLists() {
+  const el = document.getElementById('lists-root');
+  if (!el || !view) return;
+  el.hidden = !app.meta;
+  if (el.hidden || currentPage() !== 'lists') return;
+  view.render();
+}
+
+/** The ids of a group in the order and filter the list shows them (the navigator follows it); empty before the list was shown. @param {string} kind */
+export const listOrder = (kind) => (view ? view.order(kind) : []);
+/** Select rows of a group (it becomes the current one). @param {string} kind @param {string[]} ids */
+export const listSelect = (kind, ids) => { view?.select(kind, ids); };
+/** The selected rows of a group (none when another group is the current one). @param {string} kind */
+export const listSelected = (kind) => (view ? view.selectedOf(kind) : []);
+
+/**
+ * Open the Lists tab at a group: it becomes the current one, unfolded and scrolled to.
+ * @param {string} kind a navigator ItemKind @param {{ filter?: { calendar?: string | null } }} [opts]
+ */
+export function openList(kind, opts = {}) {
+  if (opts.filter && 'calendar' in opts.filter) app.linesFilterCal = opts.filter.calendar ?? null;
+  setPage('lists');
+  if (!view) return;
+  view.focusGroup(kind);
+  view.refreshFinders();
+}
+
+let keysWired = false;
+export function initListsPage() {
+  const el = $('lists-root');
+  el.innerHTML = '';
+  delete el.dataset.lv;
+  view = createGroupedListView(el, {
+    id: 'lists',
+    groups: groups(),
+    notice: () => [app.orgsError ? t('orgsUnreadable') : '', app.brandingsError ? t('brandsUnreadable') : '', app.calendarsError ? t('calsUnreadable') : ''].filter(Boolean).join(' '),
+    footer: {
+      count: unsavedAll,
+      save: async () => { await saveAllRoutes(); await saveAllCalendars(); await saveAllResources(); },
+      discard: () => { discardLineChanges(); discardAllCalendars(); discardAllResources(); },
+    },
+  });
+  onRefresh(renderLists);
+  onLinesChanged(renderLists);
+  if (keysWired) return;
+  keysWired = true;
+  // Ctrl+S on the list saves everything that is unsaved (as the footer's Save all)
+  document.addEventListener('keydown', (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 's' || currentPage() !== 'lists' || document.querySelector('dialog[open]')) return;
+    e.preventDefault();
+    void (async () => { await saveAllRoutes(); await saveAllCalendars(); await saveAllResources(); renderLists(); })();
+  }, true);
+}

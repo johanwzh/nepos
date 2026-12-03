@@ -9,7 +9,8 @@ import { initGrid } from '../../src/ui/grid.js';
 import { initFootnoteEditor } from '../../src/ui/footnote-editor.js';
 import { initRouteEditor, selectRoute } from '../../src/ui/route-editor.js';
 import { initLineTable } from '../../src/ui/line-table.js';
-import { resetListStates } from '../../src/ui/list-view.js';
+import { resetListStates, resetGroupedStates } from '../../src/ui/list-view.js';
+import { initListsPage, openList } from '../../src/ui/lists-page.js';
 import { createMemoryFs } from '../../src/project/fs.js';
 import { createProject } from '../../src/project/create.js';
 import { writeRoute } from '../../src/project/routes.js';
@@ -25,8 +26,8 @@ const route = (/** @type {string} */ code, /** @type {string} */ pub, /** @type 
 ].join('\r\n') + '\r\n';
 
 const key = (/** @type {string} */ k, opts = {}) => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...opts }));
-const table = () => /** @type {HTMLElement} */ (document.getElementById('line-table'));
-const rows = () => /** @type {HTMLElement[]} */ ([...document.querySelectorAll('#line-table .lv-row')]);
+const table = () => /** @type {HTMLElement} */ (document.getElementById('lists-root'));
+const rows = () => /** @type {HTMLElement[]} */ ([...document.querySelectorAll('#lists-root [data-kind="line"] .lv-row')]);
 const names = () => rows().map((r) => r.querySelector('.lv-c-name')?.textContent);
 const btn = (/** @type {string} */ id) => /** @type {HTMLButtonElement} */ (document.getElementById(id));
 const field = (/** @type {string} */ id) => /** @type {HTMLInputElement & HTMLSelectElement} */ (document.getElementById(id));
@@ -34,7 +35,7 @@ const click = (/** @type {HTMLElement} */ el, opts = {}) => el.dispatchEvent(new
 
 let wired = false;
 beforeEach(async () => {
-  resetListStates();
+  resetListStates(); resetGroupedStates();
   app.linesFilterCal = null;
   loadAppMarkup();
   initShell();
@@ -43,7 +44,7 @@ beforeEach(async () => {
   await initProjectUi({ restoreLast: false });
   if (!wired) { initGrid(); initFootnoteEditor(); wired = true; }
   initRouteEditor();
-  initLineTable();
+  initLineTable(); initListsPage();
   window.confirm = vi.fn(() => true);
   const fs = createMemoryFs();
   await createProject(fs, { name: 'Test', codespace: 'TST' });
@@ -59,7 +60,7 @@ describe('Linjer on the shared list frame', () => {
   it('shows how many of each line’s journey patterns are routed (2.6, by pattern since the routing editor)', () => {
     quayInfo.set('NSR:Quay:1', /** @type {any} */ ({ lon: 10, lat: 59 }));
     quayInfo.set('NSR:Quay:2', /** @type {any} */ ({ lon: 10.01, lat: 59 }));
-    setPage('lines');
+    setPage('lists');
     const routing = (/** @type {string} */ name) => rows().find((r) => r.querySelector('.lv-c-name')?.textContent === name)?.querySelector('.lv-c-routing')?.textContent;
     expect(table().querySelector('.lv-head [data-col="routing"]')?.textContent).toBe('Ruting');
     expect(routing('Alta')).toBe('Ikke rutet');
@@ -74,14 +75,14 @@ describe('Linjer on the shared list frame', () => {
 
   it('is its own page (Alt+3), sorted by public code, with Finn and Verktøy in a left pane', () => {
     key('3', { altKey: true });
-    expect(currentPage()).toBe('lines');
-    expect(table().querySelector('.lv-pane .lv-find #lt-search')).not.toBeNull();
+    expect(currentPage()).toBe('lists');
+    expect(table().querySelector('.lv-pane .lv-find #lv-search')).not.toBeNull();
     expect(table().querySelector('.lv-pane .lv-tools #lt-edit')).not.toBeNull();
     expect(names()).toEqual(['Alta', 'Bergen', 'Drammen']);
   });
 
   it('shows each line as a record over its timeline band, with a validity strip; drafts are hatched', () => {
-    setPage('lines');
+    setPage('lists');
     const alta = rows()[0];
     expect(alta.querySelector('.lv-band .vb')).not.toBeNull();
     expect(alta.classList.contains('lv-expired')).toBe(true);
@@ -90,7 +91,7 @@ describe('Linjer on the shared list frame', () => {
   });
 
   it('has no Gyldig column (the timeline shows it) and no mode column: the mode icon sits before the code (user 2026-10-30)', () => {
-    setPage('lines');
+    setPage('lists');
     expect(rows()[0].querySelector('.lv-c-valid')).toBeNull();
     expect(table().querySelector('.lv-head')?.textContent).not.toMatch(/gyldig/i);
     expect(rows()[0].querySelector('.lv-c-mode')).toBeNull();
@@ -100,19 +101,19 @@ describe('Linjer on the shared list frame', () => {
   });
 
   it('searches and sorts', () => {
-    setPage('lines');
-    field('lt-search').value = 'berg';
-    field('lt-search').dispatchEvent(new Event('input'));
+    setPage('lists');
+    field('lv-search').value = 'berg';
+    field('lv-search').dispatchEvent(new Event('input'));
     expect(names()).toEqual(['Bergen']);
-    field('lt-search').value = '';
-    field('lt-search').dispatchEvent(new Event('input'));
+    field('lv-search').value = '';
+    field('lv-search').dispatchEvent(new Event('input'));
     /** @type {HTMLElement} */ (table().querySelector('.lv-head [data-col="name"]')).click();
     /** @type {HTMLElement} */ (table().querySelector('.lv-head [data-col="name"]')).click();
     expect(names()).toEqual(['Drammen', 'Bergen', 'Alta']);
   });
 
   it('selects by click and Shift-click; Rediger opens the line in the timetable', () => {
-    setPage('lines');
+    setPage('lists');
     expect(btn('lt-edit').disabled).toBe(true);
     click(rows()[0]);
     click(rows()[2], { shiftKey: true });
@@ -124,14 +125,14 @@ describe('Linjer on the shared list frame', () => {
   });
 
   it('opens a line on double-click', () => {
-    setPage('lines');
+    setPage('lists');
     rows()[1].dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     expect(app.activeRoute).toBe('a');
     expect(currentPage()).toBe('edit');
   });
 
   it('filters on validity', () => {
-    setPage('lines');
+    setPage('lists');
     field('lt-f-status').value = 'expired';
     field('lt-f-status').dispatchEvent(new Event('change'));
     expect(names()).toEqual(['Alta']);
@@ -141,7 +142,7 @@ describe('Linjer on the shared list frame', () => {
   const fileOf = (/** @type {string} */ code) => /** @type {any} */ (app.routes.find((r) => r.code === code)).text;
 
   it('a switch saves at once: only the flag changes in the file, nothing unsaved', async () => {
-    setPage('lines');
+    setPage('lists');
     const before = fileOf('b');
     click(sw(0, 'exported'));
     await vi.waitFor(() => expect(fileOf('b')).toContain('#EKS;0'));
@@ -152,7 +153,7 @@ describe('Linjer on the shared list frame', () => {
   });
 
   it('on a selected row, sets every selected line', async () => {
-    setPage('lines');
+    setPage('lists');
     click(rows()[0]); click(rows()[1], { shiftKey: true });
     click(sw(1, 'isPublic'));
     await vi.waitFor(() => expect(fileOf('a')).toContain('#OFF;0'));
@@ -163,7 +164,7 @@ describe('Linjer on the shared list frame', () => {
   it('the open line keeps its unsaved timetable edits, which now carry the flag', async () => {
     await selectRoute('a');
     app.routeState.routeName = 'Endret'; app.dirty = true;
-    setPage('lines');
+    setPage('lists');
     click(sw(1, 'exported')); // row 1 = line a (sorted by public code: 2, 10, 33)
     await vi.waitFor(() => expect(fileOf('a')).toContain('#EKS;0'));
     expect(fileOf('a')).not.toContain('Endret');
@@ -174,7 +175,7 @@ describe('Linjer on the shared list frame', () => {
   it('a damaged line is left alone and named; the others are set', async () => {
     const entry = /** @type {any} */ (app.routes.find((r) => r.code === 'c'));
     app.routes = app.routes.map((r) => (r.code === 'c' ? { ...entry, status: 'damaged' } : r));
-    setPage('lines');
+    setPage('lists');
     expect(/** @type {HTMLButtonElement} */ (sw(2, 'exported')).disabled).toBe(true);
     click(rows()[0]); click(rows()[2], { shiftKey: true });
     click(sw(0, 'exported'));
@@ -185,7 +186,7 @@ describe('Linjer on the shared list frame', () => {
   });
 
   it('the Verktøy pane has no export/public dropdowns any more; the status has no Utkast / Lukket tags', () => {
-    setPage('lines');
+    setPage('lists');
     click(rows()[0]);
     expect(document.getElementById('lt-exp')).toBeNull();
     expect(document.getElementById('lt-pub')).toBeNull();
@@ -193,43 +194,43 @@ describe('Linjer on the shared list frame', () => {
   });
 
   it('looks the same after a visit to another page', () => {
-    setPage('lines');
-    field('lt-search').value = 'a';
-    field('lt-search').dispatchEvent(new Event('input'));
+    setPage('lists');
+    field('lv-search').value = 'a';
+    field('lv-search').dispatchEvent(new Event('input'));
     click(rows()[0]);
     setPage('edit');
-    setPage('lines');
-    expect(field('lt-search').value).toBe('a');
+    setPage('lists');
+    expect(field('lv-search').value).toBe('a');
     expect(rows().filter((r) => r.classList.contains('selected'))).toHaveLength(1);
   });
 
   it('a calendar chip opens the calendar in the Editor; the calendar filter can be removed', () => {
-    setPage('lines');
+    setPage('lists');
     /** @type {HTMLElement} */ (rows()[0].querySelector('.lt-calchip')).click();
     expect(currentPage()).toBe('edit');
     expect(app.editorKind).toBe('calendar');
     expect(app.calendarSelected).toBe('cal-old');
-    app.linesFilterCal = 'cal-old';
-    setPage('lines');
+    openList('line', { filter: { calendar: 'cal-old' } }); // as the calendar's "lines using it" does
+    expect(currentPage()).toBe('lists');
     expect(names()).toEqual(['Alta']);
     /** @type {HTMLElement} */ (document.querySelector('#lt-f-cal button')).click();
     expect(names()).toHaveLength(3);
   });
 
   it('follows a language switch, keeping the search', () => {
-    setPage('lines');
-    field('lt-search').value = 'berg';
-    field('lt-search').dispatchEvent(new Event('input'));
+    setPage('lists');
+    field('lv-search').value = 'berg';
+    field('lv-search').dispatchEvent(new Event('input'));
     app.settings.lang = 'en';
     refreshAll();
     expect(table().querySelector('.lv-head [data-col="name"]')?.textContent).toBe('Name');
-    expect(field('lt-search').value).toBe('berg');
+    expect(field('lv-search').value).toBe('berg');
     app.settings.lang = 'no';
     refreshAll();
   });
 
   it('"+ Ny linje" opens the new line in the timetable', async () => {
-    setPage('lines');
+    setPage('lists');
     btn('lt-new').click();
     await new Promise((r) => setTimeout(r, 0));
     await new Promise((r) => setTimeout(r, 0));
@@ -240,9 +241,9 @@ describe('Linjer on the shared list frame', () => {
 
 describe('the timetable\'s navigator follows Linjer', () => {
   it('lists the lines Linjer shows, in its order, keeping the open line', async () => {
-    setPage('lines');
-    field('lt-search').value = 'en'; // Bergen, Drammen
-    field('lt-search').dispatchEvent(new Event('input'));
+    setPage('lists');
+    field('lv-search').value = 'en'; // Bergen, Drammen
+    field('lv-search').dispatchEvent(new Event('input'));
     /** @type {HTMLElement} */ (table().querySelector('.lv-head [data-col="name"]')).click();
     /** @type {HTMLElement} */ (table().querySelector('.lv-head [data-col="name"]')).click(); // name, descending
     rows()[0].dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); // Drammen
@@ -255,13 +256,13 @@ describe('public and export flags in plain words (42)', () => {
   const optionTexts = (/** @type {string} */ id) => [...field(id).options].map((o) => o.textContent);
 
   it('offers "Åpen rute" / "Lukket rute" and "Eksporteres" / "Eksporteres ikke" in the filters', () => {
-    setPage('lines');
+    setPage('lists');
     expect(optionTexts('lt-f-pub').slice(1)).toEqual(['Åpen rute', 'Lukket rute']);
     expect(optionTexts('lt-f-exp').slice(1)).toEqual(['Eksporteres', 'Eksporteres ikke']);
   });
 
   it('shows a closed line in the list: its Offentlig switch is off', async () => {
-    setPage('lines');
+    setPage('lists');
     click(/** @type {HTMLElement} */ (rows()[0].querySelector('.lv-switch[data-flag="isPublic"]')));
     await vi.waitFor(() => expect(rows()[0].querySelector('.lv-switch[data-flag="isPublic"]')?.getAttribute('aria-checked')).toBe('false'));
   });
@@ -269,8 +270,8 @@ describe('public and export flags in plain words (42)', () => {
 
 describe('the save / discard bar on Linjer (2.5)', () => {
   it("a bar saves and discards the list's own changes", async () => {
-    setPage('lines');
-    const save = /** @type {HTMLButtonElement} */ (document.querySelector('#line-table .lv-foot-save'));
+    setPage('lists');
+    const save = /** @type {HTMLButtonElement} */ (document.querySelector('#lists-root .lv-foot-save'));
     expect(save.disabled).toBe(true);
     click(rows()[0]);
     field('lt-brand').value = '-'; field('lt-brand').dispatchEvent(new Event('change'));
@@ -279,13 +280,26 @@ describe('the save / discard bar on Linjer (2.5)', () => {
     await vi.waitFor(() => expect(app.drafts.size).toBe(0));
   });
 
-  it('Discard changes in list on Linjer leaves unsaved calendars alone', () => {
+  it('one footer counts the unsaved lines, calendars and resources together', () => {
     app.calendarDrafts.set('cal-new', { id: 'cal-new', name: 'Ny 2', ranges: [] });
-    setPage('lines');
+    app.resourceDrafts.set('b:x', /** @type {any} */ ({ id: 'TST:Branding:x', name: 'X' }));
+    setPage('lists');
     click(rows()[0]);
     field('lt-brand').value = '-'; field('lt-brand').dispatchEvent(new Event('change'));
-    click(/** @type {HTMLElement} */ (document.querySelector('#line-table .lv-foot-discard')));
+    expect(document.querySelectorAll('#lists-root .lv-foot')).toHaveLength(1);
+    click(/** @type {HTMLElement} */ (document.querySelector('#lists-root .lv-foot-discard')));
+    expect(/** @type {any} */ (window.confirm).mock.calls[0][0]).toContain('3');
+    expect(app.resourceDrafts.size).toBe(0);
+  });
+
+  it('Discard all on the list throws away the unsaved calendars too, asking once', () => {
+    app.calendarDrafts.set('cal-new', { id: 'cal-new', name: 'Ny 2', ranges: [] });
+    setPage('lists');
+    click(rows()[0]);
+    field('lt-brand').value = '-'; field('lt-brand').dispatchEvent(new Event('change'));
+    click(/** @type {HTMLElement} */ (document.querySelector('#lists-root .lv-foot-discard')));
     expect(app.drafts.size).toBe(0);
-    expect(app.calendarDrafts.size).toBe(1);
+    expect(app.calendarDrafts.size).toBe(0);
+    expect(window.confirm).toHaveBeenCalledTimes(1);
   });
 });

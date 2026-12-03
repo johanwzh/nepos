@@ -13,7 +13,8 @@ import { initGrid } from '../../src/ui/grid.js';
 import { initFootnoteEditor } from '../../src/ui/footnote-editor.js';
 import { initRouteEditor } from '../../src/ui/route-editor.js';
 import { initLineTable, changeAuthority } from '../../src/ui/line-table.js';
-import { resetListStates } from '../../src/ui/list-view.js';
+import { resetListStates, resetGroupedStates } from '../../src/ui/list-view.js';
+import { initListsPage } from '../../src/ui/lists-page.js';
 import { createMemoryFs, readText } from '../../src/project/fs.js';
 import { createProject } from '../../src/project/create.js';
 import { writeRoute } from '../../src/project/routes.js';
@@ -26,7 +27,7 @@ const route = (/** @type {string} */ pub, /** @type {string} */ name, auth = 'TS
   '#TRL;1;NSR:Quay:2;B;34;0;-1;-1;34;-1', '#TRC;0;0710;0;0;0;0;0',
 ].join('\r\n') + '\r\n';
 
-const rows = () => /** @type {HTMLElement[]} */ ([...document.querySelectorAll('#line-table .lv-row')]);
+const rows = () => /** @type {HTMLElement[]} */ ([...document.querySelectorAll('#lists-root [data-kind="line"] .lv-row')]);
 const rowOf = (/** @type {string} */ id) => /** @type {HTMLElement} */ (rows().find((r) => r.dataset.id === id));
 const btn = (/** @type {string} */ id) => /** @type {HTMLButtonElement} */ (document.getElementById(id));
 const click = (/** @type {HTMLElement} */ el) => el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -38,7 +39,7 @@ const NET = '9a1b2c3d-0000-4000-8000-000000000001';
 let wired = false;
 /** @type {import('../../src/project/fs.js').ProjectFs} */ let fs;
 beforeEach(async () => {
-  resetListStates();
+  resetListStates(); resetGroupedStates();
   loadAppMarkup();
   initShell();
   setPage('edit');
@@ -46,7 +47,7 @@ beforeEach(async () => {
   await initProjectUi({ restoreLast: false });
   if (!wired) { initGrid(); initFootnoteEditor(); wired = true; }
   initRouteEditor();
-  initLineTable();
+  initLineTable(); initListsPage();
   window.confirm = vi.fn(() => true);
   fs = createMemoryFs();
   await createProject(fs, { name: 'Test', codespace: 'TST' });
@@ -58,7 +59,7 @@ beforeEach(async () => {
   /** @type {any} */ (document.getElementById('check-dlg')).close();
   app.orgs = [company('TST:Authority:1'), company('TST:Authority:2', 'Skyss')];
   app.networks = new Map();
-  setPage('lines');
+  setPage('lists');
 });
 
 describe('networks on the Lines list', () => {
@@ -152,5 +153,44 @@ describe('groups of lines on the Lines list', () => {
     const rem = /** @type {HTMLSelectElement} */ (document.getElementById('lt-rem-grp'));
     rem.value = app.groups[0].id; rem.dispatchEvent(new Event('change', { bubbles: true }));
     expect(chips('a', 'grp')).toEqual(['E']);
+  });
+});
+
+describe('the Networks group of the Lists tab', () => {
+  const group = () => /** @type {HTMLElement} */ (document.querySelector('#lists-root .lv-group[data-kind="network"]'));
+  const netRows = () => /** @type {HTMLElement[]} */ ([...group().querySelectorAll('.lv-row')]);
+  const bybane = () => ({ id: NET, name: 'Bybane', code: 'BB', authorityId: 'TST:Authority:1', colour: '#336699' });
+
+  it('is the last group, with each network, its authority and how many lines carry it', () => {
+    app.networks = new Map([[NET, bybane()]]);
+    setPage('edit'); setPage('lists');
+    expect([...document.querySelectorAll('#lists-root .lv-group')].map((g) => /** @type {HTMLElement} */ (g).dataset.kind).pop()).toBe('network');
+    expect(group().querySelector('.lv-gcount')?.textContent).toBe('1');
+    expect(netRows()).toHaveLength(1);
+    expect(netRows()[0].querySelector('.lv-c-name')?.textContent).toContain('Bybane');
+    expect(netRows()[0].querySelector('.lv-c-authority')?.textContent).toBeTruthy();
+    expect(netRows()[0].querySelector('.lv-c-lines')?.textContent).toBe('0');
+  });
+
+  it('opens the network dialog on a double-click, and Edit does the same', () => {
+    app.networks = new Map([[NET, bybane()]]);
+    setPage('edit'); setPage('lists');
+    netRows()[0].dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    expect(/** @type {HTMLDialogElement} */ (document.getElementById('nt-dlg')).open).toBe(true);
+    expect(/** @type {HTMLInputElement} */ (document.getElementById('nt-name')).value).toBe('Bybane');
+    /** @type {HTMLDialogElement} */ (document.getElementById('nt-dlg')).close();
+    click(netRows()[0]);
+    click(btn('nw-edit'));
+    expect(/** @type {HTMLDialogElement} */ (document.getElementById('nt-dlg')).open).toBe(true);
+  });
+
+  it('deletes a network after asking', () => {
+    app.networks = new Map([[NET, bybane()]]);
+    setPage('edit'); setPage('lists');
+    click(netRows()[0]);
+    click(btn('nw-del'));
+    expect(window.confirm).toHaveBeenCalledTimes(1);
+    expect(app.networks.size).toBe(0);
+    expect(netRows()).toHaveLength(0);
   });
 });
