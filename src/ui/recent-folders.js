@@ -37,6 +37,22 @@ export function setRecentStore(s) {
   store = s;
 }
 
+/**
+ * Ask the browser to keep this site's storage. Without it Chrome may evict the remembered folders
+ * when the disk runs low or the site is not used for a while (backlog 149). A refusal is fine: it
+ * only costs a click next time.
+ * @returns {Promise<boolean>} whether the storage is persistent
+ */
+export async function keepRecentFolders() {
+  try {
+    const s = navigator.storage;
+    if (!s?.persist || !s.persisted) return false;
+    return (await s.persisted()) || (await s.persist());
+  } catch {
+    return false;
+  }
+}
+
 /** @returns {Promise<{ name: string, handle: any }[]>} newest first */
 export async function loadRecentFolders() {
   try {
@@ -59,17 +75,28 @@ async function save(list) {
   }
 }
 
+/** Changes to the list run one at a time: each reads the list, so two at once would lose one. */
+let queue = Promise.resolve();
+/** @param {() => Promise<void>} fn */
+function change(fn) {
+  const run = queue.then(fn);
+  queue = run.catch(() => {});
+  return run;
+}
+
 /** @param {any} handle */
-export async function rememberFolder(handle) {
-  const list = (await loadRecentFolders()).filter((f) => f.name !== handle.name);
-  await save([{ name: handle.name, handle }, ...list]);
+export function rememberFolder(handle) {
+  return change(async () => {
+    const list = (await loadRecentFolders()).filter((f) => f.name !== handle.name);
+    await save([{ name: handle.name, handle }, ...list]);
+  });
 }
 
 /** Take one folder off the list (it was moved, deleted, or access is refused). @param {any} handle */
-export async function forgetFolder(handle) {
-  await save((await loadRecentFolders()).filter((f) => f.handle !== handle && f.name !== handle.name));
+export function forgetFolder(handle) {
+  return change(async () => save((await loadRecentFolders()).filter((f) => f.handle !== handle && f.name !== handle.name)));
 }
 
-export async function clearRecentFolders() {
-  await save([]);
+export function clearRecentFolders() {
+  return change(() => save([]));
 }
