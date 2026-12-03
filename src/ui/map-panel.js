@@ -47,7 +47,7 @@ let onPick = () => {};
 function quayMenu(id, ev) {
   closeQuayMenu();
   const s = pickerState();
-  if (s.row == null || s.recording) return;
+  if (s.row == null) return;
   const menu = document.createElement('div');
   menu.className = 'map-ctx';
   menu.style.left = `${ev.clientX}px`;
@@ -73,7 +73,7 @@ function showZoomNote() {
   const el = document.getElementById('map-zoom-note');
   if (!el) return;
   const s = pickerState();
-  const key = view && (s.row != null || s.recording) ? zoomNote(view.getZoom(), s.recording) : '';
+  const key = view && s.row != null ? zoomNote(view.getZoom()) : '';
   el.hidden = !key;
   if (key) el.textContent = t(key);
 }
@@ -107,7 +107,7 @@ function drawPicker() {
   const key = `${s.row}|${s.place?.id ?? ''}|${s.hits.map((h) => h.id).join(',')}|${s.current?.quayId ?? ''}`;
   // A pick made on the map (a click, Shift+click) never moves it: the user is working there (user 2026-10-30)
   if (s.stay) { pickKey = key; s.stay = false; }
-  if (key !== pickKey && model.fit && !s.recording) {
+  if (key !== pickKey && model.fit) {
     pickKey = key;
     const pts = model.fit.map(([lat, lon]) => /** @type {[number, number]} */ ([lon, lat]));
     if (pts.length === 1) v.setView(pts[0][0], pts[0][1], Math.max(v.getZoom(), 17));
@@ -125,7 +125,7 @@ function update() {
 
   v.setLinks([]);
   showZoomNote();
-  if (pickerState().row != null || pickerState().recording) { lastKey = ''; drawPicker(); return; }
+  if (pickerState().row != null) { lastKey = ''; drawPicker(); return; }
   pickKey = '';
   v.setMarkers([]);
   v.setDashed([]);

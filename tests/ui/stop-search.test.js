@@ -206,14 +206,6 @@ describe('the stop search window (stop picking 2)', () => {
     expect(grid.stops[1].stopId).toBeNull();
   });
 
-  it('turning on Registrer stopp closes an open search window', async () => {
-    await typeSearch(1, 'Grefsen');
-    setTool('record');
-    expect(box()).toBeNull();
-    expect(activeTool()).toBe('record');
-    setTool('');
-  });
-
   it('a pasted Quay ID and a stop place ID still work', async () => {
     await typeSearch(1, 'NSR:Quay:7203');
     key('ArrowDown'); key('Enter');

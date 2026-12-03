@@ -2,20 +2,18 @@
 // Photoshop toolbox. Showing the tools changes nothing; turning a tool on changes the editing context, and while a tool
 // is on only that tool works in the grid (typing, pasting and the menus are off) — except the Tidsforskyver, which leaves
 // the cells editable (hypothesis, user 2026-10-28: + and − turn it on). One tool at a time; Esc turns it off.
-// Tools: the Jog (time shift, moved here from the context menu), Virtual intervals, Registrer stopp (2.5: clicks on the
-// map's Quays fill the stop rows; the map pane stays usable), Ruting (2.6: a routing session on the map; only for lines
+// Tools: the Jog (time shift, moved here from the context menu), Virtual intervals, Ruting (2.6: a routing session on the map; only for lines
 // routed on roads), Knutepunkt (2.6: interchanges with other lines) and Optimalisering (2.5: a placeholder, disabled).
 import { t } from '../i18n/strings.js';
 import { jogDial } from './jog/jogDial.js';
 import { currentPage } from './shell.js';
 import { HUBS } from './features.js';
 
-/** @typedef {'' | 'jog' | 'intervals' | 'record' | 'route' | 'hub' | 'optimize'} ToolName */
+/** @typedef {'' | 'jog' | 'intervals' | 'route' | 'hub' | 'optimize'} ToolName */
 
 const TOOLS = /** @type {{ name: ToolName, icon: string, label: string, key: string, disabled?: boolean }[]} */ ([
   { name: 'jog', icon: '⇅', label: 'ptJog', key: 'j' },
   { name: 'intervals', icon: '⋯', label: 'ptIntervals', key: 'i' },
-  { name: 'record', icon: '⊕', label: 'ptRecord', key: 'r' },
   { name: 'route', icon: '⛙', label: 'ptRoute', key: 'l' },
   // Knutepunkt (2.6, interchanges spec 2026-10-31): our trips wait for feeders from other lines. Dev builds only until
   // Antu handles interchanges (VisitNumber, other codespaces; user 2026-11-01)
@@ -152,12 +150,6 @@ function draw() {
   jogRead = null;
   tsBox?.remove();
   tsBox = null;
-  if (active === 'record') {
-    const hint = document.createElement('span');
-    hint.className = 'pt-hint';
-    hint.textContent = t('mapRecordHint');
-    body.append(hint);
-  }
   if (active === 'jog') {
     const read = document.createElement('span');
     read.className = 'pt-read';

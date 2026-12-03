@@ -1484,10 +1484,8 @@ body.pt-intervals .g-td-time.g-blk-r { box-shadow: inset -2px 0 0 var(--accent, 
 .iv-drop-hint { position: fixed; z-index: 50; padding: 3px 8px; border-radius: 6px; font-size: 12px; background: var(--bg-raised, #fff); border: 1px dashed var(--accent, #9db8e8); pointer-events: none; }
 /* A power tool on: only the grid's times and the toolbox respond; Save and Discard stay (user 2026-10-24) */
 body.pt-on :is(#menubar, #tabbar, #route-hdr, #kom-bar, #ts-tabs, #cal-bar, #cal-timeline, #panel-map, #map-strip, #panel-nav .nav-search, #panel-nav .route-list, #panel-nav .nav-new-wrap, #fn-preview, #speed-strip) { opacity: .4; pointer-events: none; }
-/* On its own: inside the list above, its four IDs gave every part of the rule that weight, so pt-record / pt-route could not lift the map (2026-10-31) */
+/* On its own: inside the list above, its four IDs gave every part of the rule that weight, so pt-route could not lift the map (2026-10-31) */
 body.pt-on #edit-footer > :not(#ef-save):not(#ef-discard):not(#ef-state) { opacity: .4; pointer-events: none; }
-/* Registrer stopp works on the map: the map pane stays usable while it is on (stop picking 2) */
-body.pt-on.pt-record :is(#panel-map, #map-strip) { opacity: 1; pointer-events: auto; }
 /* Ruting (routing editor, 2026-10-31): a view of its own in place of the rest of the edit page; 1280×720 works */
 .route-view { display: none; }
 body.route-on #page-edit > :not(#route-view) { display: none !important; }

@@ -58,11 +58,10 @@ describe('picker map model', () => {
 });
 
 describe('the zoom note (user 2026-10-31: stops only show up close in, and the user must know)', () => {
-  it('asks to zoom in until the stop places show, then until their Quays show (sooner while recording)', () => {
+  it('asks to zoom in until the stop places show, then until their Quays show', () => {
     expect(PLACES_ZOOM).toBe(15);
-    expect(zoomNote(12, false)).toBe('mapZoomStops');
-    expect(zoomNote(15.5, false)).toBe('mapZoomQuays');
-    expect(zoomNote(16, false)).toBe('');
-    expect(zoomNote(15.5, true)).toBe('');
+    expect(zoomNote(12)).toBe('mapZoomStops');
+    expect(zoomNote(15.5)).toBe('mapZoomQuays');
+    expect(zoomNote(16)).toBe('');
   });
 });
