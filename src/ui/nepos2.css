@@ -460,7 +460,7 @@ dialog.n2-dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
 .rh-side .org-pick-btn { max-width: 300px; }
 /* The private code: a quiet "shadow" ID beside the public code */
 .rh-private-box { display: inline-flex; flex-direction: column; justify-content: center; align-self: center; margin-left: 2px;
-  padding: 2px 8px; background: var(--bg-raised); border: 1px solid var(--border-lt); border-radius: 4px; }
+  padding: 2px 8px; background: var(--bg-raised); }
 .rh-private-cap { font-size: 9px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-f); line-height: 1.2; }
 #route-hdr .rh-private-box .rh-private { width: 7em; height: auto; padding: 0; border: none; background: transparent; font-size: 12px;
   font-family: ui-monospace, Consolas, monospace; color: var(--text-m); }
@@ -1401,8 +1401,8 @@ details.n2-group > div.n2-issue { margin-left: 22px; opacity: .9; }
 .ef-state { display: inline-flex; align-items: center; }
 
 /* The navigator as a list (2.8 step 3): a box of groups, banded headers, a fixed icon column, a fixed rhythm */
-#panel-nav .route-list { margin: 8px; padding: 0; background: var(--bg-raised); border: 1px solid var(--border-lt); border-radius: 4px; }
-.nav-ghdr { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 6px 0 8px; background: var(--bg-panel); border-bottom: 1px solid var(--border-lt); cursor: pointer; user-select: none; }
+#panel-nav .route-list { margin: 8px; padding: 0; background: var(--bg-raised); }
+.nav-ghdr { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 6px 0 8px; background: var(--bg-hdr); cursor: pointer; user-select: none; }
 .nav-gname { flex: 1; min-width: 0; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--text); font-weight: 600; }
 .nav-gcount { font-size: 11px; color: var(--text-m); }
 .nav-fold { border: none; background: transparent; color: var(--text-m); font-size: 9px; padding: 0 2px; cursor: pointer; }
