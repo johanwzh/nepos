@@ -261,10 +261,11 @@ describe('changing the codespace', () => {
 });
 
 describe('the Rediger menu covers lines and calendars', () => {
-  it('"Ny kalender" opens a new, unsaved calendar on Kalendere', () => {
+  it('"Ny kalender" opens a new, unsaved calendar in the Editor', () => {
     openMenu(0); openMenu(1);
     item('Ny kalender').click();
-    expect(currentPage()).toBe('calendars');
+    expect(currentPage()).toBe('edit');
+    expect(app.editorKind).toBe('calendar');
     expect(app.calendarDrafts.size).toBe(1);
     expect(app.calendarSelected).toBe([...app.calendarDrafts.keys()][0]);
     app.calendarDrafts.clear(); app.calendarSelected = null;
@@ -297,13 +298,13 @@ describe('the Rediger menu covers lines and calendars', () => {
     setPage('edit');
   });
 
-  it('Ctrl+S on Kalendere saves the open calendar', async () => {
+  it('Ctrl+S saves the calendar the Editor shows', async () => {
     app.calendarDrafts.set('k2', { id: 'k2', name: 'Vår', ranges: [] });
-    app.calendarSelected = 'k2';
-    setPage('calendars');
+    app.calendarSelected = 'k2'; app.editorKind = 'calendar';
+    setPage('edit');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true }));
     for (let i = 0; i < 8; i++) await flush();
     expect(app.calendars.map((c) => c.name)).toContain('Vår');
-    setPage('edit');
+    app.editorKind = 'line';
   });
 });

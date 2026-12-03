@@ -3,6 +3,7 @@
 // delete. Ported from Nepos 1.5.7 (nepos.html lines 2556–2643, 2694–2706, 3008–3048, 3153–3405)
 // with the Nepos 2 project layer, read-only damaged routes and a guard for unsaved changes.
 import { unsavedState } from './components.js';
+import { editingLine, renderEditorContent } from './editor-host.js';
 import { app } from './state.js';
 import { $, onRefresh, refreshAll, runAction, markDirty, setBeforeLeave, beforeLeave, showMessage, currentPage, onBeforeViewChange, notifyLinesChanged } from './shell.js';
 import { t } from '../i18n/strings.js';
@@ -253,6 +254,7 @@ export function closeRoute() {
  * @returns {Promise<boolean>} false when the user chose to stay on the current route
  */
 export async function selectRoute(code) {
+  if (app.editorKind !== 'line') { app.editorKind = 'line'; renderEditorContent(); } // a line is opened: the Editor shows it
   if (code === app.activeRoute) return true;
   const entry = app.routes.find((r) => r.code === code);
   if (!entry) return false;
@@ -649,7 +651,7 @@ export function initRouteEditor() {
     if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 's') return;
     e.preventDefault(); // never the browser's own Save dialog, also in a window or on another page
     if (document.querySelector('dialog[open]')) return;
-    if (currentPage() !== 'edit') return; // the calendar page and Ctrl+Shift+S handle their own
+    if (!editingLine()) return; // the calendar and resource editors and Ctrl+Shift+S handle their own
     if (document.body.classList.contains('route-on')) return; // Ruting locks the app (routing editor, 2026-10-31)
     e.stopPropagation();
     if (currentPage() === 'edit' && app.activeRoute) { commitFocusedField(); void saveRoute(); }

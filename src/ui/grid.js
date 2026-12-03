@@ -12,6 +12,7 @@ import { parseCellInput, normalizeCell } from '../core/grid-input.js';
 import { pastePlan, textBlock, dayCodeList } from '../core/paste-plan.js';
 import { noteMarks } from '../core/note-letters.js';
 import { currentPage, showMessage, addOnce, setStatusInfo } from './shell.js';
+import { editingLine } from './editor-host.js';
 import { tripFacts } from '../core/trip-facts.js';
 import { stopMark, loadQuays, quayInfo, onQuaysLoaded } from './quays.js';
 import { NSR_QUAY_PATTERN } from '../core/quays.js';
@@ -1814,7 +1815,7 @@ function toolBlocksKey(e) {
 }
 
 function onKeyDown(e) {
-  if (!grid.active || currentPage() !== 'edit') return;
+  if (!grid.active || !editingLine()) return;
   // A floating box (note, dates, helpers) or a dialog has the keyboard
   if (document.querySelector('.float-box, dialog[open]')) return;
   if (inStopEdit) return; // the name input handles its own keys
@@ -2152,7 +2153,7 @@ function pasteStop(id) {
 
 /** Paste uses the paste event, so the browser never asks for clipboard permission. @param {ClipboardEvent} e */
 function onPaste(e) {
-  if (!grid.active || grid.readOnly || currentPage() !== 'edit' || inStopEdit || toolLocksCells()) return;
+  if (!grid.active || grid.readOnly || !editingLine() || inStopEdit || toolLocksCells()) return;
   // Only into the times and the day codes: never while the note row, the trip-number row or a box has the keyboard
   if ((inDC && inFN) || dcEdit || inTN || tnEdit || inLB || inDest || document.querySelector('.float-box')) return;
   const tag = /** @type {HTMLElement} */ (e.target)?.tagName;

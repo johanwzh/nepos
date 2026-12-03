@@ -2,6 +2,7 @@
 // Calendars and Organisations steps at the top, a line's own view, and the navigation pane on the right. Import writes
 // everything in one action; nothing is written before. Behind the IMPORT flag (on in every build from 2.7).
 import { app } from './state.js';
+import { showInEditor } from './editor-host.js';
 import { $, onRefresh, refreshAll, runAction, currentPage, setPage, addLeaveGuard, addTabGuard, numberTabs } from './shell.js';
 import { t } from '../i18n/strings.js';
 import { IMPORT } from './features.js';
@@ -609,7 +610,7 @@ function renderCalendarsStep(host) {
   host.querySelectorAll('[data-cal]').forEach((row) => row.addEventListener('click', () => {
     const id = /** @type {string} */ (/** @type {HTMLElement} */ (row).dataset.cal);
     if (isNew(id)) { b.calendar = id; calMonth = ''; render(); }
-    else { app.calendarSelected = id; app.calendarMonth = ''; setPage('calendars'); }
+    else showInEditor('calendar', id);
   }));
   q(host, '#imp-cal-add').addEventListener('click', () => {
     const cal = newCalendar('');

@@ -3,9 +3,10 @@
 // a switcher on the left, the name and span, a run of months, and save/discard like lines. Edits
 // live in app.calendarDrafts until saved, so lines, the timeline and the export use the saved
 // calendar meanwhile. The file is never written when it could not be read.
-import { unsavedDot, nameWithDot, unsavedState } from './components.js';
+import { unsavedDot, unsavedState } from './components.js';
+import { showInEditor, redrawEditor, registerEditor } from './editor-host.js';
 import { app } from './state.js';
-import { onRefresh, currentPage, runAction, setPage } from './shell.js';
+import { onRefresh, currentPage, runAction } from './shell.js';
 import { t } from '../i18n/strings.js';
 import { writeCalendars, newCalendar } from '../project/calendars-store.js';
 import { calendarDays, setDays, shiftRanges, normalizeRanges } from '../core/calendars.js';
@@ -90,7 +91,7 @@ function byLine(uses) {
 /** Open a line in the timetable at one of its tables. @param {string} code @param {number} index */
 async function openLineAt(code, index) {
   await selectRoute(code);
-  setPage('edit');
+  showInEditor('line');
   const rs = app.routeState;
   const set = rs?.tableSets?.[index];
   if (set && set.id !== rs.activeSet) switchTableSet(set.id);
@@ -110,11 +111,9 @@ function statusOf(cal, nUses) {
   return '';
 }
 
-/** @param {string | null} id */
+/** Open a calendar in the Editor; null leaves it for the line. @param {string | null} id */
 function open(id) {
-  app.calendarSelected = id;
-  app.calendarMonth = '';
-  renderCalendarsPage();
+  showInEditor(id ? 'calendar' : 'line', id);
 }
 
 /**
@@ -258,7 +257,7 @@ function makeView(host) {
           return copy.id;
         });
         view?.select(made);
-        renderCalendarsPage();
+        if (made.length) open(made[0]); else renderCalendarsPage();
       } },
       { id: 'cl-replace', label: () => t('calReplace'), enabled: (sel) => sel.length === 1, run: (sel) => openCalendarReplace(sel[0]) },
       { id: 'cl-del', label: () => t('ltDelete'), danger: true, enabled: (sel) => sel.length > 0, run: (sel) => { void deleteCalendars(sel); } },
@@ -300,30 +299,14 @@ export function newDraft() {
   const cal = newCalendar('');
   app.calendarDrafts.set(cal.id, cal);
   open(cal.id);
-  /** @type {HTMLInputElement | null} */ (document.querySelector('#calendars-body .ce-name'))?.focus();
+  /** @type {HTMLInputElement | null} */ (document.querySelector('#edit-other .ce-name'))?.focus();
 }
 
-// ─── The editor ──────────────────────────────────────────────────────────────
-function renderEditor(/** @type {HTMLElement} */ body, /** @type {Calendar} */ cal) {
+// ─── The editor (drawn into the Editor's content area, step 4) ────────────────
+/** @param {HTMLElement} host @param {Calendar} cal */
+export function renderCalendarEditor(host, cal) {
   const wrap = el('div', 'cl-editor');
-  // Right: the navigator — the calendars as the list shows them (its filter and order)
-  const side = el('div', 'ce-switch');
-  const back = el('button', 'ce-back', t('calBack'));
-  back.addEventListener('click', () => open(null));
-  side.appendChild(back);
-  const ids = calendarOrder();
-  if (!ids.includes(cal.id)) ids.unshift(cal.id);
-  for (const c of /** @type {Calendar[]} */ (ids.map(current).filter(Boolean))) {
-    const item = el('div', `ce-item${c.id === cal.id ? ' active' : ''}`); item.innerHTML = nameWithDot(c.name || t('tableSetUnnamed'), app.calendarDrafts.has(c.id));
-    item.dataset.cal = c.id;
-    item.addEventListener('click', () => { if (c.id !== cal.id) open(c.id); });
-    side.appendChild(item);
-  }
-  const add = el('button', 'ce-add', t('calAdd'));
-  add.addEventListener('click', newDraft);
-  side.appendChild(add);
-
-  // Left: name, span, tools, months, footer
+  // Name, span, tools, months, footer
   const main = el('div', 'ce-main');
   const head = el('div', 'ce-head');
   const name = /** @type {HTMLInputElement} */ (el('input', 'ce-name'));
@@ -403,21 +386,29 @@ function renderEditor(/** @type {HTMLElement} */ body, /** @type {Calendar} */ c
   foot.append(el('span', 'ef-spacer'), state, discard, save);
   main.appendChild(foot);
 
-  wrap.append(main, side);
-  body.appendChild(wrap);
+  wrap.append(main);
+  host.appendChild(wrap);
 }
 
+/** The calendars list on its tab; the editor, when it is shown in the Editor, is drawn again too. */
 export function renderCalendarsPage() {
+  redrawEditor();
   if (currentPage() !== 'calendars') return;
   const body = document.getElementById('calendars-body');
   if (!body) return;
   const reset = (/** @type {string} */ mode) => { body.innerHTML = ''; body.dataset.mode = mode; };
   if (!app.meta) { reset('none'); body.appendChild(el('p', 'assets-coming', t('noProjectOpen'))); return; }
   if (app.calendarsError) { reset('none'); body.appendChild(el('p', 'assets-status bad', t('calsUnreadable'))); return; }
-  const cal = app.calendarSelected ? current(app.calendarSelected) : null;
-  if (cal) { reset('editor'); renderEditor(body, cal); return; }
-  app.calendarSelected = null;
   renderList(body);
+}
+
+/** The Editor's calendar editor: false when the calendar is gone (deleted, or a new one thrown away). @param {HTMLElement} host */
+function renderEditorHost(host) {
+  const cal = app.calendarSelected ? current(app.calendarSelected) : null;
+  if (!cal) { app.calendarSelected = null; return false; }
+  if (app.calendarsError) { host.appendChild(el('p', 'assets-status bad', t('calsUnreadable'))); return true; }
+  renderCalendarEditor(host, cal);
+  return true;
 }
 
 /** "Lagre" / Ctrl+S on Kalendere: the open calendar. */
@@ -428,13 +419,14 @@ export function saveOpenCalendar() {
 let keysWired = false;
 export function initCalendarsPage() {
   onRefresh(renderCalendarsPage);
+  registerEditor('calendar', renderEditorHost);
   if (!keysWired) {
     keysWired = true;
     document.addEventListener('keydown', (e) => {
-      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 's' || currentPage() !== 'calendars' || document.querySelector('dialog[open]')) return;
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 's' || currentPage() !== 'edit' || app.editorKind !== 'calendar' || document.querySelector('dialog[open]')) return;
       e.preventDefault();
       // a name being typed counts
-      const name = /** @type {HTMLInputElement | null} */ (document.querySelector('#calendars-body .ce-name'));
+      const name = /** @type {HTMLInputElement | null} */ (document.querySelector('#edit-other .ce-name'));
       if (name && document.activeElement === name) name.dispatchEvent(new Event('input'));
       saveOpenCalendar();
     }, true);

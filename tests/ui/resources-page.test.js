@@ -17,7 +17,9 @@ import { registerCompanies, projectCopy } from '../fixtures/orgs.js';
 
 /** @type {any} */ let fs;
 const page = () => /** @type {HTMLElement} */ (document.getElementById('resources-body'));
-const q = (/** @type {string} */ sel) => /** @type {HTMLElement} */ (page().querySelector(sel));
+const other = () => /** @type {HTMLElement} */ (document.getElementById('edit-other'));
+// the list is on its tab; an editor is in the Editor's content area (2.8 step 4)
+const q = (/** @type {string} */ sel) => /** @type {HTMLElement} */ (page().querySelector(sel) ?? other().querySelector(sel));
 const rows = () => /** @type {HTMLElement[]} */ ([...page().querySelectorAll('.lv-row')]);
 const names = () => rows().map((r) => r.querySelector('.lv-c-name')?.textContent);
 const click = (/** @type {HTMLElement} */ el, opts = {}) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, ...opts }));
@@ -115,7 +117,7 @@ describe('the merkevare editor', () => {
     expect(saved.map((/** @type {any} */ b) => b.name)).toEqual(['Ekspressen', 'Fjordekspressen']);
   });
 
-  it('edits name and website; Forkast throws the change away; the navigator is on the left', () => {
+  it('edits name and website in the Editor; Forkast throws the change away; it has no navigator of its own', () => {
     dbl(rows()[2]);
     const url = /** @type {HTMLInputElement} */ (q('#re-url'));
     expect(url.value).toBe('https://ex.no');
@@ -125,9 +127,9 @@ describe('the merkevare editor', () => {
     expect(q('.re-state').textContent).toBe('Ulagrede endringer');
     q('.re-discard').click();
     expect(/** @type {HTMLInputElement} */ (q('#re-url')).value).toBe('https://ex.no');
-    const wrap = q('.re-editor');
-    expect(wrap.firstElementChild?.classList.contains('re-nav')).toBe(true);
-    expect([...page().querySelectorAll('.re-nav [data-id]')].map((e) => e.textContent)).toEqual(['Eksempel Buss AS', 'Eksempel fylkeskommune', 'Ekspressen']);
+    expect(other().contains(q('.re-editor'))).toBe(true);
+    expect(app.editorKind).toBe('resource');
+    expect(document.querySelector('#edit-other .re-nav')).toBe(null);
   });
 });
 
@@ -179,10 +181,10 @@ describe('the organisation editor', () => {
     const bus = /** @type {any} */ (app.orgs.find((c) => c.operator?.id === 'NOG:Operator:bbbbbbbbbb2'));
     bus.operator = { ...bus.operator, alias: 'TST:Operator:buss', incoming: ['ABC:Operator:1', 'XYZ:Operator:7'] };
     openBus();
-    expect([...page().querySelectorAll('.re-incoming .re-chip')].map((c) => c.firstChild?.textContent)).toEqual(['ABC:Operator:1', 'XYZ:Operator:7']);
+    expect([...other().querySelectorAll('.re-incoming .re-chip')].map((c) => c.firstChild?.textContent)).toEqual(['ABC:Operator:1', 'XYZ:Operator:7']);
     expect(q('.re-incoming').textContent).toContain('Eksporteres aldri');
-    click(/** @type {HTMLElement} */ (page().querySelector('.re-incoming .re-chip-x')));
-    expect([...page().querySelectorAll('.re-incoming .re-chip')].map((c) => c.firstChild?.textContent)).toEqual(['XYZ:Operator:7']);
+    click(q('.re-incoming .re-chip-x'));
+    expect([...other().querySelectorAll('.re-incoming .re-chip')].map((c) => c.firstChild?.textContent)).toEqual(['XYZ:Operator:7']);
     expect(/** @type {HTMLButtonElement} */ (q('.re-save')).disabled).toBe(false);
     q('.re-save').click();
     await flush(); await flush();
@@ -394,7 +396,7 @@ describe('Ressurser: a vehicle\'s own data (user 2026-10-20)', () => {
     radio('nmr');
     expect(q('#re-seats')).toBeNull();
     expect(q('#re-fuelType')).toBeNull();
-    expect(page().textContent).toContain('NMR:VehicleType:');
+    expect(other().textContent).toContain('NMR:VehicleType:');
     type('re-vehicleTypeRef', 'ABC-12');
     click(q('.re-save'));
     await flush(); await flush();
@@ -411,7 +413,7 @@ describe('Ressurser: a vehicle\'s own data (user 2026-10-20)', () => {
     sw('re-isTrain', true);
     expect(q('#re-elCount')).not.toBeNull();
     type('re-elCount', '3');
-    expect(page().querySelectorAll('.re-car').length).toBe(3);
+    expect(other().querySelectorAll('.re-car').length).toBe(3);
     sw('re-el-0-passengers', false);
     expect(field('re-el-0-seats').disabled).toBe(true);
     type('re-el-1-seats', '60');
@@ -451,7 +453,7 @@ describe('Ressurser: a vehicle\'s own data (user 2026-10-20)', () => {
     app.vehicles = [];
     setPage('edit'); setPage('assets');
     click(/** @type {HTMLElement} */ (document.getElementById('rs-new-vehicle')));
-    expect(page().textContent).toMatch(/ikke kjøretøyets farge/);
+    expect(other().textContent).toMatch(/ikke kjøretøyets farge/);
   });
 
   it('will not save a wrong number', () => {

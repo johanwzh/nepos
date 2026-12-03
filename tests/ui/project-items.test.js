@@ -4,6 +4,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { loadAppMarkup } from './dom-setup.js';
 import { app } from '../../src/ui/state.js';
 import { initShell, setPage, currentPage } from '../../src/ui/shell.js';
+import { initCalendarsPage } from '../../src/ui/calendars-page.js';
+import { initResourcesPage } from '../../src/ui/resources-page.js';
 import { resetListStates } from '../../src/ui/list-view.js';
 import { projectItems, openItem } from '../../src/ui/project-items.js';
 import { projectCopy } from '../fixtures/orgs.js';
@@ -18,6 +20,7 @@ beforeEach(() => {
   resetListStates();
   loadAppMarkup();
   initShell();
+  initCalendarsPage(); initResourcesPage();
   Object.assign(app, { meta: { formatVersion: 1, name: 'T', codespace: 'TST' }, activeRoute: null, routeState: null, drafts: new Map(),
     brandings: [BRANDING], brandingsError: null, orgs: projectCopy(), orgsError: null, orgChanges: { changed: [], missing: [] },
     labels: [{ id: 'l1', name: 'Rush', colour: '#ff0000' }], labelsError: null,
@@ -103,14 +106,16 @@ describe('projectItems', () => {
 });
 
 describe('openItem', () => {
-  it('opens a calendar in the Calendars tab, a branding in Resources', () => {
+  it('opens a calendar and a branding in the Editor', () => {
     openItem(group('calendar').items.find((/** @type {any} */ i) => i.id === 'cal-n'));
     expect(app.calendarSelected).toBe('cal-n');
-    expect(currentPage()).toBe('calendars');
+    expect(currentPage()).toBe('edit');
+    expect(app.editorKind).toBe('calendar');
     setPage('edit');
     openItem(group('branding').items[0]);
     expect(app.resourceSelected).toBe('b:TST:Branding:b');
-    expect(currentPage()).toBe('assets');
+    expect(currentPage()).toBe('edit');
+    expect(app.editorKind).toBe('resource');
   });
 
   it('opens a network in its dialog', () => {

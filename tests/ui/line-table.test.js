@@ -203,10 +203,11 @@ describe('Linjer on the shared list frame', () => {
     expect(rows().filter((r) => r.classList.contains('selected'))).toHaveLength(1);
   });
 
-  it('a calendar chip opens the calendar; the calendar filter can be removed', () => {
+  it('a calendar chip opens the calendar in the Editor; the calendar filter can be removed', () => {
     setPage('lines');
     /** @type {HTMLElement} */ (rows()[0].querySelector('.lt-calchip')).click();
-    expect(currentPage()).toBe('calendars');
+    expect(currentPage()).toBe('edit');
+    expect(app.editorKind).toBe('calendar');
     expect(app.calendarSelected).toBe('cal-old');
     app.linesFilterCal = 'cal-old';
     setPage('lines');

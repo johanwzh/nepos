@@ -13,9 +13,9 @@ describe('strings', () => {
 
   it('defaults to Norwegian and switches to English', () => {
     expect(getLang()).toBe('no');
-    expect(t('tabEdit')).toBe('Rediger rutetabell');
+    expect(t('tabEdit')).toBe('Editor');
     setLang('en');
-    expect(t('tabEdit')).toBe('Edit timetable');
+    expect(t('tabEdit')).toBe('Editor');
   });
 
   it('calls function values with arguments', () => {

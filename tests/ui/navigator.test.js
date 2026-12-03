@@ -3,6 +3,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { loadAppMarkup } from './dom-setup.js';
 import { app } from '../../src/ui/state.js';
 import { initShell, refreshAll, setPage, currentPage } from '../../src/ui/shell.js';
+import { initCalendarsPage } from '../../src/ui/calendars-page.js';
+import { initResourcesPage } from '../../src/ui/resources-page.js';
 import { createMemoryFs } from '../../src/project/fs.js';
 import { t, setLang } from '../../src/i18n/strings.js';
 import { initNavigator } from '../../src/ui/navigator.js';
@@ -14,6 +16,7 @@ beforeEach(() => {
   localStorage.clear();
   loadAppMarkup();
   initShell();
+  initCalendarsPage(); initResourcesPage();
   setPage('edit');
   initNavigator();
   Object.assign(app, { meta: { formatVersion: 1, name: 'T', codespace: 'TST' }, activeRoute: null, routeState: null, drafts: new Map(),
@@ -208,13 +211,15 @@ describe('navigator: the New menu', () => {
     close();
   });
 
-  it('Calendar makes a draft and opens the Calendars tab; Branding and Label the Resources tab', () => {
+  it('Calendar, Branding and Label make a draft and open it in the Editor', () => {
     open().find((b) => b.dataset.kind === 'calendar')?.click();
-    expect(currentPage()).toBe('calendars');
+    expect(currentPage()).toBe('edit');
+    expect(app.editorKind).toBe('calendar');
     expect(app.calendarDrafts.size).toBe(1);
+    expect(document.querySelector('.nav-calendar.active')).not.toBe(null); // the navigator marks the shown item
     setPage('edit');
     open().find((b) => b.dataset.kind === 'branding')?.click();
-    expect(currentPage()).toBe('assets');
+    expect(app.editorKind).toBe('resource');
     expect([...app.resourceDrafts.keys()].some((k) => k.startsWith('b:'))).toBe(true);
     setPage('edit');
     open().find((b) => b.dataset.kind === 'label')?.click();
