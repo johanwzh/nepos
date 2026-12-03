@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { loadAppMarkup, flush } from './dom-setup.js';
 import { app } from '../../src/ui/state.js';
 import { initShell } from '../../src/ui/shell.js';
-import { initRouteList } from '../../src/ui/route-list.js';
+import { initNavigator } from '../../src/ui/navigator.js';
 import { initProjectUi, openFs } from '../../src/ui/project-ui.js';
 import { initGrid, grid, setStopOnRow, clearStopOnRow } from '../../src/ui/grid.js';
 import { initFootnoteEditor } from '../../src/ui/footnote-editor.js';
@@ -57,7 +57,7 @@ async function openProjectWith(lookup) {
 beforeEach(async () => {
   loadAppMarkup();
   initShell();
-  initRouteList();
+  initNavigator();
   await initProjectUi({ restoreLast: false });
   initGrid(); // wires the context menu of the freshly loaded markup
   if (!wired) { initFootnoteEditor(); wired = true; }

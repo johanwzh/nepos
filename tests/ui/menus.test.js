@@ -4,7 +4,7 @@ import { loadAppMarkup, flush } from './dom-setup.js';
 import { app } from '../../src/ui/state.js';
 import { initShell, setPage, currentPage } from '../../src/ui/shell.js';
 import { initCalendarsPage } from '../../src/ui/calendars-page.js';
-import { initRouteList } from '../../src/ui/route-list.js';
+import { initNavigator } from '../../src/ui/navigator.js';
 import { initProjectUi, openFs, openRecent } from '../../src/ui/project-ui.js';
 import { initGrid, grid } from '../../src/ui/grid.js';
 import { quayInfo } from '../../src/ui/quays.js';
@@ -23,7 +23,7 @@ beforeEach(async () => {
   loadAppMarkup();
   initShell();
   setPage('edit');
-  initRouteList();
+  initNavigator();
   await initProjectUi({ restoreLast: false });
   if (!wired) { initGrid(); initFootnoteEditor(); wired = true; }
   initRouteEditor();

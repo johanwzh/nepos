@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { loadAppMarkup } from './dom-setup.js';
 import { app } from '../../src/ui/state.js';
 import { initShell, refreshAll } from '../../src/ui/shell.js';
-import { initRouteList } from '../../src/ui/route-list.js';
+import { initNavigator } from '../../src/ui/navigator.js';
 import { initProjectUi, openFs } from '../../src/ui/project-ui.js';
 import { initGrid, grid } from '../../src/ui/grid.js';
 import { initFootnoteEditor } from '../../src/ui/footnote-editor.js';
@@ -20,7 +20,7 @@ const tabs = () => [...document.querySelectorAll('.ts-tab')];
 beforeEach(async () => {
   loadAppMarkup();
   initShell();
-  initRouteList();
+  initNavigator();
   await initProjectUi({ restoreLast: false });
   if (!wired) { initGrid(); initFootnoteEditor(); wired = true; }
   initRouteEditor();

@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { loadAppMarkup, flush } from './dom-setup.js';
 import { initShell, setPage, panelOpen, refreshAll, mapPinned } from '../../src/ui/shell.js';
-import { initRouteList } from '../../src/ui/route-list.js';
+import { initNavigator } from '../../src/ui/navigator.js';
 import { initProjectUi, openFs } from '../../src/ui/project-ui.js';
 import { initGrid, grid, clearGrid } from '../../src/ui/grid.js';
 import { initFootnoteEditor } from '../../src/ui/footnote-editor.js';
@@ -50,7 +50,7 @@ beforeEach(async () => {
   loadAppMarkup();
   initShell();
   setPage('edit');
-  initRouteList();
+  initNavigator();
   await initProjectUi({ restoreLast: false });
   if (!wired) { initGrid(); initFootnoteEditor(); wired = true; }
   initRouteEditor();

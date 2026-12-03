@@ -89,15 +89,21 @@
           <div id="edit-body">
             <div id="panel-nav" class="side-panel">
               <div class="panel-hdr">
-                <span class="panel-hdr-title" data-lk="panelRoutes"></span>
-                <span class="panel-close" id="close-nav" title="Alt+2">⤢</span>
+                <span class="panel-hdr-title" data-lk="navTitle"></span>
+                <span class="panel-close" id="close-nav" data-lk-title="navOpenList">⤢</span>
+              </div>
+              <div class="nav-search">
+                <label class="nav-search-cap" for="nav-search" data-lk="navSearch"></label>
+                <input type="text" id="nav-search" class="nav-search-in" placeholder="…" autocomplete="off" spellcheck="false">
               </div>
               <div class="route-list" id="route-list"></div>
+              <div class="nav-new-wrap"><button type="button" class="nav-new" id="nav-new"></button></div>
               <div class="power-tools" id="power-tools"></div>
             </div>
 
             <div class="rz-handle" id="rh-nav" data-side="nav"></div>
 
+            <div id="edit-right">
             <div id="edit-main">
               <div id="route-hdr"><span class="rh-hint" id="rh-hint"></span></div>
               <div id="kom-bar" style="display:none"></div>
@@ -145,8 +151,9 @@
                 <button id="map-strip" class="map-strip" title="Alt+M"><span data-lk="tabMap"></span></button>
               </div>
             </div>
+            <div id="edit-footer"></div>
+            </div>
           </div>
-          <div id="edit-footer"></div>
 
           <!-- Ruting (routing editor, 2026-10-31): in place of the rest of the page while it is open -->
           <div id="route-view" class="route-view"></div>

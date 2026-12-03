@@ -25,7 +25,7 @@ vi.mock('../../src/ui/map-view.js', () => ({
 const { loadAppMarkup, flush } = await import('./dom-setup.js');
 const { app } = await import('../../src/ui/state.js');
 const { initShell, refreshAll } = await import('../../src/ui/shell.js');
-const { initRouteList } = await import('../../src/ui/route-list.js');
+const { initNavigator } = await import('../../src/ui/navigator.js');
 const { initProjectUi, openFs } = await import('../../src/ui/project-ui.js');
 const { initGrid } = await import('../../src/ui/grid.js');
 const { initFootnoteEditor } = await import('../../src/ui/footnote-editor.js');
@@ -70,7 +70,7 @@ async function openWith(links) {
   loadAppMarkup();
   /** @type {any} */ (globalThis).ResizeObserver = class { observe() {} };
   initShell();
-  initRouteList();
+  initNavigator();
   initProjectUi();
   initGrid();
   initPowerTools();

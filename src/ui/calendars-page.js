@@ -24,13 +24,13 @@ import { unsavedCalendarCount, saveAllCalendars, discardAllCalendars } from './c
 const el = (tag, cls, text = '') => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
 /** @param {string} d YYYYMMDD */
 const show = (d) => `${d.slice(6, 8)}.${d.slice(4, 6)}.${d.slice(0, 4)}`;
-function today() {
+export function today() {
   const n = new Date();
   return `${n.getFullYear()}${String(n.getMonth() + 1).padStart(2, '0')}${String(n.getDate()).padStart(2, '0')}`;
 }
 
 /** The calendar as the user sees it: the unsaved draft, else the saved one. @param {string} id */
-const current = (id) => app.calendarDrafts.get(id) ?? app.calendars.find((c) => c.id === id) ?? null;
+export const current = (id) => app.calendarDrafts.get(id) ?? app.calendars.find((c) => c.id === id) ?? null;
 /** Saved calendars and new unsaved ones, sorted by name. */
 function allCalendars() {
   const list = app.calendars.map((c) => current(c.id) ?? c);
@@ -288,7 +288,7 @@ function renderList(body) {
 }
 
 /** The calendars in the order (and filter) the list shows them: the editor's navigator follows it. */
-function calendarOrder() {
+export function calendarOrder() {
   // The list's last view (filter and order); when it shows nothing that exists now (not visited yet,
   // another project), all calendars by name.
   const ids = view ? view.order().filter((id) => current(id)) : [];

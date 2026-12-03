@@ -55,6 +55,19 @@ export function byDate(cals) {
   return [...cals].sort((a, b) => first(a).localeCompare(first(b)) || a.name.localeCompare(b.name, 'nb'));
 }
 
+/**
+ * Where a calendar stands in time (navigator marker): expired = its last valid day is before today (also when it has
+ * no days), future = its first valid day is after today, otherwise current.
+ * @param {Calendar} cal @param {string} today YYYYMMDD
+ * @returns {'expired' | 'current' | 'future'}
+ */
+export function calendarState(cal, today) {
+  const r = normalizeRanges(cal.ranges);
+  if (!r.length || r[r.length - 1][1] < today) return 'expired';
+  if (r[0][0] > today) return 'future';
+  return 'current';
+}
+
 /** @param {Calendar[]} cals */
 export function unionDays(cals) {
   return [...new Set(cals.flatMap(calendarDays))].sort();

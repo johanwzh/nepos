@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { loadAppMarkup, flush } from './dom-setup.js';
 import { app } from '../../src/ui/state.js';
 import { initShell, setPage, currentPage, refreshAll } from '../../src/ui/shell.js';
-import { initRouteList } from '../../src/ui/route-list.js';
+import { initNavigator } from '../../src/ui/navigator.js';
 import { initProjectUi, openFs, closeProject, pickAndOpen } from '../../src/ui/project-ui.js';
 import { initMenus } from '../../src/ui/menus.js';
 import { createMemoryFs } from '../../src/project/fs.js';
@@ -27,7 +27,7 @@ beforeEach(async () => {
   loadAppMarkup();
   initShell();
   setPage('edit');
-  initRouteList();
+  initNavigator();
   await initProjectUi({ restoreLast: false });
   initMenus();
   app.settings.lang = 'en';
