@@ -15,7 +15,7 @@ export function newEntries() {
     { kind: 'calendar', label: t('navNewCalendar'), enabled: !app.calendarsError, run: () => newDraft() },
     { kind: 'branding', label: t('navNewBranding'), enabled: !app.brandingsError, run: () => newBrandingDraft() },
     { kind: 'vehicle', label: t('navNewVehicle'), enabled: !app.vehiclesError, run: () => newTagDraft('vehicle') },
-    { kind: 'compound', label: t('compoundAdd').replace(/^+s*/, ''), enabled: !app.vehiclesError, run: () => newTagDraft('vehicle', { vehicleKind: 'compoundTrain', trains: [{ vehicleId: '', reversed: false }] }) },
+    { kind: 'compound', label: t('compoundAdd').replace(/^\+\s*/, ''), enabled: !app.vehiclesError, run: () => newTagDraft('vehicle', { vehicleKind: 'compoundTrain', trains: [{ vehicleId: '', reversed: false }] }) },
     { kind: 'label', label: t('navNewLabel'), enabled: !app.labelsError, run: () => newTagDraft('label') },
     { kind: 'network', label: t('navNewNetwork'), enabled: true, run: () => openNetworkOrGroupDialog('net', null, { onDone: notifyLinesChanged }) },
   ];
