@@ -127,7 +127,7 @@ describe('the calendar editor', () => {
     setPage('calendars');
     toggle('20270106');
     expect(app.calendars[0].ranges).toEqual([['20270104', '20270105']]); // lines still see the saved one
-    expect(q('.ce-switch .active')?.textContent).toContain('●');
+    expect(q('.ce-switch .active .n-unsaved')).not.toBe(null);
     click('.ce-discard');
     expect(app.calendarDrafts.size).toBe(0);
     expect(day('20270106').classList.contains('on')).toBe(false);
@@ -240,7 +240,7 @@ describe('Kalendere list, unified with Linjer', () => {
     status.value = 'unsaved';
     status.dispatchEvent(new Event('change'));
     expect(names()).toEqual(['Sommer']);
-    expect(rows()[0].textContent).toContain('●');
+    expect(rows()[0].querySelector('.n-unsaved')).not.toBe(null);
   });
 
   it('deletes several at once after asking once; there is no Lagre on the list (saving is in the editor)', async () => {

@@ -6,6 +6,7 @@
 // - selection by click, Shift-click and Ctrl-click (no checkboxes); double-click or Enter edits;
 //   arrows, Shift+arrows, Ctrl+A, Delete and Ctrl+C (the rows as plain text) work as usual;
 // - the state (search, filters, sort, selection, scroll) lasts the session: a page reload resets it.
+import { unsavedState } from './components.js';
 import { t, getLang } from '../i18n/strings.js';
 import { validityBar, todayYmd } from './validity-bar.js';
 import { pick } from './selection.js';
@@ -233,7 +234,7 @@ export function createListView(root, spec) {
     if (!spec.footer) return;
     const n = spec.footer.count();
     const state = root.querySelector('.lv-foot-state');
-    if (state) state.textContent = n ? `● ${t('unsavedChanges')}` : '';
+    if (state) state.innerHTML = n ? unsavedState() : '';
     for (const sel of ['.lv-foot-save', '.lv-foot-discard']) {
       const b = /** @type {HTMLButtonElement | null} */ (root.querySelector(sel));
       if (b) b.disabled = !n;

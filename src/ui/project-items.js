@@ -8,6 +8,7 @@ import { selectRoute } from './route-editor.js';
 import { lineRows, sortLines, loadLineSort } from './line-rows.js';
 import { lineOrder } from './line-table.js';
 import { modeIconSvg } from './mode-icons.js';
+import { BRANDING_ICON, ORG_ICON, NETWORK_ICON } from './kind-icons.js';
 import { calendarState, normalizeRanges } from '../core/calendars.js';
 import { calendarOrder, current as currentCalendar, today } from './calendars-page.js';
 import { allResources, navName } from './resources-page.js';
@@ -53,7 +54,7 @@ function lineItems() {
       search: [r.label, r.publicCode, r.name, r.brand].filter(Boolean).join(' '),
       iconSvg: modeIconSvg(r.mode, r.submode),
       unsaved: r.unsaved, errors, warnings, notExported: !r.exported, active: app.activeRoute === r.code,
-      title: [r.name || r.label, r.publicCode, r.unsaved ? t('unsavedDot') : '', r.damaged ? t('statusDamaged') : '',
+      title: [r.name || r.label, r.publicCode, r.unsaved ? t('unsavedTip') : '', r.damaged ? t('statusDamaged') : '',
         problems && !r.damaged ? t('lineProblems', r.errors, r.warnings) : ''].filter(Boolean).join(' · '),
     };
   });
@@ -94,13 +95,13 @@ function resourceItems(kind) {
   return allResources().filter((r) => r.kind === kind).map((r) => {
     const name = navName(r);
     /** @type {string} */
-    let iconSvg = '';
+    let iconSvg = r.kind === 'branding' ? BRANDING_ICON : r.kind === 'org' ? ORG_ICON : '';
     if (r.kind === 'vehicle') iconSvg = modeIconSvg(/** @type {any} */ (r.tag).transportMode ?? '');
     else if (r.kind === 'label') iconSvg = `<span class="nav-swatch" style="background:${esc(r.tag.colour)}"></span>`;
     const gone = r.kind === 'org' && r.gone;
     return /** @type {Item} */ ({
       kind, id: r.id, name, search: name, iconSvg, unsaved: r.unsaved, errors: gone ? 1 : 0, warnings: 0, active: false,
-      title: [name, r.unsaved ? t('unsavedDot') : '', gone ? t('orgGone') : ''].filter(Boolean).join(' · '),
+      title: [name, r.unsaved ? t('unsavedTip') : '', gone ? t('orgGone') : ''].filter(Boolean).join(' · '),
     });
   }).sort((a, b) => byName(a.name, b.name));
 }
@@ -109,7 +110,7 @@ function resourceItems(kind) {
 function networkItems() {
   return [...allNetworks().values()].map((n) => {
     const name = n.name || n.code;
-    return /** @type {Item} */ ({ kind: 'network', id: n.id, name, search: [name, n.code].filter(Boolean).join(' '), iconSvg: '', unsaved: false, errors: 0, warnings: 0, active: false, title: name });
+    return /** @type {Item} */ ({ kind: 'network', id: n.id, name, search: [name, n.code].filter(Boolean).join(' '), iconSvg: NETWORK_ICON, unsaved: false, errors: 0, warnings: 0, active: false, title: name });
   }).sort((a, b) => byName(a.name, b.name));
 }
 

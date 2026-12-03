@@ -230,7 +230,6 @@ dialog.n2-dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
 
 .rh-save-state { border: none; background: transparent; color: var(--text-m); cursor: pointer; font-size: 12px; }
 .rh-save-state.unsaved { color: var(--accent); font-weight: 600; }
-.rl-unsaved { color: var(--accent); margin-left: auto; }
 
 /* Menu bar (plan 4e) */
 #menubar { display: flex; gap: 2px; align-items: center; }
@@ -643,7 +642,6 @@ dialog.n2-dialog { margin: auto; max-width: min(720px, calc(100vw - 48px)); }
 .lv-tag.expired, .lv-tag.none { background: var(--bg-raised); color: var(--text-m); }
 .lv-tag.draft { border: 1px dashed var(--text-f); color: var(--text-m); }
 .lv-h-sub { margin-top: 10px; }
-.lv-unsaved { color: var(--accent); }
 .lv-problems { font-size: 11px; color: #b26a00; }
 .lv-problems.bad { color: var(--g-dec-c); }
 /* The Offentlig / Eksporteres switches on the Linjer rows (2.5), saved at once */
@@ -1387,22 +1385,36 @@ details.n2-group > div.n2-issue { margin-left: 22px; opacity: .9; }
 .nav-search { flex: none; padding: 6px 10px 8px; border-bottom: 1px solid var(--border); }
 .nav-search-cap { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-m); margin-bottom: 3px; }
 .nav-search-in { width: 100%; box-sizing: border-box; padding: 3px 8px; font-size: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); }
-.nav-ghdr { display: flex; align-items: center; justify-content: space-between; margin: 6px 10px 2px; padding: 3px 0; border-bottom: 1px solid var(--border); cursor: pointer; user-select: none; }
-.nav-gname { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-m); font-weight: 600; }
-.nav-fold { border: none; background: transparent; color: var(--text-m); font-size: 9px; padding: 0 2px; cursor: pointer; }
-.nav-ghdr:hover .nav-fold { color: var(--text); }
-.nav-ic { display: inline-flex; align-items: center; flex: none; color: var(--text-m); }
-.nav-item.active .nav-ic { color: inherit; }
-.nav-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
-.nav-cal { width: 12px; height: 12px; }
 .nav-state-expired .nav-ic { color: var(--text-m); }
 .nav-state-current .nav-ic { color: var(--ok, #2e7d32); }
 .nav-state-future .nav-ic { color: var(--accent); }
-.nav-issues { font-size: 10.5px; color: var(--warn, #b26a00); line-height: 1.3; padding-left: 18px; }
 .nav-issues.has-errors { color: var(--danger, #c62828); }
-.nav-item .rl-top { color: inherit; }
 .nav-new-wrap { flex: none; padding: 6px 10px; border-top: 1px solid var(--border); }
 .nav-new { width: 100%; padding: 4px 8px; font-size: 12px; border: 1px dashed var(--border); border-radius: 999px; background: transparent; color: var(--text); cursor: pointer; }
 .nav-new:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .nav-new:disabled { opacity: .5; cursor: default; }
 .nav-new-menu button:disabled { opacity: .45; cursor: default; }
+
+/* The unsaved dot (2.8 step 3; components.js): one solid dot right after the name, everywhere */
+.n-unsaved { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-left: 6px; vertical-align: middle; }
+.ef-state .n-unsaved, .sb-item .n-unsaved { margin-left: 0; margin-right: 6px; }
+.ef-state { display: inline-flex; align-items: center; }
+
+/* The navigator as a list (2.8 step 3): a box of groups, banded headers, a fixed icon column, a fixed rhythm */
+#panel-nav { background: var(--nav-pane-bg, var(--bg-raised)); }
+#panel-nav .route-list { margin: 8px; padding: 0; background: var(--bg-raised); border: 1px solid var(--border-lt); border-radius: 4px; }
+.nav-ghdr { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 6px 0 8px; background: var(--bg-panel); border-bottom: 1px solid var(--border-lt); cursor: pointer; user-select: none; }
+.nav-gname { flex: 1; min-width: 0; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--text); font-weight: 600; }
+.nav-gcount { font-size: 11px; color: var(--text-m); }
+.nav-fold { border: none; background: transparent; color: var(--text-m); font-size: 9px; padding: 0 2px; cursor: pointer; }
+.nav-ghdr:hover .nav-fold { color: var(--text); }
+.route-item.nav-item { padding: 0 8px; border-left: 0; font-size: 12px; color: var(--text); font-weight: 400; }
+.route-item.nav-item .rl-top { min-height: 24px; gap: 6px; color: inherit; line-height: 24px; }
+.route-item.nav-item:hover { background: var(--accent-bg); }
+.route-item.nav-item.active { background: var(--accent-bg); box-shadow: inset 3px 0 0 var(--accent); color: var(--text); font-weight: 500; }
+.nav-ic { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 16px; height: 16px; color: var(--text); opacity: .8; }
+.nav-ic svg { width: 14px; height: 14px; }
+.nav-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 2px; }
+.nav-issues { height: 14px; padding-left: 22px; font-size: 10.5px; line-height: 14px; color: var(--warn, #b26a00); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-issues.has-errors { color: var(--danger, #c62828); }
+.lv-tag + .n-unsaved, .lv-cell .n-unsaved { margin-left: 4px; }

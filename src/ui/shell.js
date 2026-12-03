@@ -1,6 +1,7 @@
 // The frame around the pages: theme, language, tabs, side panels, keyboard shortcuts, status
 // bar, the empty-state placeholder, the project name popover and the message dialog.
 // Ported from Nepos 1.5.7 (nepos.html lines 2014–2066, 3407–3568, 3824–3908) and adapted.
+import { unsavedState } from './components.js';
 import { toggleDestColumns } from './dest-columns.js';
 import { toggleMarey } from './marey-view.js';
 import { app } from './state.js';
@@ -124,7 +125,7 @@ export function applyLang() {
 
 // ─── Status bar ─────────────────────────────────────────────────────────────
 function updateStatusBar() {
-  $('sb-save').textContent = app.activeRoute ? (app.dirty ? t('unsaved') : t('saved')) : '';
+  $('sb-save').innerHTML = app.activeRoute ? (app.dirty ? unsavedState() : t('saved')) : '';
 }
 
 /** The status strip's info slot (2.8: context → info). The cursor's context and a hover (a speed arc) are two layers: the hover wins. */

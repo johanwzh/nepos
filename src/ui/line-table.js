@@ -3,6 +3,7 @@
 // filters; Verktøy: + Ny linje, Rediger, Dupliser, the batch edits, Slett. Rediger (or double-click,
 // or Enter) opens the line in Rediger rutetabell. Batch edits leave the lines unsaved (§2); the Offentlig and
 // Eksporteres switches on the rows are saved at once (line-flags.js, 2.5).
+import { unsavedDot } from './components.js';
 import { app } from './state.js';
 import { $, onRefresh, onLinesChanged, showMessage, currentPage, setPage, runAction } from './shell.js';
 import { t } from '../i18n/strings.js';
@@ -66,7 +67,7 @@ function status(r) {
   const text = v === 'valid' ? t('lvValid') : v === 'future' ? t('lvFrom', day(r.days[0])) : v === 'expired' ? t('lineExpired')
     : v === 'none' ? t('calNoDates') : t('lvEndsIn', daysBetween(now, r.days[r.days.length - 1]));
   const parts = [`<span class="lv-tag ${v}">${esc(text)}</span>`];
-  if (r.unsaved) parts.push('<span class="lv-unsaved">●</span>');
+  if (r.unsaved) parts.push(unsavedDot());
   if (r.damaged) parts.push(`<span class="lv-problems bad">⚠ ${esc(t('statusDamaged'))}</span>`);
   else if (r.errors || r.warnings) parts.push(`<span class="lv-problems${r.errors ? ' bad' : ''}">⚠ ${r.errors + r.warnings}</span>`);
   return parts.join(' ');
@@ -107,7 +108,7 @@ function renderFinders(box, state, changed) {
     <select id="lt-f-mode"></select>
     <select id="lt-f-org"></select>
     <select id="lt-f-status"><option value="">${esc(t('ltAllStatus'))}</option><option value="valid">${esc(t('lvValid'))}</option><option value="future">${esc(t('lvFuture'))}</option>
-      <option value="ending">${esc(t('lvEnding'))}</option><option value="expired">${esc(t('lineExpired'))}</option><option value="problems">${esc(t('ltProblems'))}</option><option value="unsaved">${esc(t('unsavedDot'))}</option></select>
+      <option value="ending">${esc(t('lvEnding'))}</option><option value="expired">${esc(t('lineExpired'))}</option><option value="problems">${esc(t('ltProblems'))}</option><option value="unsaved">${esc(t('unsavedTip'))}</option></select>
     <select id="lt-f-exp"><option value="">${esc(t('ltExpAll'))}</option><option value="0">${esc(t('exportIn'))}</option><option value="1">${esc(t('exportOut'))}</option></select>
     <select id="lt-f-pub"><option value="">${esc(t('ltPubAll'))}</option><option value="0">${esc(t('pubOpen'))}</option><option value="1">${esc(t('pubClosed'))}</option></select>`;
   const field = (/** @type {string} */ id) => /** @type {HTMLInputElement & HTMLSelectElement} */ (box.querySelector('#' + id));
