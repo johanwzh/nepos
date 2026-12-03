@@ -11,7 +11,8 @@ import { canonicalDayCode } from '../core/day-codes.js';
 import { parseCellInput, normalizeCell } from '../core/grid-input.js';
 import { pastePlan, textBlock, dayCodeList } from '../core/paste-plan.js';
 import { noteMarks } from '../core/note-letters.js';
-import { currentPage, showMessage, addOnce } from './shell.js';
+import { currentPage, showMessage, addOnce, setStatusInfo } from './shell.js';
+import { tripFacts } from '../core/trip-facts.js';
 import { stopMark, loadQuays, quayInfo, onQuaysLoaded } from './quays.js';
 import { NSR_QUAY_PATTERN } from '../core/quays.js';
 import { openFnEditor, closeFnEditor, updateFnPreview } from './footnote-editor.js';
@@ -834,12 +835,26 @@ function completeIx(tr, tc) {
   exitIx();
 }
 
+/** The status strip's context → info: the trip column under the cursor says how many stops it serves and how long it takes. */
+function reportTripFacts() {
+  let text = '';
+  if (grid.active && !inStopCol && !inStopEdit && !inTN && !inDest && !inLB) {
+    const ci = inDC ? dcCol : ancC;
+    const col = grid.cols[ci];
+    const trip = col?.virt ? grid.cols[parentIndex(ci)] : col; // a block shows its first trip
+    const facts = trip ? tripFacts(grid, trip) : null;
+    if (facts) text = t('sbTripFacts', facts.stops, t('sbDuration', Math.floor(facts.minutes / 60), facts.minutes % 60));
+  }
+  setStatusInfo(text);
+}
+
 // ─── Render ─────────────────────────────────────────────────────────────────
 export function render() {
   if (!grid.active) return;
   clearEndMarks();
   syncBlocks();
   notifySelection(`${inDC}|${ancR},${ancC}|${endR},${endC}`);
+  reportTripFacts();
   const marks = noteMarks(grid);
   letters = marks.letters;
   if (!inDC) { inFN = false; dcSpanAt = -1; }
@@ -965,6 +980,7 @@ function update() {
   drawn = { ...was, sel, rect: rect(), ancR, ancC, linked };
   if (!moved && !changed) return;
   notifySelection(`${inDC}|${ancR},${ancC}|${endR},${endC}`);
+  reportTripFacts();
   updateFnPreview({ type: 'cell', ri: ancR, ci: ancC }, marks);
   if (changed && (differs || snapshot() !== baseline)) { differs = true; onChange(); }
   for (const fn of renderListeners) fn();

@@ -50,11 +50,16 @@ describe('lines pane, mini view', () => {
     expect(items().map((i) => i.title.split(' · ')[0])).toEqual(['Oslo - Gol', 'Ferjerute']);
   });
 
-  it('sits to the right of the timetable, the map to the left', () => {
+  it('sits left of the timetable, the map to its right, the header over both and the footer under all', () => {
     const el = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
     const before = (/** @type {string} */ a, /** @type {string} */ b) => !!(el(a).compareDocumentPosition(el(b)) & Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(before('panel-right', 'edit-main')).toBe(true); // the map
-    expect(before('edit-main', 'panel-left')).toBe(true);  // the lines
+    expect(before('panel-nav', 'edit-main')).toBe(true);   // the lines
+    expect(before('edit-sheet', 'panel-map')).toBe(true);  // the map
+    expect(el('edit-main').contains(el('route-hdr'))).toBe(true);
+    expect(el('edit-main').contains(el('panel-map'))).toBe(true);
+    expect(el('edit-main').contains(el('edit-footer'))).toBe(false);
+    expect(before('edit-body', 'edit-footer')).toBe(true);
+    expect(el('edit-footer').parentElement?.id).toBe('page-edit');
   });
 });
 

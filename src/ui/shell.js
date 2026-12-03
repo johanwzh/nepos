@@ -124,21 +124,28 @@ export function applyLang() {
 
 // ─── Status bar ─────────────────────────────────────────────────────────────
 function updateStatusBar() {
-  $('sb-proj').textContent = app.meta?.name || 'Nepos';
-  const n = app.routes.length;
-  $('sb-dot1').style.display = n ? '' : 'none';
-  $('sb-nroutes').textContent = n ? t('routesCount', n) : '';
-  $('sb-dot2').style.display = app.activeRoute ? '' : 'none';
-  $('sb-route').textContent = app.activeRoute ?? '';
   $('sb-save').textContent = app.activeRoute ? (app.dirty ? t('unsaved') : t('saved')) : '';
 }
+
+/** The status strip's info slot (2.8: context → info). The cursor's context and a hover (a speed arc) are two layers: the hover wins. */
+let ctxInfo = '', hoverInfo = '';
+function showInfo() {
+  const el = document.getElementById('sb-info');
+  if (el) el.textContent = hoverInfo || ctxInfo;
+}
+/** Say something about what the cursor is in; empty clears. @param {string} text */
+export function setStatusInfo(text) { ctxInfo = text; showInfo(); }
+/** Say something about what the mouse is over, above the cursor's info; empty goes back to it. @param {string} text */
+export function setStatusHover(text) { hoverInfo = text; showInfo(); }
 
 // ─── Project button and popover ─────────────────────────────────────────────
 /** The project as a title on the right of the top band: "Name (CODESPACE)". */
 function updateProjectButton() {
   const el = $('project-title');
   el.textContent = app.meta ? `${app.meta.name}${app.meta.name ? ' ' : ''}(${app.meta.codespace})` : '';
-  el.title = app.meta ? `${app.meta.name} · ${app.meta.codespace}` : '';
+  // The browser gives only the folder's name, never its path
+  const folder = app.meta && app.handle?.name ? `\n${t('projectFolderTip', app.handle.name)}` : '';
+  el.title = app.meta ? `${app.meta.name} · ${app.meta.codespace}${folder}` : '';
 }
 
 /** Prosjektinnstillinger → speed limits per mode (customer 2026-10-19): empty is the default. */
@@ -221,8 +228,8 @@ const MAP_WIDTH_KEY = 'nepos.mapWidth';
 const TIMETABLE_MIN = 400;
 
 const panels = {
-  left: { el: null, rz: null, w: 180, open: true },
-  right: { el: null, rz: null, w: 300, open: false },
+  nav: { el: null, rz: null, w: 180, open: true },
+  map: { el: null, rz: null, w: 300, open: false },
 };
 /** The map pinned open (user 2026-10-30): unpinned, it opens in the stop column and hides outside it. */
 let mapPin = false;
@@ -232,27 +239,27 @@ export const mapPinned = () => mapPin;
 /** Pin the map open, or unpin it. @param {boolean} on */
 export function pinMap(on) {
   mapPin = on;
-  document.getElementById('pin-right')?.classList.toggle('on', on);
+  document.getElementById('pin-map')?.classList.toggle('on', on);
 }
 
 /** Open or open-and-pin the map (Alt+M, the strip); Alt+M on a pinned map unpins and hides it. */
 function toggleMap() {
-  if (panels.right.open && mapPin) { pinMap(false); togglePanel('right'); return; }
+  if (panels.map.open && mapPin) { pinMap(false); togglePanel('map'); return; }
   pinMap(true);
-  openPanel('right');
+  openPanel('map');
 }
 
 /** The map follows the stop column while it is not pinned. @param {boolean} want */
 export function autoMap(want) {
-  if (mapPin || panels.right.open === want) return;
-  togglePanel('right');
+  if (mapPin || panels.map.open === want) return;
+  togglePanel('map');
 }
 
 /** @type {(() => void)[]} */
 const panelListeners = [];
 
-/** @param {'left' | 'right'} side */
-/** Open a side panel if it is closed. @param {'left' | 'right'} side */
+/** @param {'nav' | 'map'} side */
+/** Open a side panel if it is closed. @param {'nav' | 'map'} side */
 export function openPanel(side) {
   if (!panels[side].open) togglePanel(side);
 }
@@ -266,16 +273,16 @@ export function onPanelToggle(fn) {
   addOnce(panelListeners, fn);
 }
 
-/** @param {'left' | 'right'} side */
+/** @param {'nav' | 'map'} side */
 function applyPanel(side) {
   const p = panels[side];
   p.el.style.width = p.open ? `${p.w}px` : '0';
   p.rz.style.display = p.open ? '' : 'none';
   const strip = $('map-strip');
-  if (strip) strip.hidden = panels.right.open; // the closed map is a strip at the timetable's edge
+  if (strip) strip.hidden = panels.map.open; // the closed map is a strip at the timetable's edge
 }
 
-/** @param {'left' | 'right'} side */
+/** @param {'nav' | 'map'} side */
 
 function togglePanel(side) {
   panels[side].open = !panels[side].open;
@@ -385,45 +392,45 @@ export function initShell() {
 
   $('msg-close').addEventListener('click', () => $('msg-dlg').close());
 
-  panels.right.open = false; // the map starts closed
+  panels.map.open = false; // the map starts closed
   // The map pane keeps its width in this browser (user test 2026-10-16)
-  try { const w = Number(localStorage.getItem(MAP_WIDTH_KEY)); if (w >= 120) panels.right.w = w; } catch { /* the default */ }
-  panels.left.el = $('panel-left');
-  panels.right.el = $('panel-right');
-  panels.left.rz = $('rh-left');
-  panels.right.rz = $('rh-right');
-  applyPanel('left');
-  applyPanel('right');
-  panels.left.open = true; // the mini view is always shown (navigation spec §3.1)
-  applyPanel('left');
+  try { const w = Number(localStorage.getItem(MAP_WIDTH_KEY)); if (w >= 120) panels.map.w = w; } catch { /* the default */ }
+  panels.nav.el = $('panel-nav');
+  panels.map.el = $('panel-map');
+  panels.nav.rz = $('rh-nav');
+  panels.map.rz = $('rh-map');
+  applyPanel('nav');
+  applyPanel('map');
+  panels.nav.open = true; // the mini view is always shown (navigation spec §3.1)
+  applyPanel('nav');
   $('map-strip').addEventListener('click', () => toggleMap());
-  $('close-left').addEventListener('click', () => { if (!tabsLocked()) setPage('lines'); });
-  $('close-right').addEventListener('click', () => { pinMap(false); if (panels.right.open) togglePanel('right'); });
-  $('pin-right')?.addEventListener('click', () => pinMap(!mapPin));
+  $('close-nav').addEventListener('click', () => { if (!tabsLocked()) setPage('lines'); });
+  $('close-map').addEventListener('click', () => { pinMap(false); if (panels.map.open) togglePanel('map'); });
+  $('pin-map')?.addEventListener('click', () => pinMap(!mapPin));
 
-  /** @type {{ side: 'left' | 'right', x0: number, w0: number } | null} */
+  /** @type {{ side: 'nav' | 'map', x0: number, w0: number } | null} */
   let drag = null;
   document.querySelectorAll('.rz-handle').forEach((h) => {
     h.addEventListener('mousedown', (e) => {
       e.preventDefault();
-      const side = /** @type {'left' | 'right'} */ (/** @type {HTMLElement} */ (h).dataset.side);
+      const side = /** @type {'nav' | 'map'} */ (/** @type {HTMLElement} */ (h).dataset.side);
       drag = { side, x0: /** @type {MouseEvent} */ (e).clientX, w0: panels[side].w };
       h.classList.add('active');
     });
   });
   document.addEventListener('mousemove', (e) => {
     if (!drag) return;
-    // The map panel ('right') sits left of the timetable, the lines panel ('left') to its right.
-    const dx = drag.side === 'right' ? e.clientX - drag.x0 : drag.x0 - e.clientX;
+    // The map panel sits right of the sheet (dragging left widens it), the navigator left of it (dragging right widens it).
+    const dx = drag.side === 'map' ? drag.x0 - e.clientX : e.clientX - drag.x0;
     // The map may take most of the window (seeing more of it matters), leaving room for the timetable
-    const max = drag.side === 'right' ? Math.max(480, window.innerWidth - TIMETABLE_MIN) : 480;
+    const max = drag.side === 'map' ? Math.max(480, window.innerWidth - TIMETABLE_MIN - panels.nav.w) : 480;
     panels[drag.side].w = Math.max(120, Math.min(max, drag.w0 + dx));
     panels[drag.side].el.style.width = `${panels[drag.side].w}px`;
   });
   document.addEventListener('mouseup', () => {
     if (!drag) return;
     $(`rh-${drag.side}`).classList.remove('active');
-    if (drag.side === 'right') { try { localStorage.setItem(MAP_WIDTH_KEY, String(panels.right.w)); } catch { /* not remembered */ } }
+    if (drag.side === 'map') { try { localStorage.setItem(MAP_WIDTH_KEY, String(panels.map.w)); } catch { /* not remembered */ } }
     drag = null;
   });
 

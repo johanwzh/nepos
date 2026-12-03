@@ -89,11 +89,11 @@ beforeEach(async () => {
 describe('the stop search window (stop picking 2)', () => {
   it('typing in a stop cell opens the window at the cell; the map pane stays as it was', async () => {
     selectStopCell(1);
-    const before = panelOpen('right');
+    const before = panelOpen('map');
     press('G');
     expect(box()).not.toBeNull();
     expect(input().value).toBe('G');
-    expect(panelOpen('right')).toBe(before);
+    expect(panelOpen('map')).toBe(before);
     expect(box().textContent).toContain('2'); // "… row 2"
   });
 
@@ -142,12 +142,12 @@ describe('the stop search window (stop picking 2)', () => {
 
   it('Enter (or F2) on a stop opens the search with its name, not a free-text name; the map stays (user 2026-10-30)', () => {
     selectStopCell(0);
-    const open = panelOpen('right');
+    const open = panelOpen('map');
     press('Enter');
     expect(document.querySelector('.g-stop-input')).toBeNull();
     expect(input().value).toBe('Jernbanetorget');
     expect(input().selectionStart).toBe(0); // all selected: typing replaces it
-    expect(panelOpen('right')).toBe(open);
+    expect(panelOpen('map')).toBe(open);
     key('Escape');
     selectStopCell(0);
     press('F2');

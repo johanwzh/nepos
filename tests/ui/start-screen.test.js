@@ -144,7 +144,7 @@ describe('tabs without a project', () => {
   });
 
   it('keep the panel button on the start screen from jumping to the lines page', () => {
-    byId('close-left').click();
+    byId('close-nav').click();
     expect(currentPage()).toBe('edit');
   });
 });

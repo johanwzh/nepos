@@ -115,7 +115,7 @@ describe('the merkevare editor', () => {
     expect(saved.map((/** @type {any} */ b) => b.name)).toEqual(['Ekspressen', 'Fjordekspressen']);
   });
 
-  it('edits name and website; Forkast throws the change away; the navigator is on the right', () => {
+  it('edits name and website; Forkast throws the change away; the navigator is on the left', () => {
     dbl(rows()[2]);
     const url = /** @type {HTMLInputElement} */ (q('#re-url'));
     expect(url.value).toBe('https://ex.no');
@@ -125,7 +125,7 @@ describe('the merkevare editor', () => {
     q('.re-discard').click();
     expect(/** @type {HTMLInputElement} */ (q('#re-url')).value).toBe('https://ex.no');
     const wrap = q('.re-editor');
-    expect(wrap.lastElementChild?.classList.contains('re-nav')).toBe(true);
+    expect(wrap.firstElementChild?.classList.contains('re-nav')).toBe(true);
     expect([...page().querySelectorAll('.re-nav [data-id]')].map((e) => e.textContent)).toEqual(['Eksempel Buss AS', 'Eksempel fylkeskommune', 'Ekspressen']);
   });
 });

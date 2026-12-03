@@ -119,6 +119,14 @@ function nameMenu(e, make) {
   b.textContent = t('routeNameFromStops');
   b.addEventListener('mousedown', (ev) => { ev.preventDefault(); ev.stopPropagation(); menu.remove(); make(); });
   menu.appendChild(b);
+  // The line's ID (its file name): small, until the top of the timetable is redesigned (2.8 part E)
+  const copy = document.createElement('button');
+  copy.textContent = t('copyLineId');
+  copy.addEventListener('mousedown', (ev) => {
+    ev.preventDefault(); ev.stopPropagation(); menu.remove();
+    if (app.activeRoute) navigator.clipboard?.writeText(app.activeRoute).catch(() => {});
+  });
+  menu.appendChild(copy);
   document.body.appendChild(menu);
   placeMenu(menu, e.clientX, e.clientY);
   setTimeout(() => document.addEventListener('mousedown', () => menu.remove(), { once: true }), 0);
