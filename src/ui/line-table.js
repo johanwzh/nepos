@@ -250,7 +250,6 @@ export function lineGroup() {
     renderFinders,
     matches,
     tools: [
-      { id: 'lt-new', label: () => t('ltNewLine'), run: () => { void newRoute().then(() => setPage('edit')); } },
       { id: 'lt-edit', label: () => t('lvEdit'), enabled: (sel) => sel.length === 1, run: (sel) => editLine(sel[0]) },
       { id: 'lt-dup', label: () => t('ltDuplicate'), enabled: (sel) => sel.length > 0, run: async (sel) => { const made = await duplicateLines(sel); if (made.length) listSelect('line', made); render(); } },
       { id: 'lt-del', label: () => t('ltDelete'), danger: true, enabled: (sel) => sel.length > 0, run: async (sel) => { await deleteLines(sel); dropLinesFromGroups(sel.filter((c) => !app.routes.some((r) => r.code === c))); render(); } },

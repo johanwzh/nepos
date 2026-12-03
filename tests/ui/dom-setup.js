@@ -19,3 +19,9 @@ export function loadAppMarkup() {
 
 /** Let pending promise callbacks (file writes) finish. */
 export const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** Make a new item from the Lists tab: its "+ New" button, then the kind in the menu. @param {string} kind */
+export function newVia(kind) {
+  /** @type {HTMLElement} */ (document.getElementById('lv-new')).click();
+  /** @type {HTMLElement} */ (document.querySelector(`.nav-new-menu [data-kind="${kind}"]`)).click();
+}

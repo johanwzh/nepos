@@ -292,7 +292,7 @@ function searchHit(spec, row, q) {
 
 /**
  * @param {HTMLElement} root
- * @param {{ id: string, groups: ListGroup[], footer: GroupedFooter, notice?: () => string }} cfg
+ * @param {{ id: string, groups: ListGroup[], footer: GroupedFooter, notice?: () => string, onNew?: (btn: HTMLElement) => void }} cfg
  */
 export function createGroupedListView(root, cfg) {
   if (!groupedStates.has(cfg.id)) groupedStates.set(cfg.id, { query: '', current: cfg.groups[0].kind, scroll: 0, groups: new Map() });
@@ -409,6 +409,14 @@ export function createGroupedListView(root, cfg) {
     g.spec.renderFinders?.(finders, gs(g.kind).finder, () => { vs.scroll = 0; render(); });
     const toolbox = /** @type {HTMLElement} */ (root.querySelector('.lv-toolbox'));
     toolbox.innerHTML = '';
+    if (cfg.onNew) { // New, whatever the group: the navigator's menu
+      const n = document.createElement('button');
+      n.id = 'lv-new';
+      n.className = 'lv-tool';
+      n.textContent = `+ ${t('navNew')}`;
+      n.addEventListener('click', () => cfg.onNew?.(n));
+      toolbox.appendChild(n);
+    }
     for (const tool of g.spec.tools) {
       const b = document.createElement('button');
       b.id = tool.id;

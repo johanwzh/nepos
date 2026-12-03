@@ -3,7 +3,7 @@
 // each opens its own editor (merkevare: every field; organisation: only the export alias), with the
 // navigator on the right. The organisation register's status lives in Prosjektinnstillinger.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { loadAppMarkup, flush } from './dom-setup.js';
+import { loadAppMarkup, flush, newVia } from './dom-setup.js';
 import { app } from '../../src/ui/state.js';
 import { initShell, setPage, openProjectSettings, refreshAll } from '../../src/ui/shell.js';
 import { initResourcesPage } from '../../src/ui/resources-page.js';
@@ -105,7 +105,7 @@ describe('Ressurser: merkevarer and organisations in one list', () => {
 
 describe('the merkevare editor', () => {
   it('"+ Ny merkevare" opens an unsaved one; Lagre writes it once it has a name', async () => {
-    openList('branding'); q('#rs-new').click();
+    newVia('branding');
     expect(q('.re-editor')).not.toBeNull();
     const name = /** @type {HTMLInputElement} */ (q('#re-name'));
     expect(/** @type {HTMLButtonElement} */ (q('.re-save')).disabled).toBe(true);
@@ -136,7 +136,7 @@ describe('the merkevare editor', () => {
 describe('saving everything', () => {
   it('Ctrl+Shift+S saves the unsaved resources too', async () => {
     initMenus();
-    openList('branding'); q('#rs-new').click();
+    newVia('branding');
     const name = /** @type {HTMLInputElement} */ (q('#re-name'));
     name.value = 'Kystbussen';
     name.dispatchEvent(new Event('input'));
@@ -232,7 +232,7 @@ describe('Ressurser: labels (62)', () => {
   it('makes a label with a name and a colour, and saves it to data/labels.json', async () => {
     app.labels = [];
     setPage('edit'); setPage('lists');
-    openList('label'); click(/** @type {HTMLElement} */ (document.getElementById('rs-new-label')));
+    newVia('label');
     const name = /** @type {HTMLInputElement} */ (q('#re-name'));
     name.value = 'Rush';
     name.dispatchEvent(new Event('input'));
@@ -258,7 +258,7 @@ describe('Ressurser: labels (62)', () => {
   it('refuses a second label with the same name', () => {
     app.labels = [{ id: 'l1', name: 'Normal', colour: '#2e8b57' }];
     setPage('edit'); setPage('lists');
-    openList('label'); click(/** @type {HTMLElement} */ (document.getElementById('rs-new-label')));
+    newVia('label');
     const name = /** @type {HTMLInputElement} */ (q('#re-name'));
     name.value = 'Normal';
     name.dispatchEvent(new Event('input'));
@@ -283,7 +283,7 @@ describe('Ressurser: labels, review fixes', () => {
     setPage('edit'); setPage('lists');
     for (let i = 0; i < 2; i++) {
       app.resourceSelected = null; setPage('edit'); setPage('lists'); // back to the list
-      openList('label'); click(/** @type {HTMLElement} */ (document.getElementById('rs-new-label')));
+      newVia('label');
       const name = /** @type {HTMLInputElement} */ (q('#re-name'));
       name.value = 'Rush';
       name.dispatchEvent(new Event('input'));
@@ -296,7 +296,7 @@ describe('Ressurser: labels, review fixes', () => {
   it('refuses ; in a label name (ERN fields are separated by ;)', () => {
     app.labels = [];
     setPage('edit'); setPage('lists');
-    openList('label'); click(/** @type {HTMLElement} */ (document.getElementById('rs-new-label')));
+    newVia('label');
     const name = /** @type {HTMLInputElement} */ (q('#re-name'));
     name.value = 'A;B';
     name.dispatchEvent(new Event('input'));
@@ -308,7 +308,7 @@ describe('Ressurser: vehicles (user 2026-10-20)', () => {
   it('makes a vehicle with a name and a colour, and saves it to data/vehicles.json', async () => {
     app.vehicles = [];
     setPage('edit'); setPage('lists');
-    openList('vehicle'); click(/** @type {HTMLElement} */ (document.getElementById('rs-new-vehicle')));
+    newVia('vehicle');
     expect(q('.re-title').textContent).toMatch(/^Kjøretøy/);
     const name = /** @type {HTMLInputElement} */ (q('#re-name'));
     name.value = 'Buss 7';
@@ -335,7 +335,7 @@ describe('Ressurser: vehicles (user 2026-10-20)', () => {
     app.labels = [{ id: 'l1', name: 'Buss 7', colour: '#2e8b57' }];
     app.vehicles = [{ id: 'v1', name: 'Buss 12', colour: '#2f6fb5' }];
     setPage('edit'); setPage('lists');
-    openList('vehicle'); click(/** @type {HTMLElement} */ (document.getElementById('rs-new-vehicle')));
+    newVia('vehicle');
     const name = /** @type {HTMLInputElement} */ (q('#re-name'));
     name.value = 'Buss 7';
     name.dispatchEvent(new Event('input'));
@@ -365,7 +365,7 @@ describe('Ressurser: a vehicle\'s own data (user 2026-10-20)', () => {
   it('saves short code, mode, fuel, low floor, seats, size and weight', async () => {
     app.vehicles = [];
     setPage('edit'); setPage('lists');
-    openList('vehicle'); click(/** @type {HTMLElement} */ (document.getElementById('rs-new-vehicle')));
+    newVia('vehicle');
     type('re-name', 'Buss 7');
     type('re-shortCode', 'B7');
     type('re-transportMode', 'bus');
@@ -387,7 +387,7 @@ describe('Ressurser: a vehicle\'s own data (user 2026-10-20)', () => {
 
   const radio = (/** @type {string} */ v) => { const r = field('re-source-' + v); r.checked = true; r.dispatchEvent(new Event('change')); };
   const sw = (/** @type {string} */ id, /** @type {boolean} */ on) => { const f = field(id); f.checked = on; f.dispatchEvent(new Event('change')); };
-  const newVeh = () => { app.vehicles = []; setPage('edit'); setPage('lists'); openList('vehicle'); click(/** @type {HTMLElement} */ (document.getElementById('rs-new-vehicle'))); };
+  const newVeh = () => { app.vehicles = []; setPage('edit'); setPage('lists'); newVia('vehicle'); };
 
   it('a register vehicle (NMR) shows only the reference; the hidden fields keep their values (108)', async () => {
     newVeh();
@@ -435,7 +435,7 @@ describe('Ressurser: a vehicle\'s own data (user 2026-10-20)', () => {
     const train = (/** @type {string} */ id, /** @type {string} */ name) => /** @type {any} */ ({ id, name, colour: '#000', transportMode: 'rail', isTrain: true, elements: [{ id: 'e' + id }] });
     app.vehicles = [train('t1', 'Tog A'), train('t2', 'Tog B')];
     setPage('edit'); setPage('lists');
-    openList('vehicle'); click(/** @type {HTMLElement} */ (document.getElementById('rs-new-compound')));
+    newVia('compound');
     type('re-name', 'A+B');
     type('re-ctCount', '2');
     type('re-ct-0-train', 't1');
@@ -453,14 +453,14 @@ describe('Ressurser: a vehicle\'s own data (user 2026-10-20)', () => {
   it('says the colour is the timetable label\'s, not the vehicle\'s', () => {
     app.vehicles = [];
     setPage('edit'); setPage('lists');
-    openList('vehicle'); click(/** @type {HTMLElement} */ (document.getElementById('rs-new-vehicle')));
+    newVia('vehicle');
     expect(other().textContent).toMatch(/ikke kjøretøyets farge/);
   });
 
   it('will not save a wrong number', () => {
     app.vehicles = [];
     setPage('edit'); setPage('lists');
-    openList('vehicle'); click(/** @type {HTMLElement} */ (document.getElementById('rs-new-vehicle')));
+    newVia('vehicle');
     type('re-name', 'Buss 7');
     type('re-seats', '4.5');
     expect(field('re-seats').classList.contains('invalid')).toBe(true);
@@ -481,7 +481,7 @@ describe('Ressurser: Ctrl+S (user 2026-10-21)', () => {
   it('saves the open vehicle', async () => {
     app.vehicles = [];
     setPage('edit'); setPage('lists');
-    openList('vehicle'); click(/** @type {HTMLElement} */ (document.getElementById('rs-new-vehicle')));
+    newVia('vehicle');
     const name = /** @type {HTMLInputElement} */ (q('#re-name'));
     name.value = 'Buss 7';
     name.dispatchEvent(new Event('input'));

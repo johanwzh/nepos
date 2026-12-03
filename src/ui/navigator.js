@@ -13,6 +13,7 @@ import { openNetworkOrGroupDialog } from './networks.js';
 import { unsavedDot } from './components.js';
 import { onEditorShown } from './editor-host.js';
 import { openList } from './lists-page.js';
+import { toggleNewMenu } from './new-menu.js';
 
 /** @typedef {import('./project-items.js').Item} Item @typedef {import('./project-items.js').ItemKind} ItemKind */
 
@@ -94,42 +95,6 @@ function rowEl(item) {
   return div;
 }
 
-// ─── The New menu ────────────────────────────────────────────────────────────
-/** @returns {{ kind: string, label: string, enabled: boolean, run: () => void }[]} */
-function newEntries() {
-  return [
-    { kind: 'line', label: t('navNewLine'), enabled: true, run: () => { void newRoute(); } },
-    { kind: 'calendar', label: t('navNewCalendar'), enabled: !app.calendarsError, run: () => newDraft() },
-    { kind: 'branding', label: t('navNewBranding'), enabled: !app.brandingsError, run: () => newBrandingDraft() },
-    { kind: 'vehicle', label: t('navNewVehicle'), enabled: !app.vehiclesError, run: () => newTagDraft('vehicle') },
-    { kind: 'label', label: t('navNewLabel'), enabled: !app.labelsError, run: () => newTagDraft('label') },
-    { kind: 'network', label: t('navNewNetwork'), enabled: true, run: () => openNetworkOrGroupDialog('net', null, { onDone: notifyLinesChanged }) },
-  ];
-}
-
-function closeNewMenu() { document.querySelector('.nav-new-menu')?.remove(); }
-
-function toggleNewMenu() {
-  if (document.querySelector('.nav-new-menu')) { closeNewMenu(); return; }
-  const btn = $('nav-new');
-  if (!app.meta) return;
-  const menu = document.createElement('div');
-  menu.className = 'map-ctx nav-new-menu';
-  for (const e of newEntries()) {
-    const b = document.createElement('button');
-    b.textContent = e.label;
-    b.dataset.kind = e.kind;
-    b.disabled = !e.enabled;
-    b.addEventListener('click', () => { closeNewMenu(); e.run(); });
-    menu.appendChild(b);
-  }
-  document.body.appendChild(menu);
-  // above the button: the button sits at the bottom of the pane
-  const r = btn.getBoundingClientRect();
-  menu.style.left = `${Math.round(r.left)}px`;
-  menu.style.top = `${Math.max(8, Math.round(r.top - menu.offsetHeight - 2))}px`;
-  setTimeout(() => document.addEventListener('mousedown', (ev) => { if (!menu.contains(/** @type {Node} */ (ev.target))) menu.remove(); }, { once: true }), 0);
-}
 
 export function initNavigator() {
   onRefresh(renderNavigator);
@@ -157,5 +122,5 @@ export function initNavigator() {
     });
   }
   const btn = document.getElementById('nav-new');
-  if (btn && !btn.dataset.wired) { btn.dataset.wired = '1'; btn.addEventListener('click', toggleNewMenu); }
+  if (btn && !btn.dataset.wired) { btn.dataset.wired = '1'; btn.addEventListener('click', () => toggleNewMenu(btn)); }
 }

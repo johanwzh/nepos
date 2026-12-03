@@ -2,7 +2,7 @@
 // Kalendere (calendars page spec, part A): a tab of its own with a list of calendars, and an editor
 // with a switcher, a run of months, and save/discard like lines.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { loadAppMarkup, flush } from './dom-setup.js';
+import { loadAppMarkup, flush, newVia } from './dom-setup.js';
 import { app } from '../../src/ui/state.js';
 import { initShell, setPage, currentPage } from '../../src/ui/shell.js';
 import { showInEditor, renderEditorContent } from '../../src/ui/editor-host.js';
@@ -116,7 +116,7 @@ describe('the calendar editor', () => {
   });
 
   it('opens an empty calendar at the current month', () => {
-    click('#cl-new');
+    newVia('calendar');
     expect(titles()[0]).toContain('Oktober 2026');
     expect(q('.ce-span').textContent).toBe('Ingen datoer');
   });
@@ -139,7 +139,7 @@ describe('the calendar editor', () => {
   });
 
   it('a new calendar is unsaved until it has a name and is saved', async () => {
-    click('#cl-new');
+    newVia('calendar');
     expect(/** @type {HTMLButtonElement} */ (q('.ce-save')).disabled).toBe(true);
     const name = /** @type {HTMLInputElement} */ (q('.ce-name'));
     name.value = 'Sommer';
@@ -274,7 +274,7 @@ describe('Kalendere list, unified with Linjer', () => {
   it('with no calendars: a hint and "+ Ny kalender"', () => {
     openList('calendar');
     expect(page().textContent).toContain('Ingen kalendere ennå');
-    expect(q('#cl-new')).not.toBeNull();
+    expect(q('#lv-new')).not.toBeNull();
   });
 });
 

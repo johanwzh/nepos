@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { loadAppMarkup } from './dom-setup.js';
+import { loadAppMarkup, newVia } from './dom-setup.js';
 import { app } from '../../src/ui/state.js';
 import { initShell, setPage, refreshAll, currentPage } from '../../src/ui/shell.js';
 import { initNavigator } from '../../src/ui/navigator.js';
@@ -231,7 +231,7 @@ describe('Linjer on the shared list frame', () => {
 
   it('"+ Ny linje" opens the new line in the timetable', async () => {
     setPage('lists');
-    btn('lt-new').click();
+    newVia('line');
     await new Promise((r) => setTimeout(r, 0));
     await new Promise((r) => setTimeout(r, 0));
     expect(app.routes).toHaveLength(4);

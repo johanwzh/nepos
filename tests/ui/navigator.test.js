@@ -207,7 +207,7 @@ describe('navigator: the New menu', () => {
     expect(!!(el('route-list').compareDocumentPosition(el('nav-new')) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
     expect(!!(el('nav-new').compareDocumentPosition(el('power-tools')) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
     expect(el('nav-new').textContent).toBe('Ny');
-    expect(open().map((b) => b.dataset.kind)).toEqual(['line', 'calendar', 'branding', 'vehicle', 'label', 'network']);
+    expect(open().map((b) => b.dataset.kind)).toEqual(['line', 'calendar', 'branding', 'vehicle', 'compound', 'label', 'network']);
     close();
   });
 

@@ -4,6 +4,7 @@
 import { app } from './state.js';
 import { $, onRefresh, onLinesChanged, setPage, currentPage } from './shell.js';
 import { t } from '../i18n/strings.js';
+import { toggleNewMenu } from './new-menu.js';
 import { createGroupedListView } from './list-view.js';
 import { lineGroup } from './line-table.js';
 import { calendarGroup } from './calendars-page.js';
@@ -52,7 +53,6 @@ function networkGroup() {
       ],
       search: (n) => [n.name, n.code, authorityName(n.authorityId)],
       tools: [
-        { id: 'nw-new', label: () => t('ntNewNetwork'), run: () => openNetworkOrGroupDialog('net', null, { onDone: () => renderLists() }) },
         { id: 'nw-edit', label: () => t('lvEdit'), enabled: (sel) => sel.length === 1, run: (sel) => editNetwork(sel[0]) },
         { id: 'nw-del', label: () => t('ltDelete'), danger: true, enabled: (sel) => sel.length > 0, run: deleteNetworks },
       ],
@@ -112,6 +112,7 @@ export function initListsPage() {
   view = createGroupedListView(el, {
     id: 'lists',
     groups: groups(),
+    onNew: (btn) => toggleNewMenu(btn, 'below'),
     notice: () => [app.orgsError ? t('orgsUnreadable') : '', app.brandingsError ? t('brandsUnreadable') : '', app.calendarsError ? t('calsUnreadable') : ''].filter(Boolean).join(' '),
     footer: {
       count: unsavedAll,

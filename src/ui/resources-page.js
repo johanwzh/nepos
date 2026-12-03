@@ -366,17 +366,12 @@ export function resourceGroups() {
   };
   const byType = (/** @type {Resource} */ r, /** @type {Record<string, any>} */ st) => !st['rs-f-type'] || typeKey(r) === st['rs-f-type'];
   return [
-    { kind: 'branding', title: () => t('navGBranding'), spec: resourceSpec('brandings', (r) => r.kind === 'branding',
-      [{ id: 'rs-new', label: () => t('brandAdd'), enabled: () => !app.brandingsError, run: () => newBrandingDraft() }]) },
-    { kind: 'vehicle', title: () => t('navGVehicle'), spec: resourceSpec('vehicles', isVehicle, [
-      { id: 'rs-new-vehicle', label: () => t('vehicleAdd'), enabled: () => !app.vehiclesError, run: () => newTagDraft('vehicle') },
-      { id: 'rs-new-compound', label: () => t('compoundAdd'), enabled: () => !app.vehiclesError, run: () => newTagDraft('vehicle', { vehicleKind: 'compoundTrain', trains: [{ vehicleId: '', reversed: false }] }) },
-    ], { type: true, finder: vehicleFinder, matches: byType }) },
+    { kind: 'branding', title: () => t('navGBranding'), spec: resourceSpec('brandings', (r) => r.kind === 'branding', []) },
+    { kind: 'vehicle', title: () => t('navGVehicle'), spec: resourceSpec('vehicles', isVehicle, [], { type: true, finder: vehicleFinder, matches: byType }) },
     { kind: 'org', title: () => t('navGOrg'), spec: resourceSpec('orgs', (r) => r.kind === 'org', [
       { id: 'rs-refresh', label: () => t('rsRefresh'), enabled: () => app.orgRegisterStatus !== 'loading', run: () => { void refreshRegister(); } },
     ], { type: true, finder: orgFinder, matches: byType }) },
-    { kind: 'label', title: () => t('navGLabel'), spec: resourceSpec('labels', (r) => r.kind === 'label',
-      [{ id: 'rs-new-label', label: () => t('labelAdd'), enabled: () => !app.labelsError, run: () => newTagDraft('label') }]) },
+    { kind: 'label', title: () => t('navGLabel'), spec: resourceSpec('labels', (r) => r.kind === 'label', []) },
   ];
 }
 

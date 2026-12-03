@@ -244,7 +244,6 @@ export function calendarGroup() {
       return !f || validityOf(r.days, today()) === f;
     },
     tools: [
-      { id: 'cl-new', label: () => t('calAdd'), run: () => newDraft() },
       { id: 'cl-edit', label: () => t('lvEdit'), enabled: (sel) => sel.length === 1, run: (sel) => open(sel[0]) },
       { id: 'cl-dup', label: () => t('calDuplicate'), enabled: (sel) => sel.length > 0, run: (sel) => {
         const made = sel.map(current).filter(Boolean).map((c) => {
