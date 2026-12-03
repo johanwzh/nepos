@@ -118,7 +118,7 @@ function drawPicker() {
 /** Draw the selected trip, or the picker. Never touches the grid. */
 function update() {
   scheduled = false;
-  if (!panelOpen('right') || currentPage() !== 'edit') return;
+  if (!panelOpen('map') || currentPage() !== 'edit') return;
   ensureMap();
   const v = /** @type {import('./map-view.js').MapView} */ (view);
   v.resize(); // only when the size changed (map-view): a real resize repaints and fires move events (final review I6)
@@ -204,7 +204,7 @@ export function initMapPanel() {
   setPickerMap({
     show: () => schedule(),
     onPick: (fn) => { onPick = fn; },
-    view: () => (view && panelOpen('right') ? view.view() : null),
+    view: () => (view && panelOpen('map') ? view.view() : null),
     onViewChange: (fn) => { viewListeners.push(fn); },
     zoomTo: (lat, lon, zoom) => { ensureMap(); view?.setView(lon, lat, zoom); },
   });

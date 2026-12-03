@@ -607,7 +607,7 @@ function renderEditor(body, r) {
   const wrap = el('div', 're-editor');
   const main = el('div', 're-main');
   if (r.kind === 'branding') brandingForm(main, r); else if (isTag(r)) tagForm(main, r); else orgForm(main, r);
-  wrap.append(main, navigator(r));
+  wrap.append(navigator(r), main);
   body.appendChild(wrap);
 }
 

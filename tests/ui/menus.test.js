@@ -187,6 +187,19 @@ describe('project settings and title', () => {
     expect(document.getElementById('project-title')?.textContent).toBe('Test (TST)');
   });
 
+  it('says in the tooltip where the data is: name · codespace, then the folder name (never a path)', async () => {
+    const { app } = await import('../../src/ui/state.js');
+    const { refreshAll } = await import('../../src/ui/shell.js');
+    const was = app.handle;
+    app.handle = /** @type {any} */ ({ name: 'MinMappe' });
+    refreshAll();
+    expect(document.getElementById('project-title')?.title).toBe('Test · TST\nMappe: MinMappe');
+    app.handle = null;
+    refreshAll();
+    expect(document.getElementById('project-title')?.title).toBe('Test · TST');
+    app.handle = was;
+  });
+
   it("sets the project's speed limits in Prosjektinnstillinger (customer 2026-10-19)", async () => {
     openMenu(0);
     item('Prosjektinnstillinger…').click();

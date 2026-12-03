@@ -72,17 +72,17 @@ describe('keys', () => {
 
   it('has no map tab: the map belongs to the timetable, with a strip to open it and Alt+M', () => {
     expect(document.getElementById('tab-map')).toBeNull();
-    expect(panelOpen('right')).toBe(false);
+    expect(panelOpen('map')).toBe(false);
     const strip = /** @type {HTMLElement} */ (document.getElementById('map-strip'));
     expect(strip.hidden).toBe(false);
     strip.click();
-    expect(panelOpen('right')).toBe(true);
+    expect(panelOpen('map')).toBe(true);
     expect(strip.hidden).toBe(true);
     key('m', { altKey: true });
-    expect(panelOpen('right')).toBe(false);
+    expect(panelOpen('map')).toBe(false);
     key('3', { altKey: true });
     key('m', { altKey: true });             // only on the timetable page
-    expect(panelOpen('right')).toBe(false);
+    expect(panelOpen('map')).toBe(false);
   });
 
   it('does not switch views while a dialog is open', () => {

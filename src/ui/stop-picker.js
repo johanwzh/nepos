@@ -161,7 +161,7 @@ export function setRecording(on) {
   if (on && (!grid.active || grid.readOnly)) { setTool(''); return; } // the tool must not stay on where it cannot work
   state.recording = on;
   recorded = [];
-  if (on) openPanel('right');
+  if (on) openPanel('map');
   render();
   onViewChange(); // browse with the recording rules (no row needed, Quays from zoom 15)
 }

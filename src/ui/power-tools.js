@@ -125,9 +125,10 @@ export function jogStep(dir) {
 function placeAbove() {
   const cal = document.getElementById('cal-bar')?.getBoundingClientRect();
   const main = document.getElementById('edit-main')?.getBoundingClientRect();
-  if (!cal || !main || !main.width) return { dial: 64 };
+  const sheet = document.getElementById('edit-sheet')?.getBoundingClientRect() ?? main; // centred over the sheet, not the map
+  if (!cal || !main || !sheet || !sheet.width) return { dial: 64 };
   const height = 92, width = 420;
-  return { dial: 64, height, top: Math.max(Math.round(main.top) + 4, Math.round(cal.top - height - 4)), left: Math.round(main.left + main.width / 2 - width / 2) };
+  return { dial: 64, height, top: Math.max(Math.round(main.top) + 4, Math.round(cal.top - height - 4)), left: Math.round(sheet.left + sheet.width / 2 - width / 2) };
 }
 
 /** Turn a tool on ('' turns all off). @param {ToolName} name */

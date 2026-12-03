@@ -311,6 +311,38 @@ describe('the line name (user test 2026-10-16)', () => {
     expect(name().value).toBe(app.routeState.routeName);
     expect(app.dirty).toBe(true);
   });
+
+  it('also offers Copy line ID, which copies the file name (the UUID) to the clipboard', async () => {
+    await selectRoute('20');
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    name().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
+    const items = [...document.querySelectorAll('.map-ctx button')];
+    expect(items.map((b) => b.textContent)).toEqual(['Lag navn fra rutetabellen', 'Kopier linje-ID']);
+    items[1].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    expect(writeText).toHaveBeenCalledWith('20');
+    expect(document.querySelector('.map-ctx')).toBeNull();
+  });
+});
+
+describe('the status strip (2.8): context → info', () => {
+  const info = () => document.getElementById('sb-info')?.textContent;
+
+  it('shows the stops and duration of the trip column under the cursor, and no project, line count or ID', async () => {
+    await selectRoute('20');
+    expect(info()).toMatch(/^\d+ stopp · (\d+ t )?\d+ min$/);
+    for (const id of ['sb-proj', 'sb-nroutes', 'sb-route']) expect(document.getElementById(id)).toBeNull();
+    expect(document.getElementById('sb-save')?.textContent).toBe('Lagret');
+  });
+
+  it('clears when the cursor leaves the trip columns', async () => {
+    await selectRoute('20');
+    expect(info()).not.toBe('');
+    press('ArrowLeft'); // from the first trip column into the stop column
+    expect(info()).toBe('');
+    press('ArrowRight'); // back to a time
+    expect(info()).not.toBe('');
+  });
 });
 
 describe('the first stop sets the line\'s mode (user 2026-10-18)', () => {

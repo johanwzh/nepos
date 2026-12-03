@@ -90,7 +90,7 @@ async function openWith(links) {
   /** @type {any} */ (document.getElementById('check-dlg')).close();
   await settle();
   await selectRoute('50');
-  openPanel('right');
+  openPanel('map');
   await settle();
 }
 

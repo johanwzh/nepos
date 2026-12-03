@@ -94,33 +94,33 @@ describe('stop picking on the map (stop picking 2: click = pick)', () => {
   const altM = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', altKey: true, bubbles: true, cancelable: true }));
 
   it('the map opens in the stop column and hides outside it, unless pinned (user 2026-10-30)', () => {
-    expect(panelOpen('right')).toBe(false);
+    expect(panelOpen('map')).toBe(false);
     pickRow(0);
-    expect(panelOpen('right')).toBe(true);
+    expect(panelOpen('map')).toBe(true);
     expect(mapPinned()).toBe(false);
     timeCell();
-    expect(panelOpen('right')).toBe(false);
+    expect(panelOpen('map')).toBe(false);
   });
 
   it('Alt+M opens and pins the map; Alt+M again unpins and hides it', () => {
     altM();
-    expect(panelOpen('right')).toBe(true);
+    expect(panelOpen('map')).toBe(true);
     expect(mapPinned()).toBe(true);
     pickRow(0); timeCell(); // pinned: it stays
-    expect(panelOpen('right')).toBe(true);
+    expect(panelOpen('map')).toBe(true);
     altM();
-    expect(panelOpen('right')).toBe(false);
+    expect(panelOpen('map')).toBe(false);
     expect(mapPinned()).toBe(false);
   });
 
   it('the pin in the map\'s header pins it; ✕ closes and unpins', () => {
     pickRow(0);
-    /** @type {HTMLElement} */ (document.getElementById('pin-right')).click();
+    /** @type {HTMLElement} */ (document.getElementById('pin-map')).click();
     expect(mapPinned()).toBe(true);
     timeCell();
-    expect(panelOpen('right')).toBe(true);
-    /** @type {HTMLElement} */ (document.getElementById('close-right')).click();
-    expect(panelOpen('right')).toBe(false);
+    expect(panelOpen('map')).toBe(true);
+    /** @type {HTMLElement} */ (document.getElementById('close-map')).click();
+    expect(panelOpen('map')).toBe(false);
     expect(mapPinned()).toBe(false);
   });
 
@@ -327,7 +327,7 @@ describe('the stop at the selected row, at the top of the map pane', () => {
   });
 
   it('keeps Tøm stopp at the bottom of the pane; Registrer stopp is a power tool now', () => {
-    const tools = /** @type {HTMLElement} */ (document.querySelector('#panel-right .map-tools'));
+    const tools = /** @type {HTMLElement} */ (document.querySelector('#panel-map .map-tools'));
     expect(document.getElementById('map-rec')).toBeNull();
     expect(tools.querySelector('#sp-clear')).not.toBeNull();
     expect(/** @type {HTMLElement} */ (document.getElementById('map-inner')).compareDocumentPosition(tools) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

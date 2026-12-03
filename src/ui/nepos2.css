@@ -279,8 +279,8 @@ dialog.n2-dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
 .lt-empty { color: var(--text-f); font-style: italic; }
 
 /* Stop picking in the map pane (plan 4g) */
-#panel-right { display: flex; flex-direction: column; }
-#panel-right #map-inner { flex: 1 1 40%; min-height: 240px; }
+#panel-map { display: flex; flex-direction: column; }
+#panel-map #map-inner { flex: 1 1 40%; min-height: 240px; }
 .sp { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-bottom: 1px solid var(--border-lt); max-height: 60%; min-height: 0; overflow: hidden; font-size: 12px; flex: 0 1 auto; }
 .sp-head { order: 1; } #sp-q { order: 2; } .sp-mode { order: 3; } .sp-status { order: 4; } .sp-card { order: 5; } .sp-list { order: 6; } #sp-clear { order: 7; }
 .sp[hidden] { display: none; }
@@ -420,8 +420,8 @@ dialog.n2-dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
    pickers and pop-ups always draw above it. */
 #map-inner { position: relative; isolation: isolate; z-index: 0; }
 
-/* The closed map: a strip at the timetable's left edge (the map belongs to this page). */
-.map-strip { flex: 0 0 22px; border: none; border-right: 1px solid var(--border-lt); background: var(--bg-panel); color: var(--text-m);
+/* The closed map: a strip at the right edge of the work area (the map belongs to this page). */
+.map-strip { flex: 0 0 22px; border: none; border-left: 1px solid var(--border-lt); background: var(--bg-panel); color: var(--text-m);
   cursor: pointer; padding: 10px 0; writing-mode: vertical-rl; transform: rotate(180deg); font: inherit; font-size: 11px;
   text-transform: uppercase; letter-spacing: .08em; }
 .map-strip:hover { color: var(--accent); background: var(--accent-bg); }
@@ -677,7 +677,7 @@ dialog.n2-dialog { margin: auto; max-width: min(720px, calc(100vw - 48px)); }
 .re-in.invalid, .re-alias.invalid { outline: 2px solid var(--g-dec-c); outline-offset: -1px; }
 .re-main .ce-foot { margin-top: auto; }
 .re-del { margin-right: auto; }
-.re-nav { width: 210px; flex: none; border-left: 1px solid var(--border-lt); padding: 8px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.re-nav { width: 210px; flex: none; border-right: 1px solid var(--border-lt); padding: 8px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
 .re-back { margin-bottom: 8px; align-self: flex-start; border: none !important; background: transparent !important; color: var(--accent); padding: 4px 6px; }
 .re-item { padding: 6px 8px; border-radius: 4px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .re-item:hover { background: var(--bg-raised); }
@@ -702,9 +702,9 @@ dialog.n2-dialog { margin: auto; max-width: min(720px, calc(100vw - 48px)); }
 .map-rec.on { background: color-mix(in srgb, #d32f2f 14%, var(--bg-raised)); border-color: #d32f2f; color: #d32f2f; font-weight: 600; }
 .map-rec-hint { font-size: 11px; color: var(--text-m); }
 /* The map pane: the stop at the top, search and map in the middle, tools at the bottom */
-#panel-right { display: flex; flex-direction: column; }
-#panel-right #map-inner { flex: 1; min-height: 0; }
-#panel-right .map-tools { border-bottom: none; border-top: 1px solid var(--border-lt); }
+#panel-map { display: flex; flex-direction: column; }
+#panel-map #map-inner { flex: 1; min-height: 0; }
+#panel-map .map-tools { border-bottom: none; border-top: 1px solid var(--border-lt); }
 .map-stop { padding: 8px 12px 10px; border-bottom: 1px solid var(--border-lt); font-size: 12px; color: var(--text); }
 /* Every slot has a fixed height, filled or blank */
 .sc-row { height: 14px; line-height: 14px; font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-f); }
@@ -733,7 +733,7 @@ dialog.n2-dialog { margin: auto; max-width: min(720px, calc(100vw - 48px)); }
 .sc-chip.sc-nsr { border-color: color-mix(in srgb, var(--accent) 35%, transparent); background: var(--accent-bg); color: var(--accent); font-weight: 600; }
 .sp-row.sp-off { opacity: .45; cursor: not-allowed; }
 /* The search list: at most 7 stops tall (it scrolls), so the map keeps its room */
-#panel-right .sp-list { max-height: calc(7 * 41px); overflow-y: auto; }
+#panel-map .sp-list { max-height: calc(7 * 41px); overflow-y: auto; }
 /* Under the map: the Quay viewed on the map, and what to do with it */
 .map-viewbar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--border-lt); flex-wrap: wrap; }
 .map-viewed { flex: 1; min-width: 120px; font-weight: 600; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

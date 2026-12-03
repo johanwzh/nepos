@@ -7,7 +7,7 @@
 // hovering a leg shows just its km/h, with the details in the status bar — no tooltips. 2.6 (user 2026-10-31): on a
 // bus line a routed leg is measured along the road (a leg whose stop has moved since stays a straight line).
 import { app } from './state.js';
-import { onRefresh, currentPage } from './shell.js';
+import { onRefresh, currentPage, setStatusHover } from './shell.js';
 import { t } from '../i18n/strings.js';
 import { grid, selectedColumn, selectedRowIndex, selectRow, onGridRender } from './grid.js';
 import { quayInfo, onQuaysLoaded } from './quays.js';
@@ -121,16 +121,14 @@ function showLeg(li) {
     num.textContent = String(Math.round(at.kmh));
     svg.appendChild(num);
   }
-  const hint = document.getElementById('sb-hint');
-  if (hint) hint.textContent = leg.kind === 'layover' ? `${leg.fromName} → ${leg.toName} · ${t('spdLayover', leg.minutes)}`
+  setStatusHover(leg.kind === 'layover' ? `${leg.fromName} → ${leg.toName} · ${t('spdLayover', leg.minutes)}`
     : leg.kmhMin == null || leg.kmhMax == null ? `${leg.fromName} → ${leg.toName} · ${t('spdNegative')}`
-    : t('spdHint', leg.fromName, leg.toName, fmt(leg.km), leg.minutes, fmt(leg.kmhMin, 0), fmt(leg.kmhMax, 0), leg.road);
+    : t('spdHint', leg.fromName, leg.toName, fmt(leg.km), leg.minutes, fmt(leg.kmhMin, 0), fmt(leg.kmhMax, 0), leg.road));
 }
 
 function clearLeg() {
   document.querySelector('#speed-strip .sp-num')?.remove();
-  const hint = document.getElementById('sb-hint');
-  if (hint) hint.textContent = '';
+  setStatusHover('');
 }
 
 let wired = false;

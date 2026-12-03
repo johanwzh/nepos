@@ -112,14 +112,14 @@ describe('the speed strip, 2.5: the trip’s average, possible-speed bands, the 
     for (const b of strip().querySelectorAll('.sp-band')) expect(minY(b)).toBeGreaterThanOrEqual(0);
   });
 
-  it('hover shows just the number; details in the status bar; leaving clears both', () => {
+  it('hover shows just the number; details in the status strip; leaving goes back to the trip facts', () => {
     const leg = /** @type {Element} */ (strip().querySelectorAll('.sp-leg')[0]);
     leg.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
     expect(strip().querySelector('.sp-num')?.textContent).toBe('33');
-    expect(document.getElementById('sb-hint')?.textContent).toBe('A → B · 1,1 km luftlinje · 2 min · 22–33 km/t');
+    expect(document.getElementById('sb-info')?.textContent).toBe('A → B · 1,1 km luftlinje · 2 min · 22–33 km/t');
     strip().dispatchEvent(new MouseEvent('mouseleave'));
     expect(strip().querySelector('.sp-num')).toBeNull();
-    expect(document.getElementById('sb-hint')?.textContent).toBe('');
+    expect(document.getElementById('sb-info')?.textContent).toBe('4 stopp · 13 min'); // back to the cursor's trip
   });
 });
 
@@ -132,7 +132,7 @@ describe('the speed strip, 2.6: routed legs (user 2026-10-31)', () => {
   };
   const hover = () => {
     strip().querySelectorAll('.sp-leg')[0].dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
-    return [strip().querySelector('.sp-num')?.textContent, document.getElementById('sb-hint')?.textContent];
+    return [strip().querySelector('.sp-num')?.textContent, document.getElementById('sb-info')?.textContent];
   };
 
   it('a routed leg on a bus line is measured along the road', () => {

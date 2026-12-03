@@ -86,66 +86,71 @@
         </div>
 
         <div id="page-edit" class="page active">
-          <button id="map-strip" class="map-strip" title="Alt+M"><span data-lk="tabMap"></span></button>
-          <div id="panel-right" class="side-panel">
-            <div class="panel-hdr">
-              <span class="panel-hdr-title" data-lk="panelMap"></span>
-              <span class="panel-pin" id="pin-right" title="Alt+M"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M5.5 1.5h5l-1 4.5 2.5 2.5h-8l2.5-2.5zM8 8.5v6"/></svg></span>
-              <span class="panel-close" id="close-right" title="Alt+M">✕</span>
-            </div>
-            <div class="map-stop" id="map-stop"></div>
-            <div id="map-inner">
-              <div id="map-gl" class="n2-map"></div>
-              <div class="map-layers" id="map-layers"></div>
-              <div class="map-hint-overlay"><div class="map-hint" data-lk="mapHint"></div></div>
-              <div class="map-zoom-note" id="map-zoom-note" hidden></div>
-              <div class="n2-map-missing" id="map-missing" hidden></div>
-            </div>
-            <div class="map-tools">
-              <button class="pop-btn" id="sp-clear" data-lk="spClear"></button>
-            </div>
-          </div>
-
-          <div class="rz-handle" id="rh-right" data-side="right"></div>
-
-          <div id="edit-main">
-            <div id="route-hdr"><span class="rh-hint" id="rh-hint"></span></div>
-            <div id="kom-bar" style="display:none"></div>
-            <div id="ts-tabs" class="ts-tabs"></div>
-            <div id="cal-bar" class="cal-bar"></div>
-            <div id="cal-timeline" class="cal-timeline"></div>
-            <div id="grid-status"></div>
-            <div id="grid-wrap" style="flex:1;overflow:hidden;display:flex;flex-direction:column;">
-              <div class="grid-placeholder" id="grid-ph">
-                <strong id="grid-ph-h"></strong>
-                <span id="grid-ph-s"></span>
-                <div class="n2-ph-actions" id="grid-ph-actions"></div>
-                <div class="n2-route-info" id="grid-ph-info"></div>
+          <div id="edit-body">
+            <div id="panel-nav" class="side-panel">
+              <div class="panel-hdr">
+                <span class="panel-hdr-title" data-lk="panelRoutes"></span>
+                <span class="panel-close" id="close-nav" title="Alt+2">⤢</span>
               </div>
-              <div id="tbl-wrap" style="display:none"><table id="tbl"></table></div>
-              <div id="marey" class="marey"></div>
-              <div id="fare-view" class="fare-view"></div>
+              <div class="route-list" id="route-list"></div>
+              <div class="power-tools" id="power-tools"></div>
             </div>
-            <div id="fn-preview"></div>
-            <div id="speed-strip" class="speed-strip" hidden></div>
-            <div id="edit-footer"></div>
-          </div>
 
+            <div class="rz-handle" id="rh-nav" data-side="nav"></div>
+
+            <div id="edit-main">
+              <div id="route-hdr"><span class="rh-hint" id="rh-hint"></span></div>
+              <div id="kom-bar" style="display:none"></div>
+              <div id="ts-tabs" class="ts-tabs"></div>
+              <div id="cal-bar" class="cal-bar"></div>
+              <div id="cal-timeline" class="cal-timeline"></div>
+              <div id="edit-work">
+                <div id="edit-sheet">
+                <div id="grid-status"></div>
+                <div id="grid-wrap" style="flex:1;overflow:hidden;display:flex;flex-direction:column;">
+                  <div class="grid-placeholder" id="grid-ph">
+                    <strong id="grid-ph-h"></strong>
+                    <span id="grid-ph-s"></span>
+                    <div class="n2-ph-actions" id="grid-ph-actions"></div>
+                    <div class="n2-route-info" id="grid-ph-info"></div>
+                  </div>
+                  <div id="tbl-wrap" style="display:none"><table id="tbl"></table></div>
+                  <div id="marey" class="marey"></div>
+                  <div id="fare-view" class="fare-view"></div>
+                </div>
+                <div id="fn-preview"></div>
+                <div id="speed-strip" class="speed-strip" hidden></div>
+                </div>
+
+                <div class="rz-handle" id="rh-map" data-side="map"></div>
+
+              <div id="panel-map" class="side-panel">
+                <div class="panel-hdr">
+                  <span class="panel-hdr-title" data-lk="panelMap"></span>
+                  <span class="panel-pin" id="pin-map" title="Alt+M"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M5.5 1.5h5l-1 4.5 2.5 2.5h-8l2.5-2.5zM8 8.5v6"/></svg></span>
+                  <span class="panel-close" id="close-map" title="Alt+M">✕</span>
+                </div>
+                <div class="map-stop" id="map-stop"></div>
+                <div id="map-inner">
+                  <div id="map-gl" class="n2-map"></div>
+                  <div class="map-layers" id="map-layers"></div>
+                  <div class="map-hint-overlay"><div class="map-hint" data-lk="mapHint"></div></div>
+                  <div class="map-zoom-note" id="map-zoom-note" hidden></div>
+                  <div class="n2-map-missing" id="map-missing" hidden></div>
+                </div>
+                <div class="map-tools">
+                  <button class="pop-btn" id="sp-clear" data-lk="spClear"></button>
+                </div>
+              </div>
+                <button id="map-strip" class="map-strip" title="Alt+M"><span data-lk="tabMap"></span></button>
+              </div>
+            </div>
+          </div>
+          <div id="edit-footer"></div>
 
           <!-- Ruting (routing editor, 2026-10-31): in place of the rest of the page while it is open -->
           <div id="route-view" class="route-view"></div>
           <div id="hub-view" class="hub-view"></div>
-
-          <div class="rz-handle" id="rh-left" data-side="left"></div>
-
-          <div id="panel-left" class="side-panel">
-            <div class="panel-hdr">
-              <span class="panel-hdr-title" data-lk="panelRoutes"></span>
-              <span class="panel-close" id="close-left" title="Alt+2">⤢</span>
-            </div>
-            <div class="route-list" id="route-list"></div>
-            <div class="power-tools" id="power-tools"></div>
-          </div>
         </div>
 
         <div id="page-lines" class="page">
@@ -190,12 +195,7 @@
       </div>
 
       <div id="statusbar">
-        <span class="sb-item strong" id="sb-proj">Nepos</span>
-        <span class="sb-dot" id="sb-dot1" style="display:none"> · </span>
-        <span class="sb-item" id="sb-nroutes"></span>
-        <span class="sb-dot" id="sb-dot2" style="display:none"> · </span>
-        <span class="sb-item strong" id="sb-route"></span>
-        <span class="sb-item" id="sb-hint"></span>
+        <span class="sb-item" id="sb-info"></span>
         <span class="sb-item sb-right" id="sb-save"></span>
       </div>
     </div>
