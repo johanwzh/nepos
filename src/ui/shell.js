@@ -224,11 +224,13 @@ export async function runAction(action, trigger = null) {
 
 // ─── Panels (lines, map) ───────────────────────────────────────────────────────
 const MAP_WIDTH_KEY = 'nepos.mapWidth';
+const NAV_WIDTH_KEY = 'nepos.navWidth';
+const NAV_MIN = 160, NAV_MAX = 480;
 /** What the map pane leaves for the timetable when dragged wide. */
 const TIMETABLE_MIN = 400;
 
 const panels = {
-  nav: { el: null, rz: null, w: 180, open: true },
+  nav: { el: null, rz: null, w: 220, open: true },
   map: { el: null, rz: null, w: 300, open: false },
 };
 /** The map pinned open (user 2026-10-30): unpinned, it opens in the stop column and hides outside it. */
@@ -395,6 +397,7 @@ export function initShell() {
   panels.map.open = false; // the map starts closed
   // The map pane keeps its width in this browser (user test 2026-10-16)
   try { const w = Number(localStorage.getItem(MAP_WIDTH_KEY)); if (w >= 120) panels.map.w = w; } catch { /* the default */ }
+  try { const w = Number(localStorage.getItem(NAV_WIDTH_KEY)); panels.nav.w = w >= NAV_MIN && w <= NAV_MAX ? w : 220; } catch { /* the default */ }
   panels.nav.el = $('panel-nav');
   panels.map.el = $('panel-map');
   panels.nav.rz = $('rh-nav');
@@ -423,14 +426,14 @@ export function initShell() {
     // The map panel sits right of the sheet (dragging left widens it), the navigator left of it (dragging right widens it).
     const dx = drag.side === 'map' ? drag.x0 - e.clientX : e.clientX - drag.x0;
     // The map may take most of the window (seeing more of it matters), leaving room for the timetable
-    const max = drag.side === 'map' ? Math.max(480, window.innerWidth - TIMETABLE_MIN - panels.nav.w) : 480;
-    panels[drag.side].w = Math.max(120, Math.min(max, drag.w0 + dx));
+    const max = drag.side === 'map' ? Math.max(480, window.innerWidth - TIMETABLE_MIN - panels.nav.w) : NAV_MAX;
+    panels[drag.side].w = Math.max(drag.side === 'map' ? 120 : NAV_MIN, Math.min(max, drag.w0 + dx));
     panels[drag.side].el.style.width = `${panels[drag.side].w}px`;
   });
   document.addEventListener('mouseup', () => {
     if (!drag) return;
     $(`rh-${drag.side}`).classList.remove('active');
-    if (drag.side === 'map') { try { localStorage.setItem(MAP_WIDTH_KEY, String(panels.map.w)); } catch { /* not remembered */ } }
+    try { localStorage.setItem(drag.side === 'map' ? MAP_WIDTH_KEY : NAV_WIDTH_KEY, String(panels[drag.side].w)); } catch { /* not remembered */ }
     drag = null;
   });
 

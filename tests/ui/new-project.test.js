@@ -5,13 +5,13 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { loadAppMarkup, flush } from './dom-setup.js';
 import { app } from '../../src/ui/state.js';
 import { initShell } from '../../src/ui/shell.js';
-import { initRouteList } from '../../src/ui/route-list.js';
+import { initNavigator } from '../../src/ui/navigator.js';
 import { initProjectUi, openNewDialog } from '../../src/ui/project-ui.js';
 
 beforeEach(async () => {
   loadAppMarkup();
   initShell();
-  initRouteList();
+  initNavigator();
   await initProjectUi({ restoreLast: false });
   window.confirm = vi.fn(() => true);
   app.settings.lang = 'no';

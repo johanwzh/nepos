@@ -24,7 +24,7 @@ vi.mock('../../src/ui/map-view.js', () => ({
 const { loadAppMarkup, flush } = await import('./dom-setup.js');
 const { app } = await import('../../src/ui/state.js');
 const { initShell } = await import('../../src/ui/shell.js');
-const { initRouteList } = await import('../../src/ui/route-list.js');
+const { initNavigator } = await import('../../src/ui/navigator.js');
 const { initProjectUi, openFs } = await import('../../src/ui/project-ui.js');
 const { initGrid } = await import('../../src/ui/grid.js');
 const { initRouteEditor, selectRoute } = await import('../../src/ui/route-editor.js');
@@ -122,7 +122,7 @@ async function pick(/** @type {string} */ id) {
 beforeEach(async () => {
   loadAppMarkup();
   /** @type {any} */ (globalThis).ResizeObserver = class { observe() {} };
-  initShell(); initRouteList(); initProjectUi(); initGrid(); initPowerTools(); initRouteEditor(); initMapPanel();
+  initShell(); initNavigator(); initProjectUi(); initGrid(); initPowerTools(); initRouteEditor(); initMapPanel();
   session = fakeSession();
   initRouteView({ createSession: () => /** @type {any} */ (session) });
   setTool('');

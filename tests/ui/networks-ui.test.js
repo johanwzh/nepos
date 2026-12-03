@@ -7,7 +7,7 @@ import { loadAppMarkup } from './dom-setup.js';
 vi.mock('../../src/ui/features.js', async (orig) => ({ .../** @type {any} */ (await orig()), GROUPS_UI: true }));
 import { app } from '../../src/ui/state.js';
 import { initShell, setPage } from '../../src/ui/shell.js';
-import { initRouteList } from '../../src/ui/route-list.js';
+import { initNavigator } from '../../src/ui/navigator.js';
 import { initProjectUi, openFs } from '../../src/ui/project-ui.js';
 import { initGrid } from '../../src/ui/grid.js';
 import { initFootnoteEditor } from '../../src/ui/footnote-editor.js';
@@ -42,7 +42,7 @@ beforeEach(async () => {
   loadAppMarkup();
   initShell();
   setPage('edit');
-  initRouteList();
+  initNavigator();
   await initProjectUi({ restoreLast: false });
   if (!wired) { initGrid(); initFootnoteEditor(); wired = true; }
   initRouteEditor();

@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { loadAppMarkup, flush } from './dom-setup.js';
 import { app } from '../../src/ui/state.js';
 import { initShell, refreshAll } from '../../src/ui/shell.js';
-import { initRouteList } from '../../src/ui/route-list.js';
+import { initNavigator } from '../../src/ui/navigator.js';
 import { initProjectUi, openFs } from '../../src/ui/project-ui.js';
 import { initGrid, grid, setStopOnRow } from '../../src/ui/grid.js';
 import { initFootnoteEditor } from '../../src/ui/footnote-editor.js';
@@ -29,7 +29,7 @@ let wired = false;
 beforeEach(async () => {
   loadAppMarkup();
   initShell();
-  initRouteList();
+  initNavigator();
   await initProjectUi({ restoreLast: false });
   if (!wired) { initGrid(); initFootnoteEditor(); wired = true; }
   initRouteEditor();
@@ -368,13 +368,13 @@ describe('the first stop sets the line\'s mode (user 2026-10-18)', () => {
 });
 
 describe('small fixes 2026-10-18', () => {
-  it('has a "new line" button in the line navigator, after the lines (38)', async () => {
-    const list = /** @type {HTMLElement} */ (document.getElementById('route-list'));
-    const add = /** @type {HTMLElement} */ (list.querySelector('.rl-add'));
+  it('makes a new line from the navigator New menu (38, 2.8)', async () => {
+    const add = /** @type {HTMLElement} */ (document.getElementById('nav-new'));
     expect(add).not.toBeNull();
-    expect(list.lastElementChild).toBe(add);
-    const before = app.routes.length;
     add.click();
+    const line = /** @type {HTMLElement} */ (document.querySelector('.nav-new-menu button[data-kind="line"]'));
+    const before = app.routes.length;
+    line.click();
     await flush(); await flush();
     expect(app.routes.length).toBe(before + 1);
     expect(app.activeRoute).toMatch(/^[0-9a-f]{8}-/);

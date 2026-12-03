@@ -87,7 +87,7 @@ function usage() {
 
 // ─── The rows ───────────────────────────────────────────────────────────────
 /** @returns {Resource[]} */
-function allResources() {
+export function allResources() {
   const used = usage();
   /** @type {Resource[]} */
   const rows = [];
@@ -163,7 +163,7 @@ const typeKey = (r) => (r.kind === 'org' ? r.role : r.kind === 'vehicle' && /** 
 /** @param {Resource} r */
 const typeText = (r) => t(r.kind === 'branding' ? 'rsTypeBranding' : r.kind === 'vehicle' && /** @type {any} */ (r.tag).vehicleKind === 'compoundTrain' ? 'rsTypeCompound' : isTag(r) ? TAGS[r.kind].type : r.role === 'authority' ? 'roleAuthority' : 'roleOperator');
 /** The name, with the role when the company has both (the navigator). @param {Resource} r */
-const navName = (r) => (r.kind === 'org' && r.company.authority && r.company.operator ? `${r.name} · ${typeText(r)}` : r.name || t('tableSetUnnamed'));
+export const navName = (r) => (r.kind === 'org' && r.company.authority && r.company.operator ? `${r.name} · ${typeText(r)}` : r.name || t('tableSetUnnamed'));
 
 // ─── Saving and deleting ────────────────────────────────────────────────────
 /** Write brandings with the given drafts applied; unnamed ones are not saved. @param {string[]} ids */
@@ -230,7 +230,7 @@ async function deleteTags(kind, ids) {
 }
 
 /** @param {TagKind} kind @param {object} [extra] fields to start with (a compound train) */
-function newTagDraft(kind, extra = {}) {
+export function newTagDraft(kind, extra = {}) {
   const l = { ...TAGS[kind].make(TAGS[kind].list().length), ...extra };
   drafts().set(tagKey(kind, l), l);
   open(tagKey(kind, l));
@@ -295,7 +295,7 @@ async function deleteBrandings(ids) {
   renderResourcesPage();
 }
 
-function newBrandingDraft() {
+export function newBrandingDraft() {
   const b = newBranding(app.meta?.codespace ?? '');
   drafts().set(brandKey(b), b);
   open(brandKey(b));

@@ -11,7 +11,7 @@ import { loadAppMarkup, flush } from './dom-setup.js';
 import { app } from '../../src/ui/state.js';
 import { initShell, setPage, refreshAll } from '../../src/ui/shell.js';
 import { initProjectUi, openFs } from '../../src/ui/project-ui.js';
-import { initRouteList } from '../../src/ui/route-list.js';
+import { initNavigator } from '../../src/ui/navigator.js';
 import { initGrid } from '../../src/ui/grid.js';
 import { initRouteEditor } from '../../src/ui/route-editor.js';
 import { initImportPage, openImportLine } from '../../src/ui/import-page.js';
@@ -106,7 +106,7 @@ beforeEach(async () => {
   clearQuays();
   loadAppMarkup();
   initShell();
-  initRouteList();
+  initNavigator();
   initProjectUi();
   initGrid();
   initRouteEditor();
