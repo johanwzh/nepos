@@ -19,7 +19,7 @@ import { addDays } from '../core/calendars.js';
  * @typedef {{ id: string, rows: () => any[], rowId: (row: any) => string, columns: Column[],
  *             band?: (row: any) => string[], rowClass?: (row: any) => string, today?: () => string,
  *             renderFinders?: (box: HTMLElement, state: Record<string, any>, changed: () => void) => void,
- *             matches?: (row: any, state: Record<string, any>) => boolean,
+ *             matches?: (row: any, state: Record<string, any>) => boolean, search?: (row: any) => string[],
  *             tools: Tool[], renderExtraTools?: (box: HTMLElement, sel: string[]) => void,
  *             onEdit: (id: string) => void, onDelete?: (ids: string[]) => void, empty?: () => string,
  *             defaultSort?: { col: string, dir: 1 | -1 }, footer?: ListFooter }} ListSpec
@@ -256,4 +256,307 @@ export function createListView(root, spec) {
   }
 
   return { render, selected, order: () => [...shown], select: (/** @type {string[]} */ ids) => { st.sel = new Set(ids); st.anchor = ids[0] ?? null; } };
+}
+
+// ─── One list of several groups (2.8 step 5) ────────────────────────────────
+// The groups are existing list specs, in the navigator's order; each has its band (name, count, fold), its own column
+// header row and its rows. The toolkit pane shows the shared search above the CURRENT group's own filters and tools;
+// the current group is the one whose row was clicked last. One footer saves or discards everything.
+
+/**
+ * @typedef {{ kind: string, title: () => string, spec: ListSpec }} ListGroup
+ * @typedef {{ count: () => number, save: () => Promise<unknown>, discard: () => void }} GroupedFooter
+ * @typedef {{ sort: { col: string, dir: 1 | -1 } | null, finder: Record<string, any>, sel: Set<string>, anchor: string | null }} GroupState
+ */
+
+const FOLDS_KEY = 'nepos.listFolds';
+/** @returns {Record<string, boolean>} */
+function loadFolds() {
+  try { const v = JSON.parse(localStorage.getItem(FOLDS_KEY) ?? '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; }
+}
+/** @param {Record<string, boolean>} f */
+function saveFolds(f) {
+  try { localStorage.setItem(FOLDS_KEY, JSON.stringify(f)); } catch { /* not remembered */ }
+}
+
+/** @type {Map<string, { query: string, current: string, scroll: number, groups: Map<string, GroupState> }>} */
+const groupedStates = new Map();
+/** Forget the grouped lists' state (tests). */
+export function resetGroupedStates() { groupedStates.clear(); }
+
+/** Does a row match the shared search? The spec's own `search` texts, else its columns' texts. @param {ListSpec} spec @param {any} row @param {string} q */
+function searchHit(spec, row, q) {
+  const texts = spec.search ? spec.search(row) : spec.columns.map((c) => (c.text ? c.text(row) : ''));
+  return texts.some((v) => String(v ?? '').toLowerCase().includes(q));
+}
+
+/**
+ * @param {HTMLElement} root
+ * @param {{ id: string, groups: ListGroup[], footer: GroupedFooter, notice?: () => string }} cfg
+ */
+export function createGroupedListView(root, cfg) {
+  if (!groupedStates.has(cfg.id)) groupedStates.set(cfg.id, { query: '', current: cfg.groups[0].kind, scroll: 0, groups: new Map() });
+  const vs = /** @type {NonNullable<ReturnType<typeof groupedStates.get>>} */ (groupedStates.get(cfg.id));
+  const gs = (/** @type {string} */ kind) => {
+    let s = vs.groups.get(kind);
+    if (!s) { s = { sort: null, finder: {}, sel: new Set(), anchor: null }; vs.groups.set(kind, s); }
+    return s;
+  };
+  const groupOf = (/** @type {string} */ kind) => cfg.groups.find((g) => g.kind === kind) ?? cfg.groups[0];
+  /** @type {Map<string, any[]>} */ const shownRows = new Map();
+  /** @type {Map<string, string[]>} */ const shown = new Map();
+  let paneFor = '';
+  const colGrid = (/** @type {ListSpec} */ spec) => spec.columns.map((c) => c.width ?? 'minmax(0, 1fr)').join(' ');
+  const searching = () => vs.query.trim() !== '';
+  const cur = () => groupOf(vs.current);
+
+  function build() {
+    root.innerHTML = `<div class="lv lv-grouped">
+      <aside class="lv-pane" style="width:${paneWidth}px">
+        <div class="lv-find"><div class="lv-h">${esc(t('lvFind'))}</div>
+          <input id="lv-search" class="lv-search" type="search" autocomplete="off" placeholder="${esc(t('lvSearchAll'))}" value="${esc(vs.query)}">
+          <div class="lv-finders"></div></div>
+        <div class="lv-split"></div>
+        <div class="lv-tools"><div class="lv-h">${esc(t('lvTools'))}</div><div class="lv-toolbox"></div><div class="lv-extra"></div><div class="lv-count"></div></div>
+        <div class="lv-resize" title="${esc(t('lvResize'))}"></div>
+      </aside>
+      <section class="lv-main" tabindex="0">
+        <div class="lv-gbody"></div>
+        <div class="lv-foot"><span class="ef-spacer"></span><span class="lv-foot-state ef-state"></span>
+          <button class="lv-foot-discard ef-discard">${esc(t('lvDiscardAll'))}</button><button class="lv-foot-save ef-save-btn">${esc(t('lvSaveAll'))}</button></div>
+      </section>
+    </div>`;
+    root.dataset.lv = cfg.id;
+    root.dataset.lvLang = getLang();
+    paneFor = '';
+    const search = /** @type {HTMLInputElement} */ (root.querySelector('#lv-search'));
+    search.addEventListener('input', () => { vs.query = search.value; vs.scroll = 0; render(); });
+    search.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { search.value = ''; vs.query = ''; render(); } });
+    const body = /** @type {HTMLElement} */ (root.querySelector('.lv-gbody'));
+    const main = /** @type {HTMLElement} */ (root.querySelector('.lv-main'));
+    body.addEventListener('click', (e) => {
+      const target = /** @type {HTMLElement} */ (e.target);
+      const group = /** @type {HTMLElement | null} */ (target.closest('.lv-group'));
+      if (!group) return;
+      const kind = /** @type {string} */ (group.dataset.kind);
+      if (target.closest('.lv-ghdr')) { // the band: this group becomes current; the fold toggles (not while searching)
+        setCurrent(kind);
+        if (!searching()) { const f = loadFolds(); f[kind] = !f[kind]; saveFolds(f); }
+        render();
+        return;
+      }
+      const col = /** @type {HTMLElement | null} */ (target.closest('.lv-head [data-col]'));
+      if (col) {
+        const spec = groupOf(kind).spec, st = gs(kind);
+        const c = /** @type {string} */ (col.dataset.col);
+        const now = st.sort ?? spec.defaultSort ?? { col: spec.columns.find((x) => x.sort)?.key ?? '', dir: /** @type {1} */ (1) };
+        st.sort = { col: c, dir: now.col === c ? /** @type {1 | -1} */ (-now.dir) : 1 };
+        render();
+        return;
+      }
+      const row = /** @type {HTMLElement | null} */ (target.closest('.lv-row'));
+      if (!row || target.closest('a, button, input, select')) return;
+      setCurrent(kind);
+      const st = gs(kind);
+      ({ selected: st.sel, anchor: st.anchor } = pick({ selected: st.sel, anchor: st.anchor }, shown.get(kind) ?? [], /** @type {string} */ (row.dataset.id),
+        { shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey }));
+      main.focus({ preventScroll: true });
+      showSelection();
+    });
+    body.addEventListener('dblclick', (e) => {
+      const target = /** @type {HTMLElement} */ (e.target);
+      const row = /** @type {HTMLElement | null} */ (target.closest('.lv-row'));
+      const group = /** @type {HTMLElement | null} */ (target.closest('.lv-group'));
+      if (row && group && !target.closest('a, button, input, select')) groupOf(/** @type {string} */ (group.dataset.kind)).spec.onEdit(/** @type {string} */ (row.dataset.id));
+    });
+    body.addEventListener('scroll', () => { vs.scroll = body.scrollTop; });
+    root.querySelector('.lv-foot-save')?.addEventListener('click', () => { void cfg.footer.save().then(() => render()); });
+    root.querySelector('.lv-foot-discard')?.addEventListener('click', () => {
+      const n = cfg.footer.count();
+      if (!n || !confirm(t('lvDiscardAllConfirm', n))) return;
+      cfg.footer.discard();
+      render();
+    });
+    root.addEventListener('keydown', onKey);
+    const pane = /** @type {HTMLElement} */ (root.querySelector('.lv-pane'));
+    root.querySelector('.lv-resize')?.addEventListener('mousedown', (e) => {
+      const me = /** @type {MouseEvent} */ (e);
+      me.preventDefault();
+      const x0 = me.clientX, w0 = pane.offsetWidth || paneWidth;
+      const move = (/** @type {MouseEvent} */ ev) => { paneWidth = Math.max(160, Math.min(420, w0 + ev.clientX - x0)); pane.style.width = `${paneWidth}px`; };
+      const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); };
+      document.addEventListener('mousemove', move);
+      document.addEventListener('mouseup', up);
+    });
+  }
+
+  /** Make a group current: the old one's selection goes. @param {string} kind */
+  function setCurrent(kind) {
+    if (kind === vs.current) return;
+    const old = gs(vs.current);
+    old.sel = new Set();
+    old.anchor = null;
+    vs.current = kind;
+    showSelection();
+  }
+
+  /** The current group's finders and tools in the toolkit pane (rebuilt when the group changes). */
+  function buildPane() {
+    const g = cur();
+    paneFor = g.kind;
+    const finders = /** @type {HTMLElement} */ (root.querySelector('.lv-finders'));
+    finders.innerHTML = '';
+    g.spec.renderFinders?.(finders, gs(g.kind).finder, () => { vs.scroll = 0; render(); });
+    const toolbox = /** @type {HTMLElement} */ (root.querySelector('.lv-toolbox'));
+    toolbox.innerHTML = '';
+    for (const tool of g.spec.tools) {
+      const b = document.createElement('button');
+      b.id = tool.id;
+      b.className = `lv-tool${tool.danger ? ' danger' : ''}`;
+      b.textContent = tool.label();
+      b.addEventListener('click', () => tool.run(selected()));
+      toolbox.appendChild(b);
+    }
+  }
+
+  /** @param {KeyboardEvent} e */
+  function onKey(e) {
+    const tag = /** @type {HTMLElement} */ (e.target).tagName;
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || document.querySelector('dialog[open]')) return;
+    const g = cur(), st = gs(g.kind), ids = shown.get(g.kind) ?? [];
+    const ctrl = e.ctrlKey || e.metaKey;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!ids.length) return;
+      e.preventDefault();
+      const at = st.anchor && ids.includes(st.anchor) ? ids.indexOf(st.anchor) : -1;
+      const next = Math.max(0, Math.min(ids.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1)));
+      if (e.shiftKey && at >= 0) st.sel.add(ids[next]); else st.sel = new Set([ids[next]]);
+      st.anchor = ids[next];
+      showSelection();
+      /** @type {any} */ ([...root.querySelectorAll(`.lv-group[data-kind="${g.kind}"] .lv-row`)].find((r) => /** @type {HTMLElement} */ (r).dataset.id === ids[next]))?.scrollIntoView?.({ block: 'nearest' });
+    } else if (ctrl && e.key.toLowerCase() === 'a') {
+      e.preventDefault();
+      st.sel = new Set(ids);
+      showSelection();
+    } else if (ctrl && e.key.toLowerCase() === 'c') {
+      e.preventDefault();
+      void copySelected();
+    } else if (e.key === 'Enter' && st.anchor && st.sel.has(st.anchor)) {
+      e.preventDefault();
+      g.spec.onEdit(st.anchor);
+    } else if (e.key === 'Delete' && st.sel.size && g.spec.onDelete) {
+      e.preventDefault();
+      g.spec.onDelete(selected());
+    }
+  }
+
+  async function copySelected() {
+    const g = cur(), st = gs(g.kind);
+    const rows = (shownRows.get(g.kind) ?? []).filter((r) => st.sel.has(g.spec.rowId(r)));
+    if (!rows.length) return;
+    const cols = g.spec.columns.filter((c) => c.text);
+    const text = [cols.map((c) => c.label()).join('\t'), ...rows.map((r) => cols.map((c) => /** @type {any} */ (c).text(r)).join('\t'))].join('\n');
+    try { await navigator.clipboard.writeText(text); } catch { /* nothing copied */ }
+  }
+
+  /** The current group's selected ids, in the order shown. */
+  function selected() {
+    const st = gs(vs.current);
+    return (shown.get(vs.current) ?? []).filter((id) => st.sel.has(id));
+  }
+
+  function render() {
+    if (root.dataset.lv !== cfg.id || root.dataset.lvLang !== getLang() || !root.querySelector('.lv-gbody')) build();
+    const folds = loadFolds();
+    const now = todayYmd();
+    const q = vs.query.trim().toLowerCase();
+    let html = '';
+    for (const g of cfg.groups) {
+      const st = gs(g.kind), spec = g.spec;
+      const all = spec.rows();
+      const ids = new Set(all.map(spec.rowId));
+      st.sel = new Set([...st.sel].filter((id) => ids.has(id))); // items can go away
+      let rows = all.filter((r) => (!spec.matches || spec.matches(r, st.finder)) && (!q || searchHit(spec, r, q)));
+      const sort = st.sort ?? spec.defaultSort ?? { col: spec.columns.find((c) => c.sort)?.key ?? '', dir: 1 };
+      const col = spec.columns.find((c) => c.key === sort.col && c.sort);
+      if (col?.sort) {
+        const key = col.sort;
+        rows = [...rows].sort((a, b) => {
+          const x = key(a), y = key(b);
+          return sort.dir * (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'nb', { numeric: true }));
+        });
+      }
+      shownRows.set(g.kind, rows);
+      shown.set(g.kind, rows.map(spec.rowId));
+      if (q && !rows.length) continue; // a search hides groups without matches
+      const folded = !q && !!folds[g.kind];
+      const grid = colGrid(spec);
+      const head = spec.columns.map((c) => (c.sort ? `<span data-col="${c.key}" class="${c.key === sort.col ? 'sorted' : ''}" data-dir="${c.key === sort.col ? sort.dir : ''}">${esc(c.label())}</span>` : `<span>${esc(c.label())}</span>`)).join('');
+      const rowsHtml = rows.map((r) => {
+        const id = spec.rowId(r);
+        const days = spec.band ? spec.band(r) : null;
+        const state = days ? `lv-${validityOf(days, now)}` : 'lv-noband';
+        return `<div class="lv-row ${state} ${spec.rowClass?.(r) ?? ''}" data-id="${esc(id)}">
+          <div class="lv-rec" style="grid-template-columns:${grid}">${spec.columns.map((c) => `<span class="lv-c lv-c-${c.key}">${c.cell(r)}</span>`).join('')}</div>
+          ${days ? `<div class="lv-band">${validityBar(days, now)}</div>` : ''}</div>`;
+      }).join('');
+      html += `<div class="lv-group${folded ? ' folded' : ''}${g.kind === vs.current ? ' current' : ''}" data-kind="${esc(g.kind)}">
+        <div class="lv-ghdr"><span class="lv-gname">${esc(g.title())}</span><span class="lv-gcount">${rows.length}</span><button type="button" class="lv-gfold" title="${esc(t('navFold'))}">${folded ? '▲' : '▼'}</button></div>
+        ${folded ? '' : `<div class="lv-head" style="grid-template-columns:${grid}">${head}</div><div class="lv-rows">${rowsHtml || `<div class="lv-empty">${esc(spec.empty?.() ?? t('noMatches'))}</div>`}</div>`}</div>`;
+    }
+    const body = /** @type {HTMLElement} */ (root.querySelector('.lv-gbody'));
+    const notice = cfg.notice?.() ?? '';
+    body.innerHTML = (notice ? `<p class="assets-status bad lv-notice">${esc(notice)}</p>` : '') + (html || `<div class="lv-empty">${esc(t('noMatches'))}</div>`);
+    body.scrollTop = vs.scroll;
+    if (paneFor !== vs.current) buildPane();
+    showSelection();
+    showFooter();
+  }
+
+  function showFooter() {
+    const n = cfg.footer.count();
+    const state = root.querySelector('.lv-foot-state');
+    if (state) state.innerHTML = n ? unsavedState() : '';
+    for (const sel of ['.lv-foot-save', '.lv-foot-discard']) {
+      const b = /** @type {HTMLButtonElement | null} */ (root.querySelector(sel));
+      if (b) b.disabled = !n;
+    }
+    root.querySelector('.lv-foot-save')?.classList.toggle('dirty', n > 0);
+  }
+
+  function showSelection() {
+    if (paneFor !== vs.current && root.querySelector('.lv-gbody')) buildPane();
+    for (const g of cfg.groups) {
+      const st = gs(g.kind);
+      root.querySelectorAll(`.lv-group[data-kind="${g.kind}"] .lv-row`).forEach((r) => r.classList.toggle('selected', st.sel.has(/** @type {string} */ (/** @type {HTMLElement} */ (r).dataset.id))));
+    }
+    root.querySelectorAll('.lv-group').forEach((el) => el.classList.toggle('current', /** @type {HTMLElement} */ (el).dataset.kind === vs.current));
+    const sel = selected();
+    for (const tool of cur().spec.tools) {
+      const b = /** @type {HTMLButtonElement | null} */ (root.querySelector(`#${tool.id}`));
+      if (b) b.disabled = tool.enabled ? !tool.enabled(sel) : false;
+    }
+    const extra = /** @type {HTMLElement | null} */ (root.querySelector('.lv-extra'));
+    if (extra) { extra.innerHTML = ''; cur().spec.renderExtraTools?.(extra, sel); }
+    const count = root.querySelector('.lv-count');
+    if (count) count.textContent = sel.length ? t('ltSelected', sel.length) : '';
+  }
+
+  return {
+    render,
+    selected,
+    current: () => vs.current,
+    selectedOf: (/** @type {string} */ kind) => (shown.get(kind) ?? []).filter((id) => gs(kind).sel.has(id)),
+    order: (/** @type {string} */ kind) => [...(shown.get(kind) ?? [])],
+    select: (/** @type {string} */ kind, /** @type {string[]} */ ids) => { setCurrent(kind); const st = gs(kind); st.sel = new Set(ids); st.anchor = ids[0] ?? null; },
+    /** Make a group current, unfolded and scrolled to. @param {string} kind */
+    focusGroup(kind) {
+      vs.current = groupOf(kind).kind;
+      const f = loadFolds(); if (f[kind]) { f[kind] = false; saveFolds(f); }
+      paneFor = '';
+      render();
+      /** @type {any} */ (root.querySelector(`.lv-group[data-kind="${kind}"]`))?.scrollIntoView?.({ block: 'start' });
+    },
+    refreshFinders: () => { paneFor = ''; buildPane(); showSelection(); },
+  };
 }

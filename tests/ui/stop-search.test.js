@@ -191,7 +191,7 @@ describe('the stop search window (stop picking 2)', () => {
 
   it('a page switch closes the window (review)', async () => {
     await typeSearch(1, 'Grefsen');
-    setPage('lines');
+    setPage('lists');
     expect(box()).toBeNull();
     setPage('edit');
   });

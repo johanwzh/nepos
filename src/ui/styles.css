@@ -622,7 +622,6 @@ button, select, input, textarea {
 /* ═══════════════════════════════════════════════════════════════════
    ASSETS PAGE
    ═══════════════════════════════════════════════════════════════════ */
-#page-assets { flex-direction: row; }
 .assets-body {
     flex: 1;
     overflow-y: auto;

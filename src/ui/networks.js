@@ -32,7 +32,7 @@ export function authorityList() {
 }
 
 /** @param {string} id */
-const authorityName = (id) => authorityList().find((a) => a.id === id)?.name ?? id;
+export const authorityName = (id) => authorityList().find((a) => a.id === id)?.name ?? id;
 
 /** The codes of the lines that carry a Network. @param {string} id */
 export const linesOfNetwork = (id) => lineRows().filter((r) => r.network?.id === id).map((r) => r.code);

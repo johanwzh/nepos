@@ -41,7 +41,7 @@ async function open(/** @type {Record<string, string>} */ lines) {
   for (const [code, text] of Object.entries(lines)) await writeRoute(fs, code, text);
   await openFs(fs, { landing: true });
   app.orgRegister = { companies: registerCompanies(), fetchedAt: new Date().toISOString() };
-  setPage('lines'); setPage('home');
+  setPage('lists'); setPage('home');
   /** @type {any} */ (document.getElementById('check-dlg')).close();
   await settle();
 }

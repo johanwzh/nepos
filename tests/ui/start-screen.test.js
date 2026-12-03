@@ -94,7 +94,7 @@ describe('tabs without a project', () => {
 
   it('are locked, except the Editor, which holds the start screen', () => {
     expect(tabs().filter((t) => t.classList.contains('locked')).map((t) => t.dataset.page))
-      .toEqual(['tasks', 'lines', 'calendars', 'fares', 'assets', 'import', 'export', 'home']);
+      .toEqual(['tasks', 'lists', 'fares', 'import', 'export', 'home']);
     expect(tab('edit').classList.contains('locked')).toBe(false);
     expect(tab('edit').classList.contains('active')).toBe(true);
     expect(tab('tasks').getAttribute('aria-disabled')).toBe('true');
@@ -114,10 +114,10 @@ describe('tabs without a project', () => {
   it('stay locked in a browser without folder access too', () => {
     delete win.showDirectoryPicker;
     refreshAll();
-    tab('lines').click();
+    tab('lists').click();
     key('3');
     expect(currentPage()).toBe('edit');
-    expect(tab('lines').classList.contains('locked')).toBe(true);
+    expect(tab('lists').classList.contains('locked')).toBe(true);
   });
 
   it('unlock when a project opens, and lock again, back on the start screen, when it closes', async () => {
@@ -129,7 +129,7 @@ describe('tabs without a project', () => {
     expect(tab('tasks').hasAttribute('aria-disabled')).toBe(false);
     expect(currentPage()).toBe('tasks');
     key('3');
-    expect(currentPage()).toBe('lines');
+    expect(currentPage()).toBe('lists');
     tab('export').click();
     expect(currentPage()).toBe('export');
 

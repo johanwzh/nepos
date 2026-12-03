@@ -3,6 +3,7 @@
 // everything in one action; nothing is written before. Behind the IMPORT flag (on in every build from 2.7).
 import { app } from './state.js';
 import { showInEditor } from './editor-host.js';
+import { openList } from './lists-page.js';
 import { $, onRefresh, refreshAll, runAction, currentPage, setPage, addLeaveGuard, addTabGuard, numberTabs } from './shell.js';
 import { t } from '../i18n/strings.js';
 import { IMPORT } from './features.js';
@@ -721,7 +722,7 @@ function renderOrgsStep(host) {
     }
     table.appendChild(row);
   }
-  q(host, '#imp-to-resources').addEventListener('click', () => setPage('assets'));
+  q(host, '#imp-to-resources').addEventListener('click', () => openList('org'));
 }
 
 // ─── Import ──────────────────────────────────────────────────────────────────

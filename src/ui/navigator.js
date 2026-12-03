@@ -12,6 +12,7 @@ import { newBrandingDraft, newTagDraft } from './resources-page.js';
 import { openNetworkOrGroupDialog } from './networks.js';
 import { unsavedDot } from './components.js';
 import { onEditorShown } from './editor-host.js';
+import { openList } from './lists-page.js';
 
 /** @typedef {import('./project-items.js').Item} Item @typedef {import('./project-items.js').ItemKind} ItemKind */
 
@@ -143,6 +144,16 @@ export function initNavigator() {
     input.addEventListener('keydown', (e) => {
       e.stopPropagation();
       if (e.key === 'Escape' && input.value) { input.value = ''; query = ''; renderNavigator(); }
+    });
+  }
+  // ⤢: the Lists tab at the group of the item the Editor shows (the line when none)
+  const open = document.getElementById('close-nav');
+  if (open && !open.dataset.wired) {
+    open.dataset.wired = '1';
+    open.addEventListener('click', () => {
+      if (!app.meta) return;
+      const shown = projectItems().find((g) => g.items.some((i) => i.active));
+      openList(shown?.kind ?? 'line');
     });
   }
   const btn = document.getElementById('nav-new');

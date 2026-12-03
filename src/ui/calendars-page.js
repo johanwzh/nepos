@@ -14,7 +14,8 @@ import { renderMonthsView } from './year-view.js';
 import { openCalendarReplace } from './calendar-replace-ui.js';
 import { lineState, lineLabel } from './line-info.js';
 import { validityBar, todayYmd } from './validity-bar.js';
-import { createListView, validityOf } from './list-view.js';
+import { validityOf } from './list-view.js';
+import { renderLists, listSelect, listOrder } from './lists-page.js';
 import { selectRoute, switchTableSet } from './route-editor.js';
 import { norwegianHolidays } from '../core/holidays.js';
 import { lineRows } from './line-rows.js';
@@ -182,9 +183,6 @@ async function deleteCalendars(ids) {
 const deleteCalendar = (cal) => deleteCalendars([cal.id]);
 
 // ─── The list (the shared list frame) ───────────────────────────────────────
-/** @type {ReturnType<typeof createListView> | null} */
-let view = null;
-
 /** The rows: each calendar with its span, days, use and status. */
 /** @type {Map<string, string>} the short line labels (as the lines pane), per showing of the list */
 let shortLabels = new Map();
@@ -212,9 +210,9 @@ function statusCell(r) {
   return parts.join(' ');
 }
 
-/** @param {HTMLElement} host */
-function makeView(host) {
-  view = createListView(host, {
+/** The Calendars group of the Lists page (the list as it was, without its own search: the shared search covers it). */
+export function calendarGroup() {
+  return /** @type {import('./list-view.js').ListSpec} */ ({
     id: 'calendars',
     defaultSort: { col: 'name', dir: 1 },
     rows: listRows,
@@ -228,20 +226,18 @@ function makeView(host) {
       { key: 'status', label: () => t('ltCol_status'), width: '200px', sort: (r) => validityOf(r.days, today()), cell: statusCell },
     ],
     band: (r) => r.days,
+    search: (r) => [r.cal.name || ''],
     renderFinders: (box, state, changed) => {
-      box.innerHTML = `<input id="cl-search" type="search" autocomplete="off" placeholder="${esc(t('calSearch'))}">
-        <select id="cl-f-status"><option value="">${esc(t('ltAllStatus'))}</option><option value="valid">${esc(t('lvValid'))}</option><option value="future">${esc(t('lvFuture'))}</option>
+      box.innerHTML = `<select id="cl-f-status"><option value="">${esc(t('ltAllStatus'))}</option><option value="valid">${esc(t('lvValid'))}</option><option value="future">${esc(t('lvFuture'))}</option>
           <option value="ending">${esc(t('lvEnding'))}</option><option value="expired">${esc(t('lineExpired'))}</option><option value="none">${esc(t('calStatusEmpty'))}</option>
           <option value="unused">${esc(t('calStatusUnused'))}</option><option value="unsaved">${esc(t('unsavedTip'))}</option></select>`;
-      for (const id of ['cl-search', 'cl-f-status']) {
+      for (const id of ['cl-f-status']) {
         const f = /** @type {HTMLInputElement} */ (box.querySelector('#' + id));
         if (state[id] != null) f.value = state[id];
-        f.addEventListener(id === 'cl-search' ? 'input' : 'change', () => { state[id] = f.value; changed(); });
+        f.addEventListener('change', () => { state[id] = f.value; changed(); });
       }
     },
     matches: (r, st) => {
-      const q = String(st['cl-search'] ?? '').trim().toLowerCase();
-      if (q && !(r.cal.name || '').toLowerCase().includes(q)) return false;
       const f = st['cl-f-status'];
       if (f === 'unsaved') return r.unsaved;
       if (f === 'unused') return !r.uses.length;
@@ -256,7 +252,7 @@ function makeView(host) {
           app.calendarDrafts.set(copy.id, copy);
           return copy.id;
         });
-        view?.select(made);
+        listSelect('calendar', made);
         if (made.length) open(made[0]); else renderCalendarsPage();
       } },
       { id: 'cl-replace', label: () => t('calReplace'), enabled: (sel) => sel.length === 1, run: (sel) => openCalendarReplace(sel[0]) },
@@ -264,34 +260,25 @@ function makeView(host) {
     ],
     onEdit: (id) => open(id),
     onDelete: (ids) => { void deleteCalendars(ids); },
-    empty: () => t(allCalendars().length ? 'noMatches' : 'calNone'),
+    empty: () => t(app.calendarsError ? 'calsUnreadable' : allCalendars().length ? 'noMatches' : 'calNone'),
     footer: { count: unsavedCalendarCount, save: saveAllCalendars, discard: discardAllCalendars, kind: () => t('lvKindCalendars') },
   });
-  // Linjer: a line's chip opens it in the timetable, at the first table using the calendar
-  host.addEventListener('click', (e) => {
+}
+
+/** A line chip in the list opens the line in the timetable, at the first table using the calendar. */
+function wireLineChips() {
+  document.getElementById('lists-root')?.addEventListener('click', (e) => {
     const chip = /** @type {HTMLElement | null} */ (/** @type {HTMLElement} */ (e.target).closest('.cl-linechip'));
     if (!chip) return;
     void openLineAt(/** @type {string} */ (chip.dataset.code), Number(chip.dataset.index));
   });
 }
 
-/** @param {HTMLElement} body */
-function renderList(body) {
-  if (body.dataset.mode !== 'list' || !view) {
-    body.innerHTML = '';
-    body.dataset.mode = 'list';
-    const host = el('div', 'cl-list-host');
-    body.appendChild(host);
-    makeView(host);
-  }
-  /** @type {ReturnType<typeof createListView>} */ (view).render();
-}
-
 /** The calendars in the order (and filter) the list shows them: the editor's navigator follows it. */
 export function calendarOrder() {
   // The list's last view (filter and order); when it shows nothing that exists now (not visited yet,
   // another project), all calendars by name.
-  const ids = view ? view.order().filter((id) => current(id)) : [];
+  const ids = listOrder('calendar').filter((id) => current(id));
   return ids.length ? ids : allCalendars().map((c) => c.id);
 }
 
@@ -390,16 +377,10 @@ export function renderCalendarEditor(host, cal) {
   host.appendChild(wrap);
 }
 
-/** The calendars list on its tab; the editor, when it is shown in the Editor, is drawn again too. */
+/** The Lists page and the editor (when it shows a calendar) are drawn again. */
 export function renderCalendarsPage() {
   redrawEditor();
-  if (currentPage() !== 'calendars') return;
-  const body = document.getElementById('calendars-body');
-  if (!body) return;
-  const reset = (/** @type {string} */ mode) => { body.innerHTML = ''; body.dataset.mode = mode; };
-  if (!app.meta) { reset('none'); body.appendChild(el('p', 'assets-coming', t('noProjectOpen'))); return; }
-  if (app.calendarsError) { reset('none'); body.appendChild(el('p', 'assets-status bad', t('calsUnreadable'))); return; }
-  renderList(body);
+  renderLists();
 }
 
 /** The Editor's calendar editor: false when the calendar is gone (deleted, or a new one thrown away). @param {HTMLElement} host */
@@ -418,7 +399,8 @@ export function saveOpenCalendar() {
 
 let keysWired = false;
 export function initCalendarsPage() {
-  onRefresh(renderCalendarsPage);
+  onRefresh(redrawEditor);
+  wireLineChips();
   registerEditor('calendar', renderEditorHost);
   if (!keysWired) {
     keysWired = true;

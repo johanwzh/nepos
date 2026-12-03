@@ -287,7 +287,7 @@ describe('the Rediger menu covers lines and calendars', () => {
 
   it('Ctrl+Shift+S saves all changes from any page, and the menu says so', async () => {
     app.calendarDrafts.set('k3', { id: 'k3', name: 'Høst', ranges: [] });
-    setPage('lines');
+    setPage('lists');
     openMenu(0); openMenu(1);
     expect(item('Lagre alle endringer').textContent).toContain('Ctrl+Shift+S');
     document.body.click();

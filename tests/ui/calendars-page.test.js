@@ -11,16 +11,17 @@ import { createMemoryFs, readText } from '../../src/project/fs.js';
 import { writeCalendars } from '../../src/project/calendars-store.js';
 import { writeRoute, readRoute } from '../../src/project/routes.js';
 import { initCalendarReplace } from '../../src/ui/calendar-replace-ui.js';
-import { resetListStates } from '../../src/ui/list-view.js';
+import { resetListStates, resetGroupedStates } from '../../src/ui/list-view.js';
+import { initListsPage, openList } from '../../src/ui/lists-page.js';
 import { calendarDays } from '../../src/core/calendars.js';
 
 /** @type {any} */ let fs;
-const page = () => /** @type {HTMLElement} */ (document.getElementById('calendars-body'));
+const page = () => /** @type {HTMLElement} */ (document.getElementById('lists-root'));
 const other = () => /** @type {HTMLElement} */ (document.getElementById('edit-other'));
 // the list is on its tab; the editor is in the Editor's content area (2.8 step 4)
 const q = (/** @type {string} */ sel) => /** @type {HTMLElement} */ (page().querySelector(sel) ?? other().querySelector(sel));
 const click = (/** @type {string} */ sel) => q(sel).click();
-const rows = () => /** @type {HTMLElement[]} */ ([...page().querySelectorAll('.lv-row')]);
+const rows = () => /** @type {HTMLElement[]} */ ([...page().querySelectorAll('.lv-group[data-kind="calendar"] .lv-row')]);
 const titles = () => [...other().querySelectorAll('.yv-title')].map((e) => e.textContent);
 const day = (/** @type {string} */ d) => q(`.yv-day[data-date="${d}"]`);
 /** @param {string} d */
@@ -31,31 +32,31 @@ const key = (/** @type {string} */ k) => document.dispatchEvent(new KeyboardEven
 const ROUTE = '#LEV;T;TST\r\n#RUT;-1;10;Oslo - Gol;;1;\r\n#TRA;Oslo - Gol\r\n#PER;;;;;;\r\n#KAL;c1\r\n#TAB;0;;;;\r\n';
 
 beforeEach(() => {
-  resetListStates();
+  resetListStates(); resetGroupedStates();
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-10-16T12:00:00'));
   loadAppMarkup();
-  initShell(); initCalendarsPage(); initCalendarReplace();
+  initShell(); initCalendarsPage(); initListsPage(); initCalendarReplace();
   fs = createMemoryFs();
   Object.assign(app, { fs, meta: { formatVersion: 1, name: 'X', codespace: 'TST' }, calendars: [], calendarsError: null, calendarDrafts: new Map(),
     calendarSelected: null, editorKind: 'line', calendarMonth: '', routes: [], orgs: [], orgsError: null, drafts: new Map(), activeRoute: null, routeState: null });
   window.confirm = vi.fn(() => true);
-  setPage('calendars');
+  openList('calendar');
 });
 afterEach(() => vi.useRealTimers());
 
 describe('Kalendere: a page of its own', () => {
-  it('is the Alt+4 tab, and Ressurser no longer lists calendars', () => {
+  it('is a group of the Lists tab (Alt+3), after the lines', () => {
     setPage('edit');
-    key('4');
-    expect(currentPage()).toBe('calendars');
-    expect(document.getElementById('resources-body')).not.toBeNull();
+    key('3');
+    expect(currentPage()).toBe('lists');
+    expect([...document.querySelectorAll('#lists-root .lv-group')].map((g) => /** @type {HTMLElement} */ (g).dataset.kind).slice(0, 2)).toEqual(['line', 'calendar']);
   });
 
   it('lists the calendars with their span, days, use and status; double-click opens one', () => {
     app.calendars = [{ id: 'c1', name: 'Vinter 26/27', ranges: [['20261201', '20270131']] }, { id: 'c2', name: 'Gammel', ranges: [['20250101', '20250110']] }];
     app.routes = [{ code: 'r', text: ROUTE, status: 'ok', issues: [] }];
-    setPage('calendars');
+    openList('calendar');
     expect(rows().map((r) => r.querySelector('.lv-c-name')?.textContent)).toEqual(['Gammel', 'Vinter 26/27']);
     const vinter = rows()[1];
     expect(vinter.textContent).toContain('01.12.2026 – 31.01.2027');
@@ -64,7 +65,7 @@ describe('Kalendere: a page of its own', () => {
     const chip = /** @type {HTMLElement} */ (vinter.querySelector('.lv-c-lines .cl-linechip'));
     expect(chip.textContent).toBe('10');
     expect(chip.title).toBe('Tabell: Oslo - Gol');
-    expect([...page().querySelectorAll('.lv-head span')].map((h) => h.textContent)).toEqual(['Navn', 'Dager', 'Linjer', 'Gyldig', 'Status']);
+    expect([...page().querySelectorAll('.lv-group[data-kind="calendar"] .lv-head span')].map((h) => h.textContent)).toEqual(['Navn', 'Dager', 'Linjer', 'Gyldig', 'Status']);
     expect(rows()[0].querySelector('.lv-c-status')?.textContent).toContain('Utløpt');
     expect(rows()[0].classList.contains('lv-expired')).toBe(true);
     vinter.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
@@ -210,7 +211,7 @@ describe('Kalendere list, unified with Linjer', () => {
 
   it('selects with a click and opens with a double-click; every row has a validity bar', () => {
     two();
-    setPage('calendars');
+    openList('calendar');
     rows()[0].click();
     expect(app.calendarSelected).toBeNull();
     expect(rows()[0].classList.contains('selected')).toBe(true);
@@ -219,21 +220,21 @@ describe('Kalendere list, unified with Linjer', () => {
 
   it('searches, and sorts by a header, remembering the sort', () => {
     two();
-    setPage('calendars');
-    const search = /** @type {HTMLInputElement} */ (q('#cl-search'));
+    openList('calendar');
+    const search = /** @type {HTMLInputElement} */ (q('#lv-search'));
     search.value = 'som';
     search.dispatchEvent(new Event('input'));
     expect(names()).toEqual(['Sommer']);
     search.value = '';
     search.dispatchEvent(new Event('input'));
-    q('.lv-head [data-col="name"]').click();        // already by name: now descending
+    q('.lv-group[data-kind="calendar"] .lv-head [data-col="name"]').click();        // already by name: now descending
     expect(names()).toEqual(['Vinter', 'Sommer']);
   });
 
   it('filters on status: only the unsaved ones', () => {
     two();
     app.calendarDrafts.set('c2', { id: 'c2', name: 'Sommer', ranges: [] });
-    setPage('calendars');
+    openList('calendar');
     const status = /** @type {HTMLSelectElement} */ (q('#cl-f-status'));
     status.value = 'unsaved';
     status.dispatchEvent(new Event('change'));
@@ -244,7 +245,7 @@ describe('Kalendere list, unified with Linjer', () => {
   it('deletes several at once after asking once; there is no Lagre on the list (saving is in the editor)', async () => {
     two();
     await writeCalendars(fs, app.calendars);
-    setPage('calendars');
+    openList('calendar');
     expect(page().querySelector('#cl-save')).toBeNull();
     rows()[0].click();
     rows()[1].dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
@@ -259,7 +260,7 @@ describe('Kalendere list, unified with Linjer', () => {
     const text = ROUTE + '#TRA;Gol - Oslo\r\n#PER;;;;;;\r\n#KAL;c2\r\n#TAB;0;;;;\r\n#TRA;Ekstra\r\n#PER;;;;;;\r\n#KAL;c2\r\n#TAB;0;;;;\r\n';
     await writeRoute(fs, 'r', text);
     app.routes = [{ code: 'r', text, status: 'ok', issues: [] }];
-    setPage('calendars');
+    openList('calendar');
     const chip = /** @type {HTMLElement} */ (rows().find((r) => r.textContent?.includes('Sommer'))?.querySelector('.cl-linechip'));
     expect(chip.title).toBe('Tabell: Gol - Oslo\nTabell: Ekstra');
     chip.click();
@@ -271,7 +272,7 @@ describe('Kalendere list, unified with Linjer', () => {
   });
 
   it('with no calendars: a hint and "+ Ny kalender"', () => {
-    setPage('calendars');
+    openList('calendar');
     expect(page().textContent).toContain('Ingen kalendere ennå');
     expect(q('#cl-new')).not.toBeNull();
   });
@@ -280,14 +281,14 @@ describe('Kalendere list, unified with Linjer', () => {
 describe('the calendars tab is the list only; the editor is in the Editor (2.8 step 4)', () => {
   it('opens a double-clicked calendar in the Editor, with no navigator of its own, and the tab stays a list', () => {
     app.calendars = [{ id: 'c1', name: 'Vinter', ranges: [] }, { id: 'c2', name: 'Sommer', ranges: [] }];
-    setPage('calendars');
+    openList('calendar');
     rows()[0].dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     expect(currentPage()).toBe('edit');
     expect(app.editorKind).toBe('calendar');
     expect(other().hidden).toBe(false);
     expect(other().querySelector('.cl-editor')).not.toBeNull();
     expect(other().querySelector('.ce-switch, .ce-back, .ce-add')).toBeNull();
-    setPage('calendars');
+    openList('calendar');
     expect(page().querySelector('.cl-editor')).toBeNull();
     expect(rows()).toHaveLength(2);
   });
@@ -297,7 +298,7 @@ describe('the save / discard bar on Kalendere (2.5)', () => {
   it('is enabled with a draft, and Save empties the drafts', async () => {
     app.calendars = [{ id: 'c1', name: 'Vinter', ranges: [['20261201', '20261231']] }];
     app.calendarDrafts.set('c1', { id: 'c1', name: 'Vinter 2', ranges: [['20261201', '20261231']] });
-    setPage('calendars');
+    openList('calendar');
     const save = /** @type {HTMLButtonElement} */ (q('.lv-foot-save'));
     expect(save.disabled).toBe(false);
     save.click();

@@ -6,18 +6,18 @@
 import { unsavedDot } from './components.js';
 import { app } from './state.js';
 import { showInEditor } from './editor-host.js';
-import { $, onRefresh, onLinesChanged, showMessage, currentPage, setPage, runAction } from './shell.js';
+import { $, onLinesChanged, showMessage, setPage, runAction } from './shell.js';
 import { t } from '../i18n/strings.js';
 import { modeIconSvg } from './mode-icons.js';
 import { modeLabel } from '../i18n/modes.js';
 import { lineRows } from './line-rows.js';
 import { editLines, setOrg, duplicateLines, deleteLines } from './line-batch.js';
-import { selectRoute, newRoute, saveAllRoutes, discardLineChanges } from './route-editor.js';
-import { unsavedCodes } from './drafts.js';
+import { selectRoute, newRoute } from './route-editor.js';
 import { createOrgPicker } from './org-picker.js';
 import { replaceCalendarInState } from '../core/calendar-replace.js';
 import { unionDays } from '../core/calendars.js';
-import { createListView, validityOf } from './list-view.js';
+import { validityOf } from './list-view.js';
+import { renderLists, listSelect, listSelected, listOrder } from './lists-page.js';
 import { todayYmd } from './validity-bar.js';
 import { toggleLineFlag } from './line-flags.js';
 import { lineRouting } from './line-info.js';
@@ -35,9 +35,6 @@ const lang = () => /** @type {'no' | 'en'} */ (app.settings.lang);
 
 /** Whole days from a to b (YYYYMMDD). @param {string} a @param {string} b */
 const daysBetween = (a, b) => Math.round((Date.UTC(+b.slice(0, 4), +b.slice(4, 6) - 1, +b.slice(6, 8)) - Date.UTC(+a.slice(0, 4), +a.slice(4, 6) - 1, +a.slice(6, 8))) / 86400000);
-
-/** @type {ReturnType<typeof createListView> | null} */
-let view = null;
 
 /** The line's valid days: every day of every calendar its table sets use. @param {string[]} ids */
 const daysOf = (ids) => unionDays(/** @type {any[]} */ (ids.map((id) => app.calendars.find((c) => c.id === id)).filter(Boolean)));
@@ -104,7 +101,6 @@ function editLine(code) {
 /** @param {HTMLElement} box @param {Record<string, any>} state @param {() => void} changed */
 function renderFinders(box, state, changed) {
   box.innerHTML = `
-    <input id="lt-search" type="search" autocomplete="off" placeholder="${esc(t('ltSearch'))}">
     <span id="lt-f-cal"></span>
     <select id="lt-f-mode"></select>
     <select id="lt-f-org"></select>
@@ -116,18 +112,22 @@ function renderFinders(box, state, changed) {
   const all = rows();
   fillSelect(field('lt-f-mode'), [['', t('ltAllModes')], ...[...new Set(all.map((r) => r.mode).filter(Boolean))].sort().map((m) => /** @type {[string, string]} */ ([m, modeLabel(m, lang())]))]);
   fillSelect(field('lt-f-org'), [['', t('ltAllOrgs')], ...[...new Set(all.flatMap((r) => [r.authority, r.operator]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'nb')).map((o) => /** @type {[string, string]} */ ([o, o]))]);
-  for (const id of ['lt-search', 'lt-f-mode', 'lt-f-org', 'lt-f-status', 'lt-f-exp', 'lt-f-pub']) {
+  // the calendar filter (from Calendars' "lines using it"), shown as a removable chip in Find
+  const chip = box.querySelector('#lt-f-cal');
+  if (chip) {
+    chip.innerHTML = app.linesFilterCal ? `<span class="lt-fchip">${esc(t('ltFilterCal', calName(app.linesFilterCal)))}<button title="${esc(t('ltFilterClear'))}">×</button></span>` : '';
+    chip.querySelector('button')?.addEventListener('click', () => { app.linesFilterCal = null; chip.innerHTML = ''; changed(); });
+  }
+  for (const id of ['lt-f-mode', 'lt-f-org', 'lt-f-status', 'lt-f-exp', 'lt-f-pub']) {
     const el = field(id);
     if (state[id] != null) el.value = state[id];
-    el.addEventListener(id === 'lt-search' ? 'input' : 'change', () => { state[id] = el.value; changed(); });
+    el.addEventListener('change', () => { state[id] = el.value; changed(); });
   }
 }
 
 /** @param {Row} r @param {Record<string, any>} st */
 function matches(r, st) {
   if (app.linesFilterCal && !r.calendarIds.includes(app.linesFilterCal)) return false;
-  const q = String(st['lt-search'] ?? '').trim().toLowerCase();
-  if (q && ![r.publicCode, r.name, r.brand, r.authority, r.operator, r.privateCode ?? '', r.network?.code ?? '', r.network?.name ?? '', ...r.groups.map((g) => g.code)].some((v) => String(v).toLowerCase().includes(q))) return false;
   const mode = st['lt-f-mode'], org = st['lt-f-org'], stat = st['lt-f-status'], exp = st['lt-f-exp'], pub = st['lt-f-pub'];
   if (mode && r.mode !== mode) return false;
   if (org && r.authority !== org && r.operator !== org) return false;
@@ -190,7 +190,7 @@ function renderNetworkTools(box, sel) {
 ${GROUPS_UI ? `<select id="lt-add-grp"${none || !app.groups.length ? ' disabled' : ''}>${opts(t('ntAddGroup'), app.groups.map((g) => [g.id, `${g.code} · ${g.name}`]))}</select>
     <select id="lt-rem-grp"${none || !inGroups.length ? ' disabled' : ''}>${opts(t('ntRemoveGroup'), inGroups.map((g) => [g.id, `${g.code} · ${g.name}`]))}</select>` : ''}`;
   const field = (/** @type {string} */ id) => /** @type {HTMLSelectElement} */ (box.querySelector('#' + id));
-  const done = () => render();
+  const done = () => renderLists();
   box.querySelector('#lt-new-net')?.addEventListener('click', () => openNetworkOrGroupDialog('net', null, { codes: sel, onDone: done }));
   if (GROUPS_UI) box.querySelector('#lt-new-grp')?.addEventListener('click', () => openNetworkOrGroupDialog('grp', null, { codes: sel, onDone: done }));
   field('lt-set-net').addEventListener('change', () => {
@@ -218,29 +218,16 @@ function openCalendarDialog(sel) {
 
 /** The lines in the order the list shows them (the editor's navigator follows this). */
 export function lineOrder() {
-  return view ? view.order() : [];
+  return listOrder('line');
 }
 
-function render() {
-  const el = $('line-table');
-  if (!el || !view) return;
-  el.hidden = !app.meta;
-  if (el.hidden || currentPage() !== 'lines') return; // drawn while its page is shown
-  view.render();
-  // the calendar filter (from Kalendere's "Brukes av"), shown as a removable chip in Finn
-  const chip = /** @type {HTMLElement | null} */ (el.querySelector('#lt-f-cal'));
-  if (chip) {
-    chip.innerHTML = app.linesFilterCal ? `<span class="lt-fchip">${esc(t('ltFilterCal', calName(app.linesFilterCal)))}<button title="${esc(t('ltFilterClear'))}">×</button></span>` : '';
-    chip.querySelector('button')?.addEventListener('click', () => { app.linesFilterCal = null; render(); });
-  }
-}
+const render = () => renderLists();
 
-export function initLineTable() {
-  const el = $('line-table');
-  el.innerHTML = '';
-  delete el.dataset.lv;
-  view = createListView(el, {
+/** The Lines group of the Lists page: the list as it was, its search is the shared one. */
+export function lineGroup() {
+  return /** @type {import('./list-view.js').ListSpec} */ ({
     id: 'lines',
+    search: (r) => [r.publicCode, r.name, r.brand, r.authority, r.operator, r.privateCode ?? '', r.network?.code ?? '', r.network?.name ?? '', ...r.groups.map((/** @type {any} */ g) => g.code)],
     defaultSort: { col: 'code', dir: 1 },
     rows,
     rowId: (r) => r.code,
@@ -265,22 +252,25 @@ export function initLineTable() {
     tools: [
       { id: 'lt-new', label: () => t('ltNewLine'), run: () => { void newRoute().then(() => setPage('edit')); } },
       { id: 'lt-edit', label: () => t('lvEdit'), enabled: (sel) => sel.length === 1, run: (sel) => editLine(sel[0]) },
-      { id: 'lt-dup', label: () => t('ltDuplicate'), enabled: (sel) => sel.length > 0, run: async (sel) => { const made = await duplicateLines(sel); if (made.length) view?.select(made); render(); } },
+      { id: 'lt-dup', label: () => t('ltDuplicate'), enabled: (sel) => sel.length > 0, run: async (sel) => { const made = await duplicateLines(sel); if (made.length) listSelect('line', made); render(); } },
       { id: 'lt-del', label: () => t('ltDelete'), danger: true, enabled: (sel) => sel.length > 0, run: async (sel) => { await deleteLines(sel); dropLinesFromGroups(sel.filter((c) => !app.routes.some((r) => r.code === c))); render(); } },
     ],
     renderExtraTools: renderBatch,
     onEdit: editLine,
     onDelete: async (sel) => { await deleteLines(sel); dropLinesFromGroups(sel.filter((c) => !app.routes.some((r) => r.code === c))); render(); },
     empty: () => t(app.routes.length ? 'noMatches' : 'ltNoLines'),
-    footer: { count: () => unsavedCodes().length, save: () => saveAllRoutes(), discard: discardLineChanges, kind: () => t('lvKindLines') },
   });
+}
+
+export function initLineTable() {
+  const el = $('lists-root');
   // a flag switch: the selected lines when its row is selected, else its own line; saved at once
   el.addEventListener('click', (e) => {
     const sw = /** @type {HTMLButtonElement | null} */ (/** @type {HTMLElement} */ (e.target).closest('.lv-switch'));
     const code = /** @type {HTMLElement | null} */ (sw?.closest('.lv-row'))?.dataset.id;
-    if (!sw || sw.disabled || !code || !view) return;
+    if (!sw || sw.disabled || !code) return;
     const flag = /** @type {'exported' | 'isPublic'} */ (sw.dataset.flag);
-    const sel = view.selected();
+    const sel = listSelected('line');
     const codes = sel.includes(code) ? sel : [code];
     const value = sw.getAttribute('aria-checked') !== 'true';
     void runAction(async () => reportSkipped(await toggleLineFlag(codes, flag, value)));
@@ -309,7 +299,6 @@ export function initLineTable() {
       if (from && to && from !== to) batch(sel, (rs) => { replaceCalendarInState(rs, from, to); });
     });
   }
-  onRefresh(render);
   onLinesChanged(render);
 }
 

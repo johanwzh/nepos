@@ -10,7 +10,7 @@ import { showInEditor, redrawEditor, registerEditor } from './editor-host.js';
 import { app } from './state.js';
 import { onRefresh, currentPage, runAction } from './shell.js';
 import { t } from '../i18n/strings.js';
-import { createListView } from './list-view.js';
+import { renderLists } from './lists-page.js';
 import { generatedAlias, aliasIssues } from '../core/orgs.js';
 import { writeOrgs } from '../project/orgs-store.js';
 import { writeBrandings, newBranding } from '../project/brandings-store.js';
@@ -317,19 +317,17 @@ function deleteSome(ids) {
   void (kind ? deleteTags(kind, ids) : deleteBrandings(ids));
 }
 
-// ─── The list ───────────────────────────────────────────────────────────────
-/** @type {ReturnType<typeof createListView> | null} */
-let view = null;
-
-/** @param {HTMLElement} host */
-function makeView(host) {
-  view = createListView(host, {
-    id: 'resources',
+// ─── The lists (four groups of the Lists page: Brandings, Vehicles, Organisations, Labels) ─────────────────
+/** @param {(r: Resource) => boolean} own */
+function resourceSpec(id, own, tools, opts = {}) {
+  const typeCol = { key: 'type', label: () => t('rsColType'), width: '110px', sort: typeText, cell: (/** @type {Resource} */ r) => esc(typeText(r)), text: typeText };
+  return /** @type {import('./list-view.js').ListSpec} */ ({
+    id,
     defaultSort: { col: 'name', dir: 1 },
-    rows: allResources,
+    rows: () => allResources().filter(own),
     rowId: (r) => r.id,
     columns: [
-      { key: 'type', label: () => t('rsColType'), width: '110px', sort: typeText, cell: (r) => esc(typeText(r)), text: typeText },
+      ...(opts.type ? [typeCol] : []),
       { key: 'name', label: () => t('ltCol_name'), width: 'minmax(0, 2fr)', sort: (r) => r.name,
         cell: (r) => esc(r.name || t('tableSetUnnamed')), text: (r) => r.name },
       { key: 'detail', label: () => t('rsColDetail'), width: 'minmax(0, 1.5fr)', sort: detail, cell: (r) => esc(detail(r)), text: detail },
@@ -337,35 +335,49 @@ function makeView(host) {
       { key: 'used', label: () => t('calColUsed'), width: '90px', sort: (r) => r.used, cell: (r) => esc(t('orgUsedBy', r.used)), text: (r) => String(r.used) },
       { key: 'status', label: () => t('ltCol_status'), width: '200px', cell: statusCell },
     ],
-    renderFinders: (box, state, changed) => {
-      box.innerHTML = `<input id="rs-search" type="search" autocomplete="off" placeholder="${esc(t('rsSearch'))}">
-        <select id="rs-f-type"><option value="">${esc(t('rsAllTypes'))}</option><option value="branding">${esc(t('rsTypeBranding'))}</option>
-          <option value="authority">${esc(t('roleAuthority'))}</option><option value="operator">${esc(t('roleOperator'))}</option><option value="label">${esc(t('rsTypeLabel'))}</option><option value="vehicle">${esc(t('rsTypeVehicle'))}</option><option value="compoundTrain">${esc(t('rsTypeCompound'))}</option></select>`;
-      for (const id of ['rs-search', 'rs-f-type']) {
-        const f = /** @type {HTMLInputElement} */ (box.querySelector('#' + id));
-        if (state[id] != null) f.value = state[id];
-        f.addEventListener(id === 'rs-search' ? 'input' : 'change', () => { state[id] = f.value; changed(); });
-      }
-    },
-    matches: (r, st) => {
-      if (st['rs-f-type'] && typeKey(r) !== st['rs-f-type']) return false;
-      const q = String(st['rs-search'] ?? '').trim().toLowerCase();
-      return !q || [r.name, detail(r), exportIds(r)].some((s) => s.toLowerCase().includes(q));
-    },
+    search: (r) => [r.name, detail(r), exportIds(r)],
+    renderFinders: opts.finder,
+    matches: opts.matches,
     tools: [
-      { id: 'rs-new', label: () => t('brandAdd'), enabled: () => !app.brandingsError, run: newBrandingDraft },
-      { id: 'rs-new-label', label: () => t('labelAdd'), enabled: () => !app.labelsError, run: () => newTagDraft('label') },
-      { id: 'rs-new-vehicle', label: () => t('vehicleAdd'), enabled: () => !app.vehiclesError, run: () => newTagDraft('vehicle') },
-      { id: 'rs-new-compound', label: () => t('compoundAdd'), enabled: () => !app.vehiclesError, run: () => newTagDraft('vehicle', { vehicleKind: 'compoundTrain', trains: [{ vehicleId: '', reversed: false }] }) },
+      ...tools,
       { id: 'rs-edit', label: () => t('lvEdit'), enabled: (sel) => sel.length === 1, run: (sel) => open(sel[0]) },
       { id: 'rs-del', label: () => t('ltDelete'), danger: true, enabled: (sel) => sel.length > 0 && deletable(sel), run: (sel) => deleteSome(sel) },
-      { id: 'rs-refresh', label: () => t('rsRefresh'), enabled: () => app.orgRegisterStatus !== 'loading', run: () => { void refreshRegister(); } },
     ],
     onEdit: (id) => open(id),
     onDelete: (ids) => { if (ids.length && deletable(ids)) deleteSome(ids); },
-    empty: () => t(allResources().length ? 'noMatches' : 'rsNone'),
-    footer: { count: unsavedResourceCount, save: saveAllResources, discard: discardAllResources, kind: () => t('lvKindResources') },
+    empty: () => t(allResources().some(own) ? 'noMatches' : 'rsNone'),
   });
+}
+
+/** The four resource groups of the Lists page: the old Resources list split by kind (list pages, 2.8 step 5). */
+export function resourceGroups() {
+  const isVehicle = (/** @type {Resource} */ r) => r.kind === 'vehicle';
+  const orgFinder = (/** @type {HTMLElement} */ box, /** @type {Record<string, any>} */ state, /** @type {() => void} */ changed) => {
+    box.innerHTML = `<select id="rs-f-type"><option value="">${esc(t('rsAllTypes'))}</option><option value="authority">${esc(t('roleAuthority'))}</option><option value="operator">${esc(t('roleOperator'))}</option></select>`;
+    const f = /** @type {HTMLSelectElement} */ (box.querySelector('#rs-f-type'));
+    if (state['rs-f-type'] != null) f.value = state['rs-f-type'];
+    f.addEventListener('change', () => { state['rs-f-type'] = f.value; changed(); });
+  };
+  const vehicleFinder = (/** @type {HTMLElement} */ box, /** @type {Record<string, any>} */ state, /** @type {() => void} */ changed) => {
+    box.innerHTML = `<select id="rs-f-type"><option value="">${esc(t('rsAllTypes'))}</option><option value="vehicle">${esc(t('rsTypeVehicle'))}</option><option value="compoundTrain">${esc(t('rsTypeCompound'))}</option></select>`;
+    const f = /** @type {HTMLSelectElement} */ (box.querySelector('#rs-f-type'));
+    if (state['rs-f-type'] != null) f.value = state['rs-f-type'];
+    f.addEventListener('change', () => { state['rs-f-type'] = f.value; changed(); });
+  };
+  const byType = (/** @type {Resource} */ r, /** @type {Record<string, any>} */ st) => !st['rs-f-type'] || typeKey(r) === st['rs-f-type'];
+  return [
+    { kind: 'branding', title: () => t('navGBranding'), spec: resourceSpec('brandings', (r) => r.kind === 'branding',
+      [{ id: 'rs-new', label: () => t('brandAdd'), enabled: () => !app.brandingsError, run: () => newBrandingDraft() }]) },
+    { kind: 'vehicle', title: () => t('navGVehicle'), spec: resourceSpec('vehicles', isVehicle, [
+      { id: 'rs-new-vehicle', label: () => t('vehicleAdd'), enabled: () => !app.vehiclesError, run: () => newTagDraft('vehicle') },
+      { id: 'rs-new-compound', label: () => t('compoundAdd'), enabled: () => !app.vehiclesError, run: () => newTagDraft('vehicle', { vehicleKind: 'compoundTrain', trains: [{ vehicleId: '', reversed: false }] }) },
+    ], { type: true, finder: vehicleFinder, matches: byType }) },
+    { kind: 'org', title: () => t('navGOrg'), spec: resourceSpec('orgs', (r) => r.kind === 'org', [
+      { id: 'rs-refresh', label: () => t('rsRefresh'), enabled: () => app.orgRegisterStatus !== 'loading', run: () => { void refreshRegister(); } },
+    ], { type: true, finder: orgFinder, matches: byType }) },
+    { kind: 'label', title: () => t('navGLabel'), spec: resourceSpec('labels', (r) => r.kind === 'label',
+      [{ id: 'rs-new-label', label: () => t('labelAdd'), enabled: () => !app.labelsError, run: () => newTagDraft('label') }]) },
+  ];
 }
 
 // ─── The editors (drawn into the Editor's content area, step 4) ───────────────
@@ -589,24 +601,10 @@ export function renderResourceEditor(host, r) {
 }
 
 // ─── The page ───────────────────────────────────────────────────────────────
-/** The resources list on its tab; the editor, when it is shown in the Editor, is drawn again too. */
+/** The Lists page and the editor (when it shows a resource) are drawn again. */
 export function renderResourcesPage() {
   redrawEditor();
-  if (currentPage() !== 'assets') return;
-  const body = document.getElementById('resources-body');
-  if (!body) return;
-  const reset = (/** @type {string} */ mode) => { body.innerHTML = ''; body.dataset.mode = mode; };
-  if (!app.meta) { reset('none'); body.appendChild(el('p', 'assets-coming', t('noProjectOpen'))); return; }
-  const problems = [app.orgsError ? t('orgsUnreadable') : '', app.brandingsError ? t('brandsUnreadable') : ''].filter(Boolean).join(' ');
-  if (body.dataset.mode !== 'list' || !view || body.dataset.problems !== problems) {
-    reset('list');
-    body.dataset.problems = problems;
-    if (problems) body.appendChild(el('p', 'assets-status bad rs-problems', problems));
-    const host = el('div', 'rs-list-host');
-    body.appendChild(host);
-    makeView(host);
-  }
-  /** @type {ReturnType<typeof createListView>} */ (view).render();
+  renderLists();
 }
 
 /** The Editor's resource editor: false when the resource is gone (deleted, or a new one thrown away). @param {HTMLElement} host */
@@ -619,15 +617,14 @@ function renderEditorHost(host) {
 
 let keysWired = false;
 export function initResourcesPage() {
-  onRefresh(renderResourcesPage);
+  onRefresh(redrawEditor);
   registerEditor('resource', renderEditorHost);
   if (keysWired) return;
   keysWired = true;
   // Ctrl+S (user 2026-10-21): in an editor it saves that resource, on the list every unsaved one (as Kalendere)
   document.addEventListener('keydown', (e) => {
-    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 's' || ![ 'assets', 'edit' ].includes(currentPage()) || (currentPage() === 'edit' && app.editorKind !== 'resource') || document.querySelector('dialog[open]')) return;
+    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 's' || currentPage() !== 'edit' || app.editorKind !== 'resource' || document.querySelector('dialog[open]')) return;
     e.preventDefault();
-    const id = currentPage() === 'edit' ? app.resourceSelected : null;
-    void (id ? save(id) : saveAllResources());
+    if (app.resourceSelected) void save(app.resourceSelected);
   }, true);
 }
