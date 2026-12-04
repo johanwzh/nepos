@@ -5,7 +5,6 @@ import { loadAppMarkup } from './dom-setup.js';
 import { app } from '../../src/ui/state.js';
 import { initShell } from '../../src/ui/shell.js';
 import { itemChip, itemChipHtml, usedByList, colourField } from '../../src/ui/components.js';
-import { BRANDING_ICON } from '../../src/ui/kind-icons.js';
 
 const openItem = vi.hoisted(() => vi.fn());
 vi.mock('../../src/ui/project-items.js', async (orig) => ({ ...(await orig()), openItem }));
@@ -46,10 +45,18 @@ describe('itemChip', () => {
     expect(dark.style.color).toBe('rgb(255, 255, 255)');
   });
 
-  it('a branding chip has the circled R icon', () => {
-    const icon = dom(itemChipHtml('branding', { id: 'b', name: 'X' })).querySelector('.ic-icon');
-    expect(icon?.querySelector('circle')).not.toBeNull(); // the R in a circle
-    expect(BRANDING_ICON).toContain('<circle');
+  it('a network chip is neutral: the network icon and the code, no colour, ⚠ when not valid', () => {
+    const c = dom(itemChipHtml('network', { id: 'n', name: 'Bybane', code: 'BB', colour: '#336699' }));
+    expect(c.getAttribute('style')).toBeNull();
+    expect(c.querySelector('.ic-icon svg')).not.toBeNull();
+    expect(c.textContent).toBe('BB');
+    expect(dom(itemChipHtml('network', { id: 'n', code: 'BB', bad: true })).classList.contains('ic-bad')).toBe(true);
+  });
+
+  it('a branding chip is neutral and has no icon, only the name', () => {
+    const c = dom(itemChipHtml('branding', { id: 'b', name: 'Ekspressen' }));
+    expect(c.querySelector('.ic-icon')).toBeNull();
+    expect(c.textContent).toBe('Ekspressen');
   });
 
   it('a click opens the item in the Editor; link:false does not', async () => {

@@ -25,7 +25,8 @@ import { pruneProjectCopy } from './org-register.js';
 import { compareRouteCodes } from '../core/route-codes.js';
 import { writeRoute } from '../project/routes.js';
 import { openBookingForm } from './booking-form.js';
-import { chipHtml, chipClick, groupsOfLine } from './networks.js';
+import { chipHtml, chipClick, groupsOfLine, allNetworks } from './networks.js';
+import { newNetworkDraft } from './network-editor.js';
 import { networkIsValid } from '../core/networks.js';
 import { showProjectCheck } from './project-ui.js';
 import { renderTimeline } from './timeline.js';
@@ -306,6 +307,14 @@ function renderHeader() {
   const brandOptions = [`<option value="">${esc(t('brandingNone'))}</option>`,
     ...[...app.brandings].sort((x, y) => x.name.localeCompare(y.name, 'nb')).map((b) => `<option value="${esc(b.id)}"${b.id === rs.brandingId ? ' selected' : ''}>${esc(b.name)}</option>`),
     ...(rs.brandingId && !brandKnown ? [`<option value="${esc(rs.brandingId)}" selected>⚠ ${esc(rs.brandingId)}</option>`] : [])].join('');
+  const auth = String(rs.sek.find((/** @type {any} */ x) => x.isAuthority)?.orgId ?? '');
+  const nets = [...allNetworks().values()].filter((n) => networkIsValid(n, auth)).sort((x, y) => x.code.localeCompare(y.code, 'nb'));
+  const curNet = rs.network;
+  const netOptions = [`<option value="">${esc(t('networkNone'))}</option>`,
+    ...nets.map((n) => `<option value="${esc(n.id)}"${n.id === curNet?.id ? ' selected' : ''}>${esc(n.code || n.name)}${n.code && n.name ? ` · ${esc(n.name)}` : ''}</option>`),
+    ...(curNet && !nets.some((n) => n.id === curNet.id) ? [`<option value="${esc(curNet.id)}" selected>⚠ ${esc(curNet.code || curNet.name)}</option>`] : []),
+    `<option value="__new">${esc(t('networkNew'))}</option>`].join('');
+  const subText = rs.mode ? (rs.submode ? submodeLabel(rs.submode, lang) : t('submodeNone')) : '';
   hdr.innerHTML = `
     <div class="rh-parta">
       <input class="rh-name${!rs.routeName && savedNameless.has(String(app.activeRoute)) ? ' missing' : ''}" id="rh-name" value="${esc(rs.routeName)}" title="${esc(t('routeNameHint'))}"${dis}>
@@ -314,10 +323,14 @@ function renderHeader() {
         <input class="rh-public" id="rh-public" value="${esc(rs.publicCode)}" placeholder="${esc(t('publicCodePh'))}"${dis}>
         <label class="rh-private-box" title="${esc(t('privateCodeHint'))}"><span class="rh-private-cap">${esc(t('privateCodeLabel'))}</span><input class="rh-private" id="rh-private" value="${esc(rs.privateCode)}" placeholder="—"${dis}></label>
       </div>
+      ${rs.mode ? `<button type="button" class="rh-submode${rs.submode ? '' : ' none'}" id="rh-submode"${dis}>${esc(subText)}</button>` : ''}
       <div class="rh-chips" id="rh-chips"></div>
     </div>
     <div class="rh-side">
+      <div class="rh-pickrow">
+      <label class="rh-brand-chip rh-net-chip${curNet ? '' : ' empty'}"><span class="org-pick-role">${esc(t('networkLabel'))}</span><select class="rh-branding" id="rh-network"${dis}>${netOptions}</select></label>
       <label class="rh-brand-chip${rs.brandingId ? '' : ' empty'}"><span class="org-pick-role">${esc(t('brandingLabel'))}</span><select class="rh-branding" id="rh-branding"${dis}>${brandOptions}</select></label>
+      </div>
       <div class="rh-orgs" id="rh-orgs"></div>
     </div>
   `;
@@ -335,9 +348,19 @@ function renderHeader() {
   $('rh-public').addEventListener('change', () => { rs.publicCode = $('rh-public').value.trim(); markDirty(); });
   $('rh-private').addEventListener('change', () => { rs.privateCode = $('rh-private').value.trim(); markDirty(); });
   $('rh-branding').addEventListener('change', () => { rs.brandingId = $('rh-branding').value; markDirty(); renderHeader(); });
-  $('rh-mode-tile').addEventListener('click', () => openModeMenu($('rh-mode-tile'), { mode: rs.mode, submode: rs.submode, lang, onPick: (m, sub) => {
+  $('rh-network').addEventListener('change', () => {
+    const v = $('rh-network').value;
+    if (v === '__new') { renderHeader(); newNetworkDraft([String(app.activeRoute)]); return; }
+    const n = v ? allNetworks().get(v) : null;
+    rs.network = n ? { ...n } : null;
+    markDirty();
+    renderHeader();
+  });
+  const openMenu = () => openModeMenu($('rh-mode-tile'), { mode: rs.mode, submode: rs.submode, lang, onPick: (m, sub) => {
     rs.mode = m; rs.submode = sub; rs.transportMode = ernCodeFor(m, sub, rs.transportMode); markDirty(); renderHeader();
-  } }));
+  } });
+  $('rh-mode-tile').addEventListener('click', openMenu);
+  document.getElementById('rh-submode')?.addEventListener('click', openMenu);
 }
 
 // ─── Calendars of the table set ──────────────────────────────────────────────
@@ -519,8 +542,7 @@ function discardLine() {
 function renderChips() {
   const rs = app.routeState, box = document.getElementById('rh-chips');
   if (!rs || !box || !app.activeRoute) return;
-  const auth = String(rs.sek.find((/** @type {any} */ s) => s.isAuthority)?.orgId ?? '');
-  box.innerHTML = (rs.network ? chipHtml('net', rs.network, !networkIsValid(rs.network, auth)) : '') + groupsOfLine(app.activeRoute).map((g) => chipHtml('grp', g)).join('');
+  box.innerHTML = groupsOfLine(app.activeRoute).map((g) => chipHtml('grp', g)).join('');
 }
 
 function renderOrgPickers() {

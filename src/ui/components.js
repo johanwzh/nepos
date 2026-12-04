@@ -2,7 +2,7 @@
 import { t } from '../i18n/strings.js';
 import { inkOn } from '../core/colour.js';
 import { modeIconSvg } from './mode-icons.js';
-import { BRANDING_ICON, ORG_ICON, CAL_GLYPH } from './kind-icons.js';
+import { NETWORK_ICON, ORG_ICON, CAL_GLYPH } from './kind-icons.js';
 import { lineRowsInOrder } from './project-items.js';
 
 /** The one sign of unsaved content: a solid dot in Nepos blue, put right after the name (CSS: .n-unsaved). */
@@ -39,7 +39,7 @@ export function unsavedState() {
  */
 
 /** Kinds drawn in the item's own colour, with readable text on it. */
-const COLOURED = new Set(['vehicle', 'label', 'network']);
+const COLOURED = new Set(['vehicle', 'label']);
 
 /**
  * The chip as HTML (for cells built as strings). Wire clicks with `data-ic` / `data-id`, or use itemChip().
@@ -57,8 +57,8 @@ export function itemChipHtml(kind, item, { size = 'md', removable = false, link 
   } else if (kind === 'calendar') inner = `<span class="ic-icon">${CAL_GLYPH}</span><span class="ic-t">${esc(name)}</span>`;
   else if (kind === 'vehicle') inner = `<span class="ic-t">${esc(item.shortCode || name)}</span>`;
   else if (kind === 'label') inner = `<span class="ic-t">${esc(name)}</span>`;
-  else if (kind === 'network') inner = `<span class="ic-t">${item.bad ? '⚠ ' : ''}${esc(item.code || name)}</span>`;
-  else if (kind === 'branding') inner = `<span class="ic-icon">${BRANDING_ICON}</span><span class="ic-t">${esc(name)}</span>`;
+  else if (kind === 'network') inner = `<span class="ic-icon">${NETWORK_ICON}</span><span class="ic-t">${item.bad ? '⚠ ' : ''}${esc(item.code || name)}</span>`;
+  else if (kind === 'branding') inner = `<span class="ic-t">${esc(name)}</span>`;
   else inner = `<span class="ic-icon">${ORG_ICON}</span><span class="ic-t">${esc(name)}</span>`;
   const x = removable ? `<span class="ic-x" role="button" title="${esc(t('removeCalendar'))}">×</span>` : '';
   return `<${tag} class="ic ic-${kind} ic-${size}${item.bad ? ' ic-bad' : ''}" data-ic="${kind}" data-id="${esc(item.id ?? '')}" title="${esc(item.title || name)}"${style}>${inner}${x}</${link ? 'button' : 'span'}>`;
@@ -117,7 +117,7 @@ export function usedByList(codes, { title } = {}) {
 /**
  * The colour field (2.8.1): the item's own chip as a preview (it shows the label as it will look, with readable text),
  * a click opens the colour picker behind it, and the ready colours follow as swatches.
- * @param {{ kind: 'vehicle' | 'label' | 'network', id: string, colour: string, item: (colour: string) => ChipItem, swatches: readonly string[], onChange: (colour: string) => void }} o
+ * @param {{ kind: 'vehicle' | 'label', id: string, colour: string, item: (colour: string) => ChipItem, swatches: readonly string[], onChange: (colour: string) => void }} o
  * @returns {{ el: HTMLElement, input: HTMLInputElement, refresh: () => void }}
  */
 export function colourField({ kind, id, colour, item, swatches, onChange }) {
