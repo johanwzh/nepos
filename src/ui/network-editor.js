@@ -1,6 +1,7 @@
 // The network as an editor in the Editor (2.8 step 6): the old dialog's fields as a form, the lines that carry the
-// network, and a footer with Delete, Discard and Apply. A network lives in its lines (#NTV), so Apply (not Save) puts
-// it on them as unsaved line edits, exactly as the dialog's OK did; the lines are saved from the Lists or the Editor.
+// network, and a footer with Delete, Discard and Save. A network lives in its lines (#NTV), so saving it rewrites the
+// lines that carry it as unsaved line edits; the lines are saved from the Lists or the Editor. The network never puts
+// itself on a line: that is done from a line (a new network made from selected lines carries them in `applyTo`).
 // Unapplied edits are drafts in app.networkDrafts (the unsaved dot).
 import { app } from './state.js';
 import { t } from '../i18n/strings.js';
@@ -103,12 +104,12 @@ function renderNetworkEditor(host) {
     });
     foot.appendChild(del);
   }
-  foot.appendChild(el('span', 'n2-hint nt-apply-hint', t('ntApplyHint')));
+  foot.appendChild(el('span', 'n2-hint nt-save-hint', t('ntApplyHint')));
   const state = el('span', 're-state ef-state');
   const discard = /** @type {HTMLButtonElement} */ (el('button', 're-discard ef-discard', t('discardLine')));
   discard.id = 'nt-discard';
-  const apply = /** @type {HTMLButtonElement} */ (el('button', 're-save ef-save-btn', t('ntApply')));
-  apply.id = 'nt-apply';
+  const apply = /** @type {HTMLButtonElement} */ (el('button', 're-save ef-save-btn', t('savedBtn')));
+  apply.id = 'nt-save';
   foot.append(el('span', 'ef-spacer'), state, discard, apply);
   main.appendChild(foot);
 
@@ -117,8 +118,9 @@ function renderNetworkEditor(host) {
     const v = values();
     const code = v.code.toLowerCase();
     dup.hidden = !(code && others.some((o) => o.id !== id && o.code.trim().toLowerCase() === code));
-    apply.disabled = !v.name || !v.code || !v.authorityId;
     const draft = app.networkDrafts.has(id);
+    apply.disabled = !draft || !v.name || !v.code || !v.authorityId;
+    apply.textContent = t(draft ? 'save' : 'savedBtn');
     discard.disabled = !draft;
     state.innerHTML = draft ? unsavedState() : '';
     apply.classList.toggle('dirty', draft);
