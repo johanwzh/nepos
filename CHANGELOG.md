@@ -2,6 +2,22 @@
 
 Newest first. Version rule: fixes and tweaks x.x.+1, new features x.+1.0, major or breaking changes +1.0.0.
 
+## 2.8.0 — 2026-12-04
+
+**Layout reorganised**
+
+In Nepos 2.8 there are significant layout changes. All editing has been consolidated to one page, where the user can navigate between any type of information and edit it. Likewise, all lists have been consolidated to one large list view. Both list and the navigation pane have their items grouped by type.
+
+Additionally, the navigation has been move to the left side of the page, and the map has been moved to the right, which should give a much better workflow.
+
+**Bug fixes**
+
+Strengthened the way Nepos remembers recent projects. The browser is less prone to wipe history.
+
+**Removed**
+
+The tool for Recording stops has been removed since the feature of clicking and shift+clicking stops in the map performs the same task in a more efficient way.
+
 ## 2.7.2 — 2026-12-03
 
 **Improvements**
