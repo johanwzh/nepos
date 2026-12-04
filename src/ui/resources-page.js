@@ -5,7 +5,7 @@
 // register and only its export ID (alias) can be changed, after the fixed "ABC:Authority:" prefix.
 // Edits wait in app.resourceDrafts until Lagre.
 // The register's status and refresh live in Prosjektinnstillinger (entur-settings.js).
-import { unsavedDot, unsavedState, usedByList, colourField } from './components.js';
+import { unsavedDot, unsavedState, usedByList, colourField, itemChipHtml } from './components.js';
 import { showInEditor, redrawEditor, registerEditor } from './editor-host.js';
 import { app } from './state.js';
 import { onRefresh, currentPage, runAction } from './shell.js';
@@ -329,7 +329,10 @@ function resourceSpec(id, own, tools, opts = {}) {
     columns: [
       ...(opts.type ? [typeCol] : []),
       { key: 'name', label: () => t('ltCol_name'), width: 'minmax(0, 2fr)', sort: (r) => r.name,
-        cell: (r) => esc(r.name || t('tableSetUnnamed')), text: (r) => r.name },
+        cell: (r) => (r.kind === 'label' ? `<span class="nav-swatch nav-swatch-label" style="background:${esc(r.tag.colour)}"></span>` : '') + esc(r.name || t('tableSetUnnamed')), text: (r) => r.name },
+      ...(opts.code ? [{ key: 'code', label: () => t('ltCol_code'), width: '90px', sort: (/** @type {Resource} */ r) => (r.kind === 'vehicle' ? /** @type {any} */ (r.tag).shortCode || r.name : ''),
+        cell: (/** @type {Resource} */ r) => (r.kind === 'vehicle' ? itemChipHtml('vehicle', { name: r.tag.name, shortCode: /** @type {any} */ (r.tag).shortCode, colour: r.tag.colour }, { size: 'sm', link: false }) : ''),
+        text: (/** @type {Resource} */ r) => (r.kind === 'vehicle' ? /** @type {any} */ (r.tag).shortCode || r.name : '') }] : []),
       { key: 'detail', label: () => t('rsColDetail'), width: 'minmax(0, 1.5fr)', sort: detail, cell: (r) => esc(detail(r)), text: detail },
       { key: 'export', label: () => t('orgAliasLabel'), width: 'minmax(0, 1.5fr)', sort: exportIds, cell: (r) => esc(exportIds(r)), text: exportIds },
       { key: 'used', label: () => t('calColUsed'), width: '90px', sort: (r) => r.used, cell: (r) => esc(t('orgUsedBy', r.used)), text: (r) => String(r.used) },
@@ -367,7 +370,7 @@ export function resourceGroups() {
   const byType = (/** @type {Resource} */ r, /** @type {Record<string, any>} */ st) => !st['rs-f-type'] || typeKey(r) === st['rs-f-type'];
   return [
     { kind: 'branding', title: () => t('navGBranding'), spec: resourceSpec('brandings', (r) => r.kind === 'branding', []) },
-    { kind: 'vehicle', title: () => t('navGVehicle'), spec: resourceSpec('vehicles', isVehicle, [], { type: true, finder: vehicleFinder, matches: byType }) },
+    { kind: 'vehicle', title: () => t('navGVehicle'), spec: resourceSpec('vehicles', isVehicle, [], { type: true, code: true, finder: vehicleFinder, matches: byType }) },
     { kind: 'org', title: () => t('navGOrg'), spec: resourceSpec('orgs', (r) => r.kind === 'org', [
       { id: 'rs-refresh', label: () => t('rsRefresh'), enabled: () => app.orgRegisterStatus !== 'loading', run: () => { void refreshRegister(); } },
     ], { type: true, finder: orgFinder, matches: byType }) },

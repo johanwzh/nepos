@@ -273,3 +273,24 @@ describe('navigator: as a list (step 3)', () => {
     expect(count('line')).toBe('1');
   });
 });
+
+describe('chips in the navigator rows (2.8.1 step 7b)', () => {
+  beforeEach(reset);
+  it('a vehicle row has its hexagon chip at the end, after the unsaved dot; a label row has a cut-corner swatch; a network row its pill', () => {
+    app.vehicles = [{ id: 'v1', name: 'Tram 2000', shortCode: 'T2', colour: '#f2d200', transportMode: 'tram' }];
+    app.labels = [{ id: 'l1', name: 'Rush', colour: '#1a237e' }];
+    app.routes = [{ code: G, text: text('#RUT;-1;X20;Oslo - Gol;;13;', '#MOD;bus;expressBus\r\n'), status: 'ok', issues: [] }];
+    app.networkDrafts.set('n1', { id: 'n1', name: 'Bybane', code: 'BB', colour: '#2e8b57', authorityId: 'x' });
+    refreshAll();
+    const row = (/** @type {string} */ kind) => /** @type {HTMLElement} */ (document.querySelector(`.route-item[data-kind="${kind}"]`));
+    const veh = row('vehicle');
+    const chip = /** @type {HTMLElement} */ (veh.querySelector('.rl-top > .nav-chip .ic-vehicle'));
+    expect(chip.textContent).toBe('T2');
+    expect(chip.classList.contains('ic-sm')).toBe(true);
+    expect(veh.querySelector('.rl-top')?.lastElementChild?.classList.contains('nav-chip')).toBe(true);
+    expect(veh.querySelector('.nav-ic svg.mode-icon')).not.toBe(null); // the mode icon stays
+    expect(row('label').querySelector('.nav-ic .nav-swatch.nav-swatch-label')).not.toBe(null);
+    expect(row('label').querySelector('.nav-chip')).toBe(null);
+    expect(row('network').querySelector('.rl-top > .nav-chip .ic-network')?.textContent).toBe('BB');
+  });
+});

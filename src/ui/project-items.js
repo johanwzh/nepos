@@ -13,12 +13,13 @@ import { calendarState, normalizeRanges } from '../core/calendars.js';
 import { calendarOrder, current as currentCalendar, today } from './calendars-page.js';
 import { allResources, navName } from './resources-page.js';
 import { allNetworks } from './networks.js';
+import { itemChipHtml } from './components.js';
 
 /** @typedef {'line'|'calendar'|'branding'|'vehicle'|'org'|'label'|'network'} ItemKind */
 /**
  * @typedef {{ kind: ItemKind, id: string, name: string, search: string, iconSvg: string,
  *   state?: 'expired'|'current'|'future', unsaved: boolean, errors: number, warnings: number,
- *   notExported?: boolean, active: boolean, title?: string }} Item
+ *   notExported?: boolean, active: boolean, title?: string, chipHtml?: string }} Item
  */
 
 /** The groups, most used first (spec §8d). */
@@ -96,10 +97,11 @@ function resourceItems(kind) {
     /** @type {string} */
     let iconSvg = r.kind === 'branding' ? BRANDING_ICON : r.kind === 'org' ? ORG_ICON : '';
     if (r.kind === 'vehicle') iconSvg = modeIconSvg(/** @type {any} */ (r.tag).transportMode ?? '');
-    else if (r.kind === 'label') iconSvg = `<span class="nav-swatch" style="background:${esc(r.tag.colour)}"></span>`;
+    else if (r.kind === 'label') iconSvg = `<span class="nav-swatch nav-swatch-label" style="background:${esc(r.tag.colour)}"></span>`;
     const gone = r.kind === 'org' && r.gone;
+    const chipHtml = r.kind === 'vehicle' ? itemChipHtml('vehicle', { name: r.tag.name, shortCode: /** @type {any} */ (r.tag).shortCode, colour: r.tag.colour }, { size: 'sm', link: false }) : undefined;
     return /** @type {Item} */ ({
-      kind, id: r.id, name, search: name, iconSvg, unsaved: r.unsaved, errors: gone ? 1 : 0, warnings: 0, active: app.editorKind === 'resource' && app.resourceSelected === r.id,
+      kind, id: r.id, name, search: name, iconSvg, chipHtml, unsaved: r.unsaved, errors: gone ? 1 : 0, warnings: 0, active: app.editorKind === 'resource' && app.resourceSelected === r.id,
       title: [name, r.unsaved ? t('unsavedTip') : '', gone ? t('orgGone') : ''].filter(Boolean).join(' · '),
     });
   }).sort((a, b) => byName(a.name, b.name));
@@ -113,7 +115,7 @@ function networkItems() {
     const n = app.networkDrafts.get(n0.id) ?? n0;
     const name = n.name || n.code || t('tableSetUnnamed');
     const unsaved = app.networkDrafts.has(n.id);
-    return /** @type {Item} */ ({ kind: 'network', id: n.id, name, search: [name, n.code].filter(Boolean).join(' '), iconSvg: NETWORK_ICON, unsaved, errors: 0, warnings: 0, active: app.editorKind === 'network' && app.networkSelected === n.id, title: [name, unsaved ? t('unsavedTip') : ''].filter(Boolean).join(' · ') });
+    return /** @type {Item} */ ({ kind: 'network', id: n.id, name, search: [name, n.code].filter(Boolean).join(' '), iconSvg: NETWORK_ICON, chipHtml: itemChipHtml('network', { name: n.name, code: n.code, colour: n.colour }, { size: 'sm', link: false }), unsaved, errors: 0, warnings: 0, active: app.editorKind === 'network' && app.networkSelected === n.id, title: [name, unsaved ? t('unsavedTip') : ''].filter(Boolean).join(' · ') });
   }).sort((a, b) => byName(a.name, b.name));
 }
 

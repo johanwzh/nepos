@@ -539,3 +539,16 @@ describe('the save / discard bar on Ressurser (2.5)', () => {
     expect(app.brandings[0].name).toBe('Ekspressen');
   });
 });
+
+describe('Code column and swatch in the Lists (2.8.1 step 7b)', () => {
+  it('the Vehicles group has a Code column with the chip; a label row has the cut-corner swatch before its name', () => {
+    app.vehicles = [{ id: 'v1', name: 'Tram 2000', shortCode: 'T2', colour: '#f2d200', transportMode: 'tram' }];
+    app.labels = [{ id: 'l1', name: 'Normal', colour: '#2e8b57' }];
+    setPage('edit'); setPage('lists');
+    const veh = /** @type {HTMLElement} */ (page().querySelector('.lv-group[data-kind="vehicle"] .lv-row'));
+    expect(veh.querySelector('.lv-c-code .ic-vehicle')?.textContent).toBe('T2');
+    const lab = /** @type {HTMLElement} */ (page().querySelector('.lv-group[data-kind="label"] .lv-row'));
+    expect(lab.querySelector('.lv-c-name .nav-swatch-label')).not.toBe(null);
+    expect(lab.querySelector('.lv-c-name')?.textContent).toBe('Normal');
+  });
+});
