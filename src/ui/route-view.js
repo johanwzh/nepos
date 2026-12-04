@@ -7,6 +7,7 @@
 // 107; design 2026-11-03 §10): each thumbnail has its vehicles beside it; a leg says why it goes round or has no route
 // for the vehicle, with the way in OpenStreetMap; the route without limits is drawn red; U-turns are marked.
 import { app } from './state.js';
+import { itemChipHtml } from './components.js';
 import { t } from '../i18n/strings.js';
 import { onRefresh, refreshAll, runAction } from './shell.js';
 import { onToolChange, setTool, setLeaveGuard, setToolAvailable, setToolEsc, activeTool } from './power-tools.js';
@@ -311,7 +312,7 @@ function drawMap() {
 /** A vehicle as the timetable shows it: its short code on its colour. @param {string} name */
 function vehicleChip(name) {
   const v = app.vehicles?.find((x) => x.name === name);
-  return `<span class="g-lb-chip" style="background:${esc(v?.colour ?? '#888888')}" title="${esc(name)}">${esc(v?.shortCode || name)}</span>`;
+  return itemChipHtml('vehicle', { name, shortCode: v?.shortCode, colour: v?.colour }, { size: 'sm', link: false }).replace('class="ic ', 'class="g-lb-chip ic ');
 }
 
 /** The pattern's thumbnail, its trips' vehicles beside it (user 2026-11-03: several may share one). @param {any} st */

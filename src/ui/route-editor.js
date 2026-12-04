@@ -2,7 +2,7 @@
 // dates), the comment bar, the footer (direction, organisations, save, delete), saving, new and
 // delete. Ported from Nepos 1.5.7 (nepos.html lines 2556–2643, 2694–2706, 3008–3048, 3153–3405)
 // with the Nepos 2 project layer, read-only damaged routes and a guard for unsaved changes.
-import { unsavedState } from './components.js';
+import { unsavedState, itemChipHtml } from './components.js';
 import { editingLine, renderEditorContent } from './editor-host.js';
 import { app } from './state.js';
 import { $, onRefresh, refreshAll, runAction, markDirty, setBeforeLeave, beforeLeave, showMessage, currentPage, onBeforeViewChange, notifyLinesChanged } from './shell.js';
@@ -357,7 +357,8 @@ function renderCalendarBar() {
   const ids = /** @type {string[]} */ ([...known.map((c) => c.id), ...(per?.calendarIds ?? []).filter((/** @type {string} */ id) => !known.some((c) => c.id === id))]);
   const chips = ids.map((id) => {
     const cal = app.calendars.find((c) => c.id === id);
-    return `<span class="cal-chip${cal ? '' : ' n2-missing'}" data-cal="${esc(id)}">${esc(cal?.name ?? '⚠ ' + id)}${ro ? '' : `<button class="cal-chip-x" title="${esc(t('removeCalendar'))}">×</button>`}</span>`;
+    const html = itemChipHtml('calendar', { id, name: cal?.name ?? '⚠ ' + id }, { removable: !ro, link: false });
+    return cal ? html : html.replace('class="ic ', 'class="n2-missing ic ');
   }).join('');
   const legacy = periods.length > 1 ? `<select class="rh-select" id="sel-period" title="${esc(t('periodLabel'))}">${periods.map((/** @type {any} */ p) =>
     `<option value="${p.id}"${p.id === rs.activePer ? ' selected' : ''}>${esc(periodLabel(p))}</option>`).join('')}</select>` : '';
@@ -365,8 +366,8 @@ function renderCalendarBar() {
   $('sel-period')?.addEventListener('change', () => switchPeriod(+$('sel-period').value));
   renderTimeline();
   if (ro || !per) return;
-  bar.querySelectorAll('.cal-chip-x').forEach((/** @type {HTMLElement} */ b) => b.addEventListener('click', () => {
-    const id = /** @type {HTMLElement} */ (b.closest('.cal-chip')).dataset.cal;
+  bar.querySelectorAll('.ic-x').forEach((/** @type {HTMLElement} */ b) => b.addEventListener('click', () => {
+    const id = /** @type {HTMLElement} */ (b.closest('.ic-calendar')).dataset.id;
     per.calendarIds = per.calendarIds.filter((/** @type {string} */ c) => c !== id);
     markDirty();
     renderCalendarBar();

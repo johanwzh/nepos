@@ -113,7 +113,7 @@ export function goToProblem(issue) {
   goToPlace(issue);
   // the table set's name, own submode and operator are all fixed in its Edit dialog
   if (c === 'table-set-name' || c === 'set-submode' || c === 'set-operator') { const w = /** @type {any} */ (issue.where); if (w?.setId != null) openEditDialog(w.setId); return; }
-  if (c === 'no-period' || c === 'no-calendar' || c.startsWith('calendar-')) { markHere(document.getElementById('cal-add') ?? document.querySelector('.cal-chip'), c === 'no-calendar' ? fill : fix); return; }
+  if (c === 'no-period' || c === 'no-calendar' || c.startsWith('calendar-')) { markHere(document.getElementById('cal-add') ?? document.querySelector('#cal-bar .ic-calendar'), c === 'no-calendar' ? fill : fix); return; }
   if (c.startsWith('dest-')) {
     const first = grid.cols[col] ? servedRows(grid, grid.cols[col])[0] ?? 0 : 0;
     selectDestCell(first, col);

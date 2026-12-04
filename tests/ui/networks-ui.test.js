@@ -31,7 +31,7 @@ const rows = () => /** @type {HTMLElement[]} */ ([...document.querySelectorAll('
 const rowOf = (/** @type {string} */ id) => /** @type {HTMLElement} */ (rows().find((r) => r.dataset.id === id));
 const btn = (/** @type {string} */ id) => /** @type {HTMLButtonElement} */ (document.getElementById(id));
 const click = (/** @type {HTMLElement} */ el) => el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-const chips = (/** @type {string} */ id, /** @type {string} */ kind) => [...rowOf(id).querySelectorAll(`.nt-chip.${kind}`)].map((c) => c.textContent);
+const chips = (/** @type {string} */ id, /** @type {string} */ kind) => [...rowOf(id).querySelectorAll(kind === 'net' ? '.ic-network' : '.nt-chip.grp')].map((c) => c.textContent);
 const type = (/** @type {string} */ id, /** @type {string} */ v) => { const el = /** @type {HTMLInputElement} */ (document.getElementById(id)); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
 const company = (/** @type {string} */ id, name = 'Ruter') => /** @type {any} */ ({ organisationId: id, name, legalName: '', tradingName: '', companyNumber: '', authority: { id, version: '1', contact: { email: '', phone: '', url: '' }, alias: '' }, operator: null });
 const NET = '9a1b2c3d-0000-4000-8000-000000000001';
@@ -88,11 +88,11 @@ describe('networks on the Lines list', () => {
   it('a chip opens the same dialog to edit or delete; deleting takes the network off its lines', () => {
     click(rowOf('a')); click(btn('lt-new-net'));
     type('nt-name', 'Bybane'); type('nt-code', 'BB'); click(btn('nt-save')); setPage('lists');
-    click(/** @type {HTMLElement} */ (rowOf('a').querySelector('.nt-chip')));
+    click(/** @type {HTMLElement} */ (rowOf('a').querySelector('.ic-network')));
     expect(/** @type {HTMLInputElement} */ (document.getElementById('nt-name')).value).toBe('Bybane');
     type('nt-code', 'BYB'); click(btn('nt-save')); setPage('lists');
     expect(chips('a', 'net')).toEqual(['BYB']);
-    click(/** @type {HTMLElement} */ (rowOf('a').querySelector('.nt-chip')));
+    click(/** @type {HTMLElement} */ (rowOf('a').querySelector('.ic-network')));
     click(btn('nt-del'));
     expect(window.confirm).toHaveBeenCalled();
     setPage('lists');
@@ -120,13 +120,13 @@ describe('networks on the Lines list', () => {
     window.confirm = vi.fn(() => false);
     changeAuthority(['a'], company('TST:Authority:2', 'Skyss'));
     expect(window.confirm).toHaveBeenCalled();
-    expect(rowOf('a').querySelector('.nt-chip.bad')).not.toBeNull();
+    expect(rowOf('a').querySelector('.ic-bad')).not.toBeNull();
     expect(/** @type {any} */ (document.getElementById('msg-dlg')).open).toBe(true);
     window.confirm = vi.fn(() => true);
     changeAuthority(['a'], company('TST:Authority:1'));
-    expect(rowOf('a').querySelector('.nt-chip.bad')).toBeNull();
+    expect(rowOf('a').querySelector('.ic-bad')).toBeNull();
     changeAuthority(['a'], company('TST:Authority:2', 'Skyss'));
-    expect(rowOf('a').querySelector('.nt-chip.bad')).toBeNull();
+    expect(rowOf('a').querySelector('.ic-bad')).toBeNull();
     expect(/** @type {any} */ (app.drafts.get('a')).network.authorityId).toBe('TST:Authority:2');
   });
 });
@@ -220,7 +220,7 @@ describe('the network editor in the Editor (2.8 step 6)', () => {
     app.drafts.clear();
     click(rowOf('a')); click(btn('lt-new-net'));
     type('nt-name', 'Bybane2'); type('nt-code', 'B2'); click(btn('nt-save')); setPage('lists');
-    click(/** @type {HTMLElement} */ (rowOf('a').querySelector('.nt-chip.net')));
+    click(/** @type {HTMLElement} */ (rowOf('a').querySelector('.ic-network')));
     expect(app.editorKind).toBe('network');
     expect(/** @type {HTMLInputElement} */ (document.getElementById('nt-name')).value).toBe('Bybane2');
   });
@@ -251,9 +251,9 @@ describe('the network editor in the Editor (2.8 step 6)', () => {
     pick.value = NET; pick.dispatchEvent(new Event('change', { bubbles: true }));
     app.networkSelected = NET; app.editorKind = 'network';
     setPage('edit');
-    const lines = [...document.querySelectorAll('#edit-other .nt-line')];
+    const lines = [...document.querySelectorAll('#edit-other .used-by-row .ic-line')];
     expect(lines).toHaveLength(1);
-    expect(/** @type {HTMLElement} */ (lines[0]).dataset.code).toBe('a');
+    expect(/** @type {HTMLElement} */ (lines[0]).dataset.id).toBe('a');
     /** @type {HTMLElement} */ (lines[0]).click();
     await vi.waitFor(() => expect(app.editorKind).toBe('line'));
     expect(app.activeRoute).toBe('a');
@@ -263,7 +263,7 @@ describe('the network editor in the Editor (2.8 step 6)', () => {
     app.networks = new Map([[NET, bybane()]]);
     app.networkSelected = NET; app.editorKind = 'network';
     setPage('edit');
-    expect(document.querySelector('#edit-other .nt-lines')?.textContent).toContain('Ingen linjer');
+    expect(document.querySelector('#edit-other .used-by')?.textContent).toContain('Ikke brukt av noen linje');
     click(btn('nt-del'));
     expect(window.confirm).toHaveBeenCalled();
     expect(app.networks.size).toBe(0);

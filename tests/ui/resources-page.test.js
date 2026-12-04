@@ -255,6 +255,20 @@ describe('Ressurser: labels (62)', () => {
     expect(row?.querySelector('.lv-c-used')?.textContent).toContain('1');
   });
 
+  it('the label form lists the lines that use it and previews the label as it is typed', () => {
+    app.labels = [{ id: 'l1', name: 'Normal', colour: '#f2d200' }];
+    app.routes = [{ code: '1', text: '#TTL;-1;0;;10;Etikett;1\r\n#TTC;0;;10;Normal;256\r\n', status: 'ok', issues: [] }];
+    setPage('edit'); setPage('lists');
+    dbl(/** @type {HTMLElement} */ (rows().find((r) => r.querySelector('.lv-c-name')?.textContent === 'Normal')));
+    expect(other().querySelectorAll('.used-by-row .ic-line')).toHaveLength(1);
+    const chip = () => /** @type {HTMLElement} */ (other().querySelector('.colour-preview .ic-label'));
+    expect(chip().textContent).toBe('Normal');
+    expect(chip().style.color).toBe('rgb(0, 0, 0)'); // yellow: black text
+    const name = /** @type {HTMLInputElement} */ (q('#re-name'));
+    name.value = 'Evening'; name.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(chip().textContent).toBe('Evening');
+  });
+
   it('refuses a second label with the same name', () => {
     app.labels = [{ id: 'l1', name: 'Normal', colour: '#2e8b57' }];
     setPage('edit'); setPage('lists');

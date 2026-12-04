@@ -29,7 +29,7 @@ const TWO_PERIODS = serializeERN(parseERN(sample.routes[1].text), '20', { delive
 const press = (/** @type {string} */ key) => document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
 const typeKeys = (/** @type {string} */ s) => [...s].forEach(press);
 const $ = (/** @type {string} */ id) => /** @type {any} */ (document.getElementById(id));
-const chips = () => [...document.querySelectorAll('#cal-bar .cal-chip')].map((c) => c.textContent?.replace('×', '').trim());
+const chips = () => [...document.querySelectorAll('#cal-bar .ic-calendar')].map((c) => c.textContent?.replace('×', '').trim());
 const per = () => app.routeState.periods.find((/** @type {any} */ p) => p.id === app.routeState.activePer);
 
 /** @type {any} */
@@ -83,7 +83,7 @@ describe('calendars of a table set', () => {
 
   it('removes a calendar with the chip\'s ×', async () => {
     await selectRoute('7');
-    /** @type {HTMLElement} */ (document.querySelector('#cal-bar .cal-chip[data-cal="c1"] .cal-chip-x')).click();
+    /** @type {HTMLElement} */ (document.querySelector('#cal-bar .ic-calendar[data-id="c1"] .ic-x')).click();
     expect(per().calendarIds).toEqual([]);
   });
 
@@ -127,7 +127,7 @@ describe('chip row order and the validity timeline', () => {
     await selectRoute('7');
     const bar = $('cal-bar');
     const add = $('cal-add');
-    expect(!!(add.compareDocumentPosition(bar.querySelector('.cal-chip')) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(!!(add.compareDocumentPosition(bar.querySelector('.ic-calendar')) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
   });
 
   it('draws the table set\'s valid days, and the selected column\'s on top', async () => {

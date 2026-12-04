@@ -5,6 +5,7 @@ import { app } from './state.js';
 import { t } from '../i18n/strings.js';
 import { showMessage, runAction } from './shell.js';
 import { showInEditor } from './editor-host.js';
+import { itemChipHtml } from './components.js';
 import { editLines } from './line-batch.js';
 import { lineRows } from './line-rows.js';
 import { writeGroups } from '../project/groups-store.js';
@@ -46,8 +47,13 @@ export const groupsOfLine = (code) => (GROUPS_UI ? app.groups.filter((g) => g.li
  * @param {'net' | 'grp'} kind @param {Network | Group} x @param {boolean} [bad]
  */
 export function chipHtml(kind, x, bad = false) {
+  if (kind === 'net') {
+    const n = /** @type {Network} */ (x);
+    const title = [n.name, authorityName(n.authorityId), bad ? t('ntInvalidHint') : ''].filter(Boolean).join(' · ');
+    return itemChipHtml('network', { id: n.id, name: n.name, code: n.code, colour: n.colour, bad, title });
+  }
   const colour = /^#[0-9a-fA-F]{6}$/.test(x.colour) ? ` style="--nt:${x.colour}"` : '';
-  const title = [x.name, kind === 'net' ? authorityName(/** @type {Network} */ (x).authorityId) : /** @type {Group} */ (x).pog, bad ? t('ntInvalidHint') : ''].filter(Boolean).join(' · ');
+  const title = [x.name, /** @type {Group} */ (x).pog, bad ? t('ntInvalidHint') : ''].filter(Boolean).join(' · ');
   return `<button class="nt-chip ${kind}${bad ? ' bad' : ''}" data-nt="${kind}:${esc(x.id)}"${colour} title="${esc(title)}">${bad ? '⚠ ' : ''}${esc(chipText(x))}</button>`;
 }
 
@@ -201,6 +207,8 @@ export function openNetworkOrGroupDialog(kind, id, { codes = [], onDone } = {}) 
 
 /** Open the dialog for the chip that was clicked, if the click was on one. @param {Event} e @param {() => void} [onDone] @returns {boolean} */
 export function chipClick(e, onDone) {
+  const net = /** @type {HTMLElement | null} */ (/** @type {HTMLElement} */ (e.target).closest('.ic-network'));
+  if (net) { e.stopPropagation(); showInEditor('network', net.dataset.id ?? ''); return true; }
   const chip = /** @type {HTMLElement | null} */ (/** @type {HTMLElement} */ (e.target).closest('.nt-chip'));
   if (!chip) return false;
   e.stopPropagation();
