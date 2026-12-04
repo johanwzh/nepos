@@ -1460,3 +1460,7 @@ button.ic:hover { border-color: var(--accent); }
 .rh-submode.none { color: var(--text-f); }
 .rh-submode:hover:not(:disabled) { color: var(--accent); }
 .rh-submode:disabled { cursor: default; }
+/* the header's select pills: the value centred like the caption, the same chevron as the organisation pickers */
+.rh-brand-chip { position: relative; padding-right: 22px; }
+#route-hdr .rh-brand-chip .rh-branding { appearance: none; -webkit-appearance: none; line-height: 26px; padding: 0 2px; margin: 0; }
+.rh-brand-chip::after { content: '▾'; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--text-f); font-size: 10px; pointer-events: none; }
