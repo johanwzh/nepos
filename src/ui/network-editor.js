@@ -7,10 +7,9 @@ import { app } from './state.js';
 import { t } from '../i18n/strings.js';
 import { notifyLinesChanged } from './shell.js';
 import { showInEditor, redrawEditor, registerEditor } from './editor-host.js';
-import { unsavedState, usedByList, colourField } from './components.js';
+import { unsavedState, usedByList } from './components.js';
 import { lineRows } from './line-rows.js';
 import { allNetworks, authorityList, linesOfNetwork, saveNetwork, deleteNetwork } from './networks.js';
-import { LABEL_COLOURS } from '../project/labels-store.js';
 
 /** @typedef {import('../core/networks.js').Network & { applyTo?: string[], isNew?: boolean }} NetworkDraft */
 
@@ -22,7 +21,7 @@ export function newNetworkDraft(applyTo = []) {
   const auths = authorityList();
   const selAuth = [...new Set(lineRows().filter((r) => applyTo.includes(r.code)).map((r) => r.authorityId).filter(Boolean))];
   /** @type {NetworkDraft} */
-  const d = { id: crypto.randomUUID(), name: '', code: '', colour: LABEL_COLOURS[allNetworks().size % LABEL_COLOURS.length],
+  const d = { id: crypto.randomUUID(), name: '', code: '', colour: '',
     authorityId: selAuth.length === 1 ? selAuth[0] : auths[0]?.id ?? '', applyTo: [...applyTo], isNew: true };
   app.networkDrafts.set(d.id, d);
   showInEditor('network', d.id);
@@ -67,18 +66,6 @@ function renderNetworkEditor(host) {
   sel.value = n.authorityId;
   f.auth = sel;
   row(t('ntAuthority'), sel);
-  const colour = input('colour', n.colour || '#336699');
-  colour.type = 'color';
-  const cf = colourField({ kind: 'network', id: 'nt-colour', colour: n.colour || '#336699', swatches: LABEL_COLOURS,
-    item: (c) => ({ name: f.name.value, code: f.code.value, colour: c }),
-    onChange: (c) => { colour.value = c; colour.dispatchEvent(new Event('input')); } });
-  cf.input.id = 'nt-colour-picker';
-  colour.id = 'nt-colour';
-  colour.hidden = true;
-  row(t('ntColour'), cf.el);
-  main.appendChild(colour);
-  for (const k of ['name', 'code']) f[k].addEventListener('input', () => cf.refresh());
-
   // the lines that carry the network (read-only: lines join or leave from the Lists)
   const carriers = exists ? new Set(linesOfNetwork(id)) : new Set();
   main.appendChild(usedByList([...carriers], { title: `${t('ntLinesHeading')} (${carriers.size})` }));
@@ -107,7 +94,7 @@ function renderNetworkEditor(host) {
   foot.append(el('span', 'ef-spacer'), state, discard, apply);
   main.appendChild(foot);
 
-  const values = () => ({ name: f.name.value.trim(), code: f.code.value.trim(), authorityId: f.auth.value, colour: f.colour.value });
+  const values = () => ({ name: f.name.value.trim(), code: f.code.value.trim(), authorityId: f.auth.value, colour: current(id)?.colour ?? n.colour ?? '' }); // no colour any more: an old one is kept as it is
   const sync = () => {
     const v = values();
     const code = v.code.toLowerCase();
@@ -119,7 +106,7 @@ function renderNetworkEditor(host) {
     state.innerHTML = draft ? unsavedState() : '';
     apply.classList.toggle('dirty', draft);
   };
-  for (const key of ['name', 'code', 'auth', 'colour']) {
+  for (const key of ['name', 'code', 'auth']) {
     f[key].addEventListener('input', () => {
       app.networkDrafts.set(id, { ...(current(id) ?? n), ...values() });
       sync();

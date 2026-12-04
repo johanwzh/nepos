@@ -245,6 +245,18 @@ describe('the network editor in the Editor (2.8 step 6)', () => {
     expect(app.networkDrafts.size).toBe(0);
   });
 
+  it('has no colour field: an old colour is kept when the network is saved, a new network has none', () => {
+    app.networks = new Map([[NET, bybane()]]);
+    app.networkSelected = NET; app.editorKind = 'network';
+    setPage('edit');
+    expect(document.querySelector('#edit-other #nt-colour, #edit-other .re-swatch')).toBeNull();
+    type('nt-code', 'BYB'); click(btn('nt-save'));
+    expect(app.networks.get(NET)?.colour).toBe('#336699');
+    click(rowOf('a')); click(btn('lt-new-net'));
+    type('nt-name', 'Ny'); type('nt-code', 'NY'); click(btn('nt-save'));
+    expect([...app.networks.values()].find((n) => n.code === 'NY')?.colour).toBe('');
+  });
+
   it('lists the lines that carry the network; a click opens the line', async () => {
     app.networks = new Map([[NET, bybane()]]);
     setPage('lists'); click(rowOf('a'));

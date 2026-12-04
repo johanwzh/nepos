@@ -7,6 +7,7 @@ import { initNavigator } from '../../src/ui/navigator.js';
 import { initProjectUi, openFs } from '../../src/ui/project-ui.js';
 import { initGrid, grid, setStopOnRow } from '../../src/ui/grid.js';
 import { initFootnoteEditor } from '../../src/ui/footnote-editor.js';
+import { initNetworkEditor } from '../../src/ui/network-editor.js';
 import { initRouteEditor, selectRoute, newRoute } from '../../src/ui/route-editor.js';
 import { createMemoryFs, readText } from '../../src/project/fs.js';
 import { createProject } from '../../src/project/create.js';
@@ -391,5 +392,77 @@ describe('notes are one line (45)', () => {
     text.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     expect(document.querySelector('.float-box')).toBeNull();
     expect(grid.cols[0].cells[0].note).toBe('Bytt buss');
+  });
+});
+
+describe('line header: network picker and submode (2.8.1 step 8)', () => {
+  beforeEach(() => { initNetworkEditor(); });
+  const authId = () => {
+    let a = app.routeState.sek.find((/** @type {any} */ s) => s.isAuthority);
+    if (!a) { a = { orgId: 'TST:Authority:1', isAuthority: true, isOperator: false, name: 'X' }; app.routeState.sek.push(a); }
+    return String(a.orgId);
+  };
+  const net = (/** @type {string} */ id, /** @type {string} */ code, /** @type {string} */ auth) => ({ id, name: `Net ${code}`, code, authorityId: auth, colour: '' });
+  const sel = () => /** @type {HTMLSelectElement} */ (document.getElementById('rh-network'));
+
+  it('the Network picker sits before Branding and lists none, the authority\'s networks and New network…', async () => {
+    await selectRoute('20');
+    app.networks = new Map([['n1', net('n1', 'AA', authId())], ['n2', net('n2', 'BB', 'TST:Authority:other')]]);
+    refreshAll();
+    const side = /** @type {HTMLElement} */ (document.querySelector('.rh-side'));
+    expect(side.firstElementChild?.contains(sel())).toBe(true);
+    expect(sel().closest('label')?.nextElementSibling?.contains(document.getElementById('rh-branding'))).toBe(true);
+    const labels = [...sel().options].map((o) => o.textContent);
+    expect(labels[0]).toMatch(/ingen|none/i);
+    expect(labels.some((l) => l?.includes('AA'))).toBe(true);
+    expect(labels.some((l) => l?.includes('BB'))).toBe(false);
+    expect(labels[labels.length - 1]).toMatch(/…/);
+  });
+
+  it('choosing a network puts it on the line (unsaved); none takes it off', async () => {
+    await selectRoute('20');
+    app.networks = new Map([['n1', net('n1', 'AA', authId())]]);
+    refreshAll();
+    sel().value = 'n1'; sel().dispatchEvent(new Event('change'));
+    await flush();
+    expect(app.drafts.get('20')?.network?.id ?? app.routeState.network?.id).toBe('n1');
+    expect(sel().value).toBe('n1');
+    sel().value = ''; sel().dispatchEvent(new Event('change'));
+    await flush();
+    expect((app.drafts.get('20') ?? app.routeState).network).toBeNull();
+  });
+
+  it('New network… opens a new network draft for this line', async () => {
+    await selectRoute('20');
+    authId(); refreshAll();
+    sel().value = '__new'; sel().dispatchEvent(new Event('change'));
+    expect(app.editorKind).toBe('network');
+    expect([...app.networkDrafts.values()][0]?.applyTo).toEqual(['20']);
+  });
+
+  it('a network that is not valid for the authority shows as ⚠ and selected', async () => {
+    await selectRoute('20');
+    app.routeState.network = net('n9', 'ZZ', 'TST:Authority:other');
+    refreshAll();
+    expect(sel().selectedOptions[0]?.textContent).toContain('⚠');
+  });
+
+  it('writes the submode out under the mode icon, a hint when there is none, nothing without a mode; a click opens the mode menu', async () => {
+    await selectRoute('20');
+    const sub = () => document.getElementById('rh-submode');
+    app.routeState.mode = 'coach'; app.routeState.submode = 'nationalCoach';
+    refreshAll();
+    expect(sub()?.textContent).toContain('Nasjonal buss');
+    expect(document.querySelector('#rh-chips .ic-network, #rh-chips .nt-chip.net')).toBeNull();
+    sub()?.click();
+    expect(document.querySelector('.mode-menu')).not.toBeNull();
+    document.querySelector('.mode-menu')?.remove();
+    app.routeState.submode = '';
+    refreshAll();
+    expect(sub()?.textContent).toMatch(/Ikke spesifisert/);
+    expect(sub()?.classList.contains('none')).toBe(true);
+    app.routeState.mode = ''; app.routeState.submode = '';
+    refreshAll();
+    expect(sub()).toBeNull();
   });
 });
