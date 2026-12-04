@@ -14,6 +14,7 @@ import { initFootnoteEditor } from '../../src/ui/footnote-editor.js';
 import { initRouteEditor } from '../../src/ui/route-editor.js';
 import { initLineTable, changeAuthority } from '../../src/ui/line-table.js';
 import { resetListStates, resetGroupedStates } from '../../src/ui/list-view.js';
+import { saveNetwork } from '../../src/ui/networks.js';
 import { initListsPage } from '../../src/ui/lists-page.js';
 import { createMemoryFs, readText } from '../../src/project/fs.js';
 import { createProject } from '../../src/project/create.js';
@@ -276,5 +277,13 @@ describe('the network editor in the Editor (2.8 step 6)', () => {
     const row = [...document.querySelectorAll('.nav-row, .nav-item')].find((r) => /** @type {HTMLElement} */ (r).dataset.kind === 'network');
     expect(row?.querySelector('.n-unsaved')).not.toBeNull();
     expect(row).toBeDefined();
+  });
+});
+
+describe('the Networks group has a Code column with the pill (2.8.1 step 7b)', () => {
+  it('shows the network chip in the Code column', () => {
+    saveNetwork({ id: 'n1', name: 'Bybane', code: 'BB', authorityId: 'TST:Authority:1', colour: '#2e8b57' }, ['a']);
+    setPage('lists');
+    expect(document.querySelector('#lists-root [data-kind="network"] .lv-row .lv-c-code .ic-network')?.textContent).toBe('BB');
   });
 });

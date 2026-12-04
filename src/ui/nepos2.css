@@ -1451,3 +1451,6 @@ button.ic:hover { border-color: var(--accent); }
 .colour-preview input[type="color"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: none; padding: 0; }
 .re-facts .re-fact-v { color: var(--text); font-size: 13px; }
 .re-facts .re-fact-v a { color: var(--accent); }
+/* chips at the right end of navigator rows (7b): the chips form a column; the name truncates before them */
+.nav-chip { margin-left: auto; flex: none; display: inline-flex; padding-left: 6px; }
+.nav-swatch-label { margin-right: 6px; vertical-align: middle; width: 12px; height: 12px; border-radius: 0; clip-path: polygon(0 0, 65% 0, 100% 35%, 100% 100%, 0 100%); }

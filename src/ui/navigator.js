@@ -42,7 +42,7 @@ function rowHtml(item) {
   const problems = item.errors + item.warnings;
   const issues = problems ? `<div class="nav-issues${item.errors ? ' has-errors' : ''}">${esc(t('navIssues', item.errors, item.warnings))}</div>` : '';
   const icon = `<span class="nav-ic">${item.iconSvg}</span>`; // a fixed slot in every row
-  return `<div class="rl-top">${icon}<span class="rl-code">${esc(item.name)}</span>${dot}</div>${issues}`;
+  return `<div class="rl-top">${icon}<span class="rl-code">${esc(item.name)}</span>${dot}${item.chipHtml ? `<span class="nav-chip">${item.chipHtml}</span>` : ''}</div>${issues}`;
 }
 
 export function renderNavigator() {

@@ -15,7 +15,7 @@ import { unsavedCodes } from './drafts.js';
 import { allNetworks, linesOfNetwork, deleteNetwork, authorityName } from './networks.js';
 import { showInEditor } from './editor-host.js';
 import { initNetworkEditor } from './network-editor.js';
-import { unsavedDot } from './components.js';
+import { unsavedDot, itemChipHtml } from './components.js';
 
 /** @param {string} s */
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -51,6 +51,7 @@ function networkGroup() {
       rowId: (n) => n.id,
       columns: [
         { key: 'name', label: () => t('ltCol_name'), width: 'minmax(0, 2fr)', sort: (n) => n.name, cell: (n) => `${esc(n.name || t('tableSetUnnamed'))}${app.networkDrafts.has(n.id) ? unsavedDot() : ''}${n.code ? ` <span class="lv-sub">${esc(n.code)}</span>` : ''}`, text: (n) => n.name },
+        { key: 'code', label: () => t('ltCol_code'), width: '90px', sort: (n) => n.code, cell: (n) => itemChipHtml('network', { name: n.name, code: n.code, colour: n.colour }, { size: 'sm', link: false }), text: (n) => n.code },
         { key: 'authority', label: () => t('ntAuthority'), width: 'minmax(0, 1.5fr)', sort: (n) => authorityName(n.authorityId), cell: (n) => esc(authorityName(n.authorityId)), text: (n) => authorityName(n.authorityId) },
         { key: 'lines', label: () => t('calColLines'), width: '90px', sort: (n) => linesOfNetwork(n.id).length, cell: (n) => String(linesOfNetwork(n.id).length), text: (n) => String(linesOfNetwork(n.id).length) },
       ],
