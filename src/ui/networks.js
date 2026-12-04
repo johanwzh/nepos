@@ -4,6 +4,7 @@
 import { app } from './state.js';
 import { t } from '../i18n/strings.js';
 import { showMessage, runAction } from './shell.js';
+import { showInEditor } from './editor-host.js';
 import { editLines } from './line-batch.js';
 import { lineRows } from './line-rows.js';
 import { writeGroups } from '../project/groups-store.js';
@@ -204,7 +205,8 @@ export function chipClick(e, onDone) {
   if (!chip) return false;
   e.stopPropagation();
   const [kind, id] = /** @type {string} */ (chip.dataset.nt).split(/:(.*)/s);
-  openNetworkOrGroupDialog(/** @type {'net' | 'grp'} */ (kind), id, { onDone });
+  if (kind === 'net') showInEditor('network', id); // a group still has its dialog
+  else openNetworkOrGroupDialog('grp', id, { onDone });
   return true;
 }
 

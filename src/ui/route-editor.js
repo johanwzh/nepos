@@ -658,6 +658,6 @@ export function initRouteEditor() {
   }, true);
   onBeforeViewChange(() => { commitFocusedField(); if (app.routeState) commitPending(); });
   window.addEventListener('beforeunload', (e) => {
-    if (unsavedCodes().length || unsavedCalendarCount() || unsavedFareCount() || app.resourceDrafts.size) { e.preventDefault(); e.returnValue = ''; }
+    if (unsavedCodes().length || unsavedCalendarCount() || unsavedFareCount() || app.resourceDrafts.size || app.networkDrafts.size) { e.preventDefault(); e.returnValue = ''; }
   });
 }

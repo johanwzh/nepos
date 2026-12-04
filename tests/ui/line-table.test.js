@@ -9,6 +9,7 @@ import { initGrid } from '../../src/ui/grid.js';
 import { initFootnoteEditor } from '../../src/ui/footnote-editor.js';
 import { initRouteEditor, selectRoute } from '../../src/ui/route-editor.js';
 import { initLineTable } from '../../src/ui/line-table.js';
+import { initCalendarsPage } from '../../src/ui/calendars-page.js';
 import { resetListStates, resetGroupedStates } from '../../src/ui/list-view.js';
 import { initListsPage, openList } from '../../src/ui/lists-page.js';
 import { createMemoryFs } from '../../src/project/fs.js';
@@ -44,7 +45,7 @@ beforeEach(async () => {
   await initProjectUi({ restoreLast: false });
   if (!wired) { initGrid(); initFootnoteEditor(); wired = true; }
   initRouteEditor();
-  initLineTable(); initListsPage();
+  initLineTable(); initCalendarsPage(); initListsPage();
   window.confirm = vi.fn(() => true);
   const fs = createMemoryFs();
   await createProject(fs, { name: 'Test', codespace: 'TST' });

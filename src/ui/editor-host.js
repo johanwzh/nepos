@@ -4,15 +4,15 @@
 import { app } from './state.js';
 import { setPage, currentPage, onRefresh } from './shell.js';
 
-/** @typedef {'line' | 'calendar' | 'resource'} EditorKind */
-const KINDS = /** @type {EditorKind[]} */ (['line', 'calendar', 'resource']);
+/** @typedef {'line' | 'calendar' | 'resource' | 'network'} EditorKind */
+const KINDS = /** @type {EditorKind[]} */ (['line', 'calendar', 'resource', 'network']);
 
 /** @type {Partial<Record<EditorKind, (host: HTMLElement) => boolean>>} true when it drew an editor (false: the item is gone) */
 const renderers = {};
 /** @type {(() => void)[]} */
 const listeners = [];
 
-/** An editor registers how it draws into the Editor's content area. @param {'calendar' | 'resource'} kind @param {(host: HTMLElement) => boolean} fn */
+/** An editor registers how it draws into the Editor's content area. @param {'calendar' | 'resource' | 'network'} kind @param {(host: HTMLElement) => boolean} fn */
 export function registerEditor(kind, fn) {
   renderers[kind] = fn;
   onRefresh(renderEditorContent);
@@ -33,6 +33,7 @@ export const editingLine = () => currentPage() === 'edit' && app.editorKind === 
 export function showInEditor(kind, id = null) {
   if (kind === 'calendar') { app.calendarSelected = id; app.calendarMonth = ''; }
   else if (kind === 'resource') app.resourceSelected = id;
+  else if (kind === 'network') app.networkSelected = id;
   app.editorKind = kind;
   if (currentPage() !== 'edit') setPage('edit'); // its refreshers draw the content
   else renderEditorContent();

@@ -13,6 +13,7 @@ import { modeLabel } from '../i18n/modes.js';
 import { lineRows } from './line-rows.js';
 import { editLines, setOrg, duplicateLines, deleteLines } from './line-batch.js';
 import { selectRoute, newRoute } from './route-editor.js';
+import { newNetworkDraft } from './network-editor.js';
 import { createOrgPicker } from './org-picker.js';
 import { replaceCalendarInState } from '../core/calendar-replace.js';
 import { unionDays } from '../core/calendars.js';
@@ -191,7 +192,7 @@ ${GROUPS_UI ? `<select id="lt-add-grp"${none || !app.groups.length ? ' disabled'
     <select id="lt-rem-grp"${none || !inGroups.length ? ' disabled' : ''}>${opts(t('ntRemoveGroup'), inGroups.map((g) => [g.id, `${g.code} · ${g.name}`]))}</select>` : ''}`;
   const field = (/** @type {string} */ id) => /** @type {HTMLSelectElement} */ (box.querySelector('#' + id));
   const done = () => renderLists();
-  box.querySelector('#lt-new-net')?.addEventListener('click', () => openNetworkOrGroupDialog('net', null, { codes: sel, onDone: done }));
+  box.querySelector('#lt-new-net')?.addEventListener('click', () => newNetworkDraft(sel));
   if (GROUPS_UI) box.querySelector('#lt-new-grp')?.addEventListener('click', () => openNetworkOrGroupDialog('grp', null, { codes: sel, onDone: done }));
   field('lt-set-net').addEventListener('change', () => {
     const v = field('lt-set-net').value;

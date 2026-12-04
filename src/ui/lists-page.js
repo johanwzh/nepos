@@ -12,7 +12,10 @@ import { unsavedCalendarCount, saveAllCalendars, discardAllCalendars } from './c
 import { resourceGroups, unsavedResourceCount, saveAllResources, discardAllResources } from './resources-page.js';
 import { saveAllRoutes, discardLineChanges } from './route-editor.js';
 import { unsavedCodes } from './drafts.js';
-import { allNetworks, linesOfNetwork, deleteNetwork, openNetworkOrGroupDialog, authorityName } from './networks.js';
+import { allNetworks, linesOfNetwork, deleteNetwork, authorityName } from './networks.js';
+import { showInEditor } from './editor-host.js';
+import { initNetworkEditor } from './network-editor.js';
+import { unsavedDot } from './components.js';
 
 /** @param {string} s */
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -22,7 +25,7 @@ let view = null;
 
 /** @param {string} id */
 function editNetwork(id) {
-  openNetworkOrGroupDialog('net', id, { onDone: () => renderLists() });
+  showInEditor('network', id);
 }
 
 /** @param {string[]} ids */
@@ -47,7 +50,7 @@ function networkGroup() {
       rows: () => [...allNetworks().values()],
       rowId: (n) => n.id,
       columns: [
-        { key: 'name', label: () => t('ltCol_name'), width: 'minmax(0, 2fr)', sort: (n) => n.name, cell: (n) => `${esc(n.name || t('tableSetUnnamed'))}${n.code ? ` <span class="lv-sub">${esc(n.code)}</span>` : ''}`, text: (n) => n.name },
+        { key: 'name', label: () => t('ltCol_name'), width: 'minmax(0, 2fr)', sort: (n) => n.name, cell: (n) => `${esc(n.name || t('tableSetUnnamed'))}${app.networkDrafts.has(n.id) ? unsavedDot() : ''}${n.code ? ` <span class="lv-sub">${esc(n.code)}</span>` : ''}`, text: (n) => n.name },
         { key: 'authority', label: () => t('ntAuthority'), width: 'minmax(0, 1.5fr)', sort: (n) => authorityName(n.authorityId), cell: (n) => esc(authorityName(n.authorityId)), text: (n) => authorityName(n.authorityId) },
         { key: 'lines', label: () => t('calColLines'), width: '90px', sort: (n) => linesOfNetwork(n.id).length, cell: (n) => String(linesOfNetwork(n.id).length), text: (n) => String(linesOfNetwork(n.id).length) },
       ],
@@ -120,6 +123,7 @@ export function initListsPage() {
       discard: () => { discardLineChanges(); discardAllCalendars(); discardAllResources(); },
     },
   });
+  initNetworkEditor();
   onRefresh(renderLists);
   onLinesChanged(renderLists);
   if (keysWired) return;

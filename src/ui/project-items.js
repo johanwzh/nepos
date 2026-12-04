@@ -12,7 +12,7 @@ import { BRANDING_ICON, ORG_ICON, NETWORK_ICON } from './kind-icons.js';
 import { calendarState, normalizeRanges } from '../core/calendars.js';
 import { calendarOrder, current as currentCalendar, today } from './calendars-page.js';
 import { allResources, navName } from './resources-page.js';
-import { allNetworks, openNetworkOrGroupDialog } from './networks.js';
+import { allNetworks } from './networks.js';
 
 /** @typedef {'line'|'calendar'|'branding'|'vehicle'|'org'|'label'|'network'} ItemKind */
 /**
@@ -108,9 +108,13 @@ function resourceItems(kind) {
 
 /** @returns {Item[]} */
 function networkItems() {
-  return [...allNetworks().values()].map((n) => {
-    const name = n.name || n.code;
-    return /** @type {Item} */ ({ kind: 'network', id: n.id, name, search: [name, n.code].filter(Boolean).join(' '), iconSvg: NETWORK_ICON, unsaved: false, errors: 0, warnings: 0, active: false, title: name });
+  const all = new Map(allNetworks());
+  for (const [id, d] of app.networkDrafts) all.set(id, d); // a new network not applied yet is listed too
+  return [...all.values()].map((n0) => {
+    const n = app.networkDrafts.get(n0.id) ?? n0;
+    const name = n.name || n.code || t('tableSetUnnamed');
+    const unsaved = app.networkDrafts.has(n.id);
+    return /** @type {Item} */ ({ kind: 'network', id: n.id, name, search: [name, n.code].filter(Boolean).join(' '), iconSvg: NETWORK_ICON, unsaved, errors: 0, warnings: 0, active: app.editorKind === 'network' && app.networkSelected === n.id, title: [name, unsaved ? t('unsavedTip') : ''].filter(Boolean).join(' · ') });
   }).sort((a, b) => byName(a.name, b.name));
 }
 
@@ -135,6 +139,6 @@ export function projectItems() {
 export function openItem(item) {
   if (item.kind === 'line') { void selectRoute(item.id).then(() => showInEditor('line')); return; }
   if (item.kind === 'calendar') { showInEditor('calendar', item.id); return; }
-  if (item.kind === 'network') { openNetworkOrGroupDialog('net', item.id); return; }
+  if (item.kind === 'network') { showInEditor('network', item.id); return; }
   showInEditor('resource', item.id);
 }

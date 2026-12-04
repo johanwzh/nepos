@@ -61,7 +61,7 @@ export const app = {
   fareZonesStatus: 'idle',
   /** @type {{ changed: string[], missing: string[] }} found by the last register refresh */
   orgChanges: { changed: [], missing: [] },
-  /** @type {'line' | 'calendar' | 'resource'} what the Editor shows (2.8 step 4) */
+  /** @type {'line' | 'calendar' | 'resource' | 'network'} what the Editor shows (2.8 steps 4 and 6) */
   editorKind: 'line',
   /** @type {string | null} the calendar shown in the calendar editor */
   calendarSelected: null,
@@ -77,6 +77,10 @@ export const app = {
   resourceSelected: null,
   /** @type {Map<string, any>} unsaved resource edits: a merkevare, or an organisation's aliases by NOG ID */
   resourceDrafts: new Map(),
+  /** @type {string | null} the network open in its editor */
+  networkSelected: null,
+  /** @type {Map<string, any>} unapplied network edits (a network lives in its lines); a new one has isNew and applyTo */
+  networkDrafts: new Map(),
   /** @type {import('../project/open.js').RouteEntry[]} */
   routes: [],
   /** @type {{ fileName: string, problem: string, rename: string | null }[]} */
