@@ -543,8 +543,7 @@ dialog.n2-dialog { margin: auto; max-width: min(720px, calc(100vw - 48px)); }
 .ce-foot { position: sticky; bottom: 0; display: flex; align-items: center; gap: 6px; padding: 8px 0; margin-top: 8px; background: var(--bg-panel); border-top: 1px solid var(--border-lt); }
 .ce-foot .ef-spacer { flex: 1; }
 :is(#calendars-body, #edit-other) .ce-prev, :is(#calendars-body, #edit-other) .ce-next { min-width: 34px; font-size: 16px; line-height: 1; padding: 4px 8px; }
-/* Kalendere: the switcher's controls and the editor's heading */
-  padding: 0 12px; height: 28px; font-size: 12px; }
+/* Kalendere: the editor's heading */
 :is(#calendars-body, #edit-other) .ce-name { font-size: 18px; font-weight: 600; height: 36px; padding: 0 10px; min-width: 260px; }
 :is(#calendars-body, #edit-other) .cal-toolbar button { height: 30px; }
 :is(#calendars-body, #edit-other) .ce-del { color: var(--g-dec-c); }
