@@ -8,7 +8,7 @@ import { selectRoute } from './route-editor.js';
 import { lineRows, sortLines, loadLineSort } from './line-rows.js';
 import { lineOrder } from './line-table.js';
 import { modeIconSvg } from './mode-icons.js';
-import { BRANDING_ICON, ORG_ICON, NETWORK_ICON } from './kind-icons.js';
+import { BRANDING_ICON, ORG_ICON, NETWORK_ICON, CAL_GLYPH } from './kind-icons.js';
 import { calendarState, normalizeRanges } from '../core/calendars.js';
 import { calendarOrder, current as currentCalendar, today } from './calendars-page.js';
 import { allResources, navName } from './resources-page.js';
@@ -28,14 +28,13 @@ export const ITEM_KINDS = /** @type {ItemKind[]} */ (['line', 'calendar', 'brand
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** A small calendar glyph (the marker's colour comes from CSS, by the row's state). */
-const CAL_GLYPH = '<svg class="nav-cal" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><rect x="1" y="2" width="10" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M1 5h10M3.5 1v2M8.5 1v2" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>';
 
 /**
  * The lines as the Lines page shows them (its filter and order), so the navigator steps through the same set;
  * the open line is always there. Before the list has been shown: every line, by code.
  * @returns {import('./line-rows.js').LineRow[]}
  */
-function lineRowsInOrder() {
+export function lineRowsInOrder() {
   const all = lineRows();
   const order = lineOrder().filter((code) => all.some((r) => r.code === code));
   if (!order.length) return sortLines(all, loadLineSort());

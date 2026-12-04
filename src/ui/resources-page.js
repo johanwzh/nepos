@@ -5,7 +5,7 @@
 // register and only its export ID (alias) can be changed, after the fixed "ABC:Authority:" prefix.
 // Edits wait in app.resourceDrafts until Lagre.
 // The register's status and refresh live in Prosjektinnstillinger (entur-settings.js).
-import { unsavedDot, unsavedState } from './components.js';
+import { unsavedDot, unsavedState, usedByList, colourField } from './components.js';
 import { showInEditor, redrawEditor, registerEditor } from './editor-host.js';
 import { app } from './state.js';
 import { onRefresh, currentPage, runAction } from './shell.js';
@@ -28,9 +28,9 @@ import { tableSetOperatorIds } from '../core/set-own.js';
  * @typedef {import('../core/orgs.js').Company} Company
  * @typedef {import('../project/labels-store.js').Label} Label
  * @typedef {'label' | 'vehicle'} TagKind
- * @typedef {{ id: string, kind: 'branding', name: string, branding: Branding, used: number, unsaved: boolean, isNew: boolean }
- *   | { id: string, kind: TagKind, name: string, tag: Label, used: number, unsaved: boolean, isNew: boolean }
- *   | { id: string, kind: 'org', role: 'authority' | 'operator', name: string, company: Company, entry: any, used: number, unsaved: boolean, changed: boolean, gone: boolean }} Resource
+ * @typedef {{ id: string, kind: 'branding', name: string, branding: Branding, used: number, usedBy: string[], unsaved: boolean, isNew: boolean }
+ *   | { id: string, kind: TagKind, name: string, tag: Label, used: number, usedBy: string[], unsaved: boolean, isNew: boolean }
+ *   | { id: string, kind: 'org', role: 'authority' | 'operator', name: string, company: Company, entry: any, used: number, usedBy: string[], unsaved: boolean, changed: boolean, gone: boolean }} Resource
  */
 
 const ROLES = /** @type {('authority' | 'operator')[]} */ (['authority', 'operator']);
@@ -63,26 +63,26 @@ const tagKindOf = (id) => TAG_KINDS.find((k) => id.startsWith(TAGS[k].prefix)) ?
 /** @param {Resource} r @returns {r is Resource & { kind: TagKind }} */
 const isTag = (r) => r.kind === 'label' || r.kind === 'vehicle';
 
-/** How many route files use each name of this kind (its row's #TTC cells: flags 256 for labels, 512 for vehicles). @param {TagKind} kind */
+/** The lines (file codes) that use each name of this kind (its row's #TTC cells: flags 256 for labels, 512 for vehicles). @param {TagKind} kind */
 function tagUsage(kind) {
-  /** @type {Map<string, number>} */
+  /** @type {Map<string, string[]>} */
   const count = new Map();
   const flag = TAGS[kind].flag;
   for (const r of app.routes) {
     const names = new Set([...r.text.matchAll(/^[ \t]*#TTC;[^;\r\n]*;[^;\r\n]*;[^;\r\n]*;([^;\r\n]*);(\d+)\s*$/gm)].filter((m) => Number(m[2]) === flag).map((m) => m[1]));
-    for (const n of names) count.set(n, (count.get(n) ?? 0) + 1);
+    for (const n of names) count.set(n, [...(count.get(n) ?? []), r.code]);
   }
   return count;
 }
 
 // ─── Use ────────────────────────────────────────────────────────────────────
-/** How many route files name each ID, in #SEK (organisations; also a table set's own operator) or #MRK (brands; #BRA in older files). */
+/** The lines (file codes) that name each ID, in #SEK (organisations; also a table set's own operator) or #MRK (brands; #BRA in older files). */
 function usage() {
-  /** @type {Map<string, number>} */
+  /** @type {Map<string, string[]>} */
   const count = new Map();
   for (const r of app.routes) {
     const ids = new Set([...[...r.text.matchAll(/^[ \t]*#(?:SEK|MRK|BRA);([^;\r\n]*)/gm)].map((m) => m[1].trim()), ...tableSetOperatorIds(r.text)]);
-    for (const id of ids) count.set(id, (count.get(id) ?? 0) + 1);
+    for (const id of ids) count.set(id, [...(count.get(id) ?? []), r.code]);
   }
   return count;
 }
@@ -97,10 +97,10 @@ export function allResources() {
   for (const b of app.brandings) {
     const draft = drafts().get(brandKey(b));
     const shown = draft ?? b;
-    rows.push({ id: brandKey(b), kind: 'branding', name: shown.name, branding: shown, used: used.get(b.id) ?? 0, unsaved: !!draft, isNew: false });
+    rows.push({ id: brandKey(b), kind: 'branding', name: shown.name, branding: shown, used: (used.get(b.id) ?? []).length, usedBy: used.get(b.id) ?? [], unsaved: !!draft, isNew: false });
   }
   for (const [id, d] of drafts()) {
-    if (id.startsWith('b:') && !saved.has(id)) rows.push({ id, kind: 'branding', name: d.name, branding: d, used: 0, unsaved: true, isNew: true });
+    if (id.startsWith('b:') && !saved.has(id)) rows.push({ id, kind: 'branding', name: d.name, branding: d, used: 0, usedBy: [], unsaved: true, isNew: true });
   }
   // Column labels (62) and vehicles: the project's own, like merkevarer
   for (const kind of TAG_KINDS) {
@@ -109,10 +109,10 @@ export function allResources() {
     for (const l of TAGS[kind].list()) {
       const draft = drafts().get(tagKey(kind, l));
       const shown = draft ?? l;
-      rows.push({ id: tagKey(kind, l), kind, name: shown.name, tag: shown, used: tused.get(l.name) ?? 0, unsaved: !!draft, isNew: false });
+      rows.push({ id: tagKey(kind, l), kind, name: shown.name, tag: shown, used: (tused.get(l.name) ?? []).length, usedBy: tused.get(l.name) ?? [], unsaved: !!draft, isNew: false });
     }
     for (const [id, d] of drafts()) {
-      if (tagKindOf(id) === kind && !savedT.has(id)) rows.push({ id, kind, name: d.name, tag: d, used: 0, unsaved: true, isNew: true });
+      if (tagKindOf(id) === kind && !savedT.has(id)) rows.push({ id, kind, name: d.name, tag: d, used: 0, usedBy: [], unsaved: true, isNew: true });
     }
   }
   if (!app.orgsError) {
@@ -122,7 +122,7 @@ export function allResources() {
         const entry = c[role];
         if (!entry) continue;
         rows.push({ id: roleKey(entry), kind: 'org', role, name: c.name, company: c, entry, unsaved: drafts().has(roleKey(entry)),
-          used: used.get(entry.id) ?? 0, changed, gone: app.orgChanges.missing.includes(entry.id) });
+          used: (used.get(entry.id) ?? []).length, usedBy: used.get(entry.id) ?? [], changed, gone: app.orgChanges.missing.includes(entry.id) });
       }
     }
   }
@@ -434,7 +434,7 @@ function brandingForm(main, r) {
     row(main, t(field === 'name' ? 'brandName' : 'brandUrl'), input);
   }
   row(main, t('rsColId'), el('span', 're-static', r.branding.id));
-  main.appendChild(el('div', 're-note', t('orgUsedBy', r.used)));
+  main.appendChild(usedByList(r.usedBy));
   main.appendChild(footer(r, !!r.branding.name.trim() && !app.brandingsError));
   if (!r.isNew) {
     const del = el('button', 're-del danger', t('ltDelete'));
@@ -476,32 +476,23 @@ function tagForm(main, r) {
     touched(main, valid());
   });
   row(main, t('labelName'), name);
+  main.appendChild(el('div', 're-note', t('labelRenameNote')));
   // The colour: a picker and a few ready ones
   const colourRow = () => {
-  const colour = /** @type {HTMLInputElement} */ (el('input', 're-colour'));
-  colour.type = 'color';
-  colour.id = 're-colour';
-  colour.value = r.tag.colour;
-  const setColour = (/** @type {string} */ c) => { colour.value = c; drafts().set(r.id, { ...cur(), colour: c }); touched(main, valid()); };
-  colour.addEventListener('input', () => setColour(colour.value));
-  const field = el('span', 're-colours');
-  field.appendChild(colour);
-  for (const c of LABEL_COLOURS) {
-    const sw = el('button', 're-swatch');
-    sw.style.background = c;
-    sw.title = c;
-    sw.addEventListener('click', (e) => { e.preventDefault(); setColour(c); });
-    field.appendChild(sw);
-  }
-  row(main, t(kind === 'vehicle' ? 'vehColour' : 'labelColour'), field);
-  if (kind === 'vehicle') main.appendChild(el('div', 're-note', t('vehColourNote')));
+    const chipItem = (/** @type {string} */ c) => ({ name: cur().name, shortCode: /** @type {any} */ (cur()).shortCode, colour: c });
+    const field = colourField({ kind, id: 're-colour', colour: r.tag.colour, item: chipItem, swatches: LABEL_COLOURS,
+      onChange: (c) => { drafts().set(r.id, { ...cur(), colour: c }); touched(main, valid()); } });
+    // the preview follows the name and the short code as they are typed (the form's own handlers have run by now)
+    main.addEventListener('input', () => { field.input.value = cur().colour; field.refresh(); });
+    row(main, t(kind === 'vehicle' ? 'vehColour' : 'labelColour'), field.el);
+    if (kind === 'vehicle') main.appendChild(el('div', 're-note', t('vehColourNote')));
   };
   ctx.colourRow = colourRow;
   if (kind === 'vehicle') {
     vehicleBody(ctx);
     idRow(ctx, compound ? t('compoundId') : isTrainNow(cur()) ? t('vehTrainId') : t('vehTypeId'));
   } else colourRow();
-  main.appendChild(el('div', 're-note', `${t('orgUsedBy', r.used)} · ${t('labelRenameNote')}`));
+  main.appendChild(usedByList(r.usedBy));
   main.appendChild(footer(r, valid()));
   if (!r.isNew) {
     const del = el('button', 're-del danger', t('ltDelete'));
@@ -537,7 +528,17 @@ function orgForm(main, r) {
   const ct = entry.contact ?? {};
   for (const [label, value] of [[t('orgCompanyNumber'), c.companyNumber], [t('rsLegalName'), c.legalName], [t('rsTradingName'), c.tradingName],
     [t('brandUrl'), ct.url], [t('rsEmail'), ct.email], [t('rsPhone'), ct.phone], [t('rsNogId'), entry.id]]) {
-    if (value) facts.appendChild(el('div', '', `${label}: ${value}`));
+    if (!value) continue;
+    // label and value in the form's two columns, like the fields below (read-only: the register owns them)
+    const line = el('div', 're-row re-fact');
+    const val = el('span', 're-static re-fact-v');
+    if (label === t('brandUrl') && /^https?:\/\//i.test(String(value))) {
+      const a = /** @type {HTMLAnchorElement} */ (el('a', '', String(value)));
+      a.href = String(value); a.target = '_blank'; a.rel = 'noopener noreferrer';
+      val.appendChild(a);
+    } else val.textContent = String(value);
+    line.append(el('span', 're-label', label), val);
+    facts.appendChild(line);
   }
   if (r.changed) facts.appendChild(el('div', 'org-mark', t('orgChanged')));
   if (r.gone) facts.appendChild(el('div', 'org-mark bad', t('orgGone')));
@@ -582,7 +583,7 @@ function orgForm(main, r) {
     row.append(el('span', 're-label', t('impIncoming')), chips, el('span', 'n2-hint', t('impIncomingHint')));
     main.appendChild(row);
   }
-  main.appendChild(el('div', 're-note', t('orgUsedBy', r.used)));
+  main.appendChild(usedByList(r.usedBy));
   main.appendChild(footer(r, check() && !app.orgsError));
 }
 

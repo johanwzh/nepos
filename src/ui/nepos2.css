@@ -671,7 +671,7 @@ dialog.n2-dialog { margin: auto; max-width: min(720px, calc(100vw - 48px)); }
 .re-row { display: grid; grid-template-columns: 110px minmax(0, 420px) auto; gap: 10px; align-items: center; }
 .re-label { color: var(--text-m); font-size: 12px; }
 .re-static { color: var(--text-m); font-size: 12px; overflow-wrap: anywhere; }
-.re-facts { display: flex; flex-direction: column; gap: 2px; color: var(--text-m); }
+.re-facts { display: flex; flex-direction: column; gap: 6px; color: var(--text-m); }
 .re-role { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--border-lt); border-radius: 6px; max-width: 680px; }
 .re-role-h { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--text-m); }
 .re-note { color: var(--text-m); font-size: 12px; }
@@ -928,8 +928,7 @@ select option { background: var(--bg-panel); color: var(--text); }
 .g-row-lb .g-lb-label { font-size: 11px; color: var(--text-m); font-style: italic; text-align: left; padding-left: 8px; }
 .g-lb-cell { cursor: cell; }
 .g-lb-cell.lb-sel { outline: 2px solid var(--accent); outline-offset: -2px; }
-.g-lb-chip { display: inline-block; max-width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff;
-  font-size: 10px; font-weight: 600; padding: 0 5px; border-radius: 3px; line-height: 15px; vertical-align: middle; }
+.g-lb-chip { max-width: 52px; } /* the look is the item chip's (.ic) */
 #tbl tr.g-row-lb td.cw-dest { background: var(--bg-hdr); }
 .lb-pick { position: fixed; z-index: 1000; min-width: 140px; background: var(--bg-panel); border: 1px solid var(--border); border-radius: 6px;
   box-shadow: 0 4px 14px rgba(0, 0, 0, .3); padding: 4px 0; }
@@ -1421,3 +1420,34 @@ details.n2-group > div.n2-issue { margin-left: 22px; opacity: .9; }
 .nav-line .nav-ic { width: 18px; height: 18px; border-radius: 4px; background: var(--text); color: var(--bg-raised); opacity: 1; }
 .nav-line .nav-ic svg { width: 14px; height: 14px; }
 .nav-line .nav-issues { padding-left: 24px; }
+
+/* Item chips (2.8.1): one look per kind wherever an item appears outside its own editor (components.js itemChip) */
+.ic { display: inline-flex; align-items: center; gap: 5px; box-sizing: border-box; max-width: 320px; height: 22px; padding: 0 8px; font: inherit; font-size: 12px; line-height: 1;
+  color: var(--text); background: var(--bg-panel); border: 1px solid var(--border-lt); border-radius: 4px; vertical-align: middle; white-space: nowrap; }
+button.ic { cursor: pointer; }
+button.ic:hover { border-color: var(--accent); }
+.ic-t { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ic-sub { overflow: hidden; text-overflow: ellipsis; min-width: 0; color: var(--text-m); }
+.ic-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 16px; height: 16px; }
+.ic-icon svg { width: 14px; height: 14px; }
+.ic-line { padding-left: 2px; }
+.ic-line .ic-icon { width: 18px; height: 18px; border-radius: 4px; background: var(--text); color: var(--bg-raised); }
+.ic-calendar { background: var(--accent-bg); border-color: color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 999px; padding-left: 8px; }
+.ic-x { margin-left: 2px; padding: 0 3px; color: var(--text-f); font-size: 14px; cursor: pointer; border-radius: 50%; }
+.ic-x:hover { color: var(--g-dec-c); }
+/* the coloured kinds: the shape says which kind, the colour which one; no border, text black or white by contrast */
+.ic-vehicle, .ic-label, .ic-network { border: none; font-weight: 600; }
+.ic-vehicle { padding: 0 12px; border-radius: 0; clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 6px 100%, 0 50%); }
+.ic-label { border-radius: 0; clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%); }
+.ic-network { border-radius: 999px; padding: 0 10px; }
+.ic-network.ic-bad { box-shadow: inset 0 0 0 2px var(--danger, #c62828); }
+.ic-sm { height: 15px; padding: 0 5px; font-size: 10px; gap: 3px; max-width: 64px; }
+.ic-sm.ic-vehicle { padding: 0 8px; clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 50%, calc(100% - 4px) 100%, 4px 100%, 0 50%); }
+.ic-sm.ic-label { clip-path: polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 0 100%); }
+.used-by { margin-top: 14px; }
+.used-by-row { margin: 4px 0; }
+.nt-colour-preview { cursor: pointer; border: none; background: transparent; padding: 0; }
+.colour-preview { position: relative; display: inline-flex; cursor: pointer; }
+.colour-preview input[type="color"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: none; padding: 0; }
+.re-facts .re-fact-v { color: var(--text); font-size: 13px; }
+.re-facts .re-fact-v a { color: var(--accent); }

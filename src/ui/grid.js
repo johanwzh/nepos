@@ -33,6 +33,7 @@ import { openDatePicker } from './date-picker.js';
 import { placeMenu } from './place-menu.js';
 import { unionDays, tripDays, dateCounts } from '../core/calendars.js';
 import { app } from './state.js';
+import { itemChip } from './components.js';
 import { normalizeDests, servedRows, setDestAt, moveChange, viaDrag, applySuggestion, copyDests, pasteDests, snapshotDests, restoreDests, destLabel } from '../core/destinations.js';
 import { destColumnsOpen, onDestToggle, destCellInfo, renderDestCell, openDestEditor, toggleDestColumns } from './dest-columns.js';
 import { vehicleShown, vehicleFitsLine } from '../core/vehicles.js';
@@ -1400,11 +1401,9 @@ function renderLabelRow(tbl, kind) {
     if (inLB && lbKind === kind && ci === lbCol) td.classList.add('lb-sel');
     const name = col[tag.field];
     if (name) {
-      const chip = document.createElement('span');
-      chip.className = 'g-lb-chip';
-      chip.textContent = tag.shown(name);
-      if (chip.textContent !== name) chip.title = name;
-      chip.style.background = tagColour(kind, name);
+      // the vehicle's hexagon or the label's cut-corner box, small; the cell's own behaviour wins (no link)
+      const chip = itemChip(/** @type {'label' | 'vehicle'} */ (kind), { name, shortCode: tag.shown(name), colour: tagColour(kind, name) }, { size: 'sm', link: false });
+      chip.classList.add('g-lb-chip');
       td.appendChild(chip);
     }
     td.addEventListener('mousedown', (e) => {
