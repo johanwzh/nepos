@@ -1,12 +1,12 @@
 // The New menu (navigator and Lists tab): one entry per kind of thing a project holds, so anything can be made from
 // either place (2.8 step 5).
 import { app } from './state.js';
-import { $, notifyLinesChanged, setPage } from './shell.js';
+import { setPage } from './shell.js';
 import { t } from '../i18n/strings.js';
 import { newRoute } from './route-editor.js';
 import { newDraft } from './calendars-page.js';
 import { newBrandingDraft, newTagDraft } from './resources-page.js';
-import { openNetworkOrGroupDialog } from './networks.js';
+import { newNetworkDraft } from './network-editor.js';
 
 /** @returns {{ kind: string, label: string, enabled: boolean, run: () => void }[]} */
 export function newEntries() {
@@ -17,7 +17,7 @@ export function newEntries() {
     { kind: 'vehicle', label: t('navNewVehicle'), enabled: !app.vehiclesError, run: () => newTagDraft('vehicle') },
     { kind: 'compound', label: t('compoundAdd').replace(/^\+\s*/, ''), enabled: !app.vehiclesError, run: () => newTagDraft('vehicle', { vehicleKind: 'compoundTrain', trains: [{ vehicleId: '', reversed: false }] }) },
     { kind: 'label', label: t('navNewLabel'), enabled: !app.labelsError, run: () => newTagDraft('label') },
-    { kind: 'network', label: t('navNewNetwork'), enabled: true, run: () => openNetworkOrGroupDialog('net', null, { onDone: notifyLinesChanged }) },
+    { kind: 'network', label: t('navNewNetwork'), enabled: true, run: () => newNetworkDraft() },
   ];
 }
 

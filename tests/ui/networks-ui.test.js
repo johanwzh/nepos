@@ -67,7 +67,7 @@ describe('networks on the Lines list', () => {
     click(rowOf('a'));
     click(btn('lt-new-net'));
     type('nt-name', 'Bybane'); type('nt-code', 'BB');
-    click(btn('nt-ok'));
+    click(btn('nt-apply')); setPage('lists');
     expect(chips('a', 'net')).toEqual(['BB']);
     expect(chips('b', 'net')).toEqual([]);
     expect(/** @type {any} */ (app.drafts.get('a')).network).toMatchObject({ name: 'Bybane', code: 'BB', authorityId: 'TST:Authority:1' });
@@ -75,32 +75,33 @@ describe('networks on the Lines list', () => {
 
   it('the OK button waits for a name and a short code; a used code is warned about', () => {
     click(rowOf('a')); click(btn('lt-new-net'));
-    expect(btn('nt-ok').disabled).toBe(true);
+    expect(btn('nt-apply').disabled).toBe(true);
     type('nt-name', 'Bybane'); type('nt-code', 'BB');
-    expect(btn('nt-ok').disabled).toBe(false);
-    click(btn('nt-ok'));
+    expect(btn('nt-apply').disabled).toBe(false);
+    click(btn('nt-apply')); setPage('lists');
     click(rowOf('b')); click(btn('lt-new-net'));
     type('nt-name', 'Annen'); type('nt-code', 'bb');
     expect(/** @type {HTMLElement} */ (document.getElementById('nt-dup')).hidden).toBe(false);
-    click(btn('nt-cancel'));
+    click(btn('nt-discard'));
   });
 
   it('a chip opens the same dialog to edit or delete; deleting takes the network off its lines', () => {
     click(rowOf('a')); click(btn('lt-new-net'));
-    type('nt-name', 'Bybane'); type('nt-code', 'BB'); click(btn('nt-ok'));
+    type('nt-name', 'Bybane'); type('nt-code', 'BB'); click(btn('nt-apply')); setPage('lists');
     click(/** @type {HTMLElement} */ (rowOf('a').querySelector('.nt-chip')));
     expect(/** @type {HTMLInputElement} */ (document.getElementById('nt-name')).value).toBe('Bybane');
-    type('nt-code', 'BYB'); click(btn('nt-ok'));
+    type('nt-code', 'BYB'); click(btn('nt-apply')); setPage('lists');
     expect(chips('a', 'net')).toEqual(['BYB']);
     click(/** @type {HTMLElement} */ (rowOf('a').querySelector('.nt-chip')));
     click(btn('nt-del'));
     expect(window.confirm).toHaveBeenCalled();
+    setPage('lists');
     expect(chips('a', 'net')).toEqual([]);
   });
 
   it('a network only takes lines of its own Authority', () => {
     click(rowOf('a')); click(btn('lt-new-net'));
-    type('nt-name', 'Bybane'); type('nt-code', 'BB'); click(btn('nt-ok'));
+    type('nt-name', 'Bybane'); type('nt-code', 'BB'); click(btn('nt-apply')); setPage('lists');
     click(rowOf('c'));
     const pick = /** @type {HTMLSelectElement} */ (document.getElementById('lt-set-net'));
     pick.value = [...pick.options].find((o) => o.textContent?.includes('BB'))?.value ?? '';
@@ -112,7 +113,7 @@ describe('networks on the Lines list', () => {
 
   it('changing the Authority asks whether the network moves too; no marks the line invalid, yes moves the network', () => {
     app.networks.set(NET, { id: NET, name: 'Bybane', code: 'BB', authorityId: 'TST:Authority:1', colour: '' });
-    click(rowOf('a')); click(btn('lt-new-net')); click(btn('nt-cancel'));
+    click(rowOf('a')); click(btn('lt-new-net')); click(btn('nt-discard')); setPage('lists');
     const apply = /** @type {HTMLSelectElement} */ (document.getElementById('lt-set-net'));
     apply.value = NET; apply.dispatchEvent(new Event('change', { bubbles: true }));
     expect(chips('a', 'net')).toEqual(['BB']);
@@ -172,16 +173,17 @@ describe('the Networks group of the Lists tab', () => {
     expect(netRows()[0].querySelector('.lv-c-lines')?.textContent).toBe('0');
   });
 
-  it('opens the network dialog on a double-click, and Edit does the same', () => {
+  it('opens the network in the Editor on a double-click, and Edit does the same', () => {
     app.networks = new Map([[NET, bybane()]]);
     setPage('edit'); setPage('lists');
     netRows()[0].dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-    expect(/** @type {HTMLDialogElement} */ (document.getElementById('nt-dlg')).open).toBe(true);
+    expect(app.editorKind).toBe('network');
     expect(/** @type {HTMLInputElement} */ (document.getElementById('nt-name')).value).toBe('Bybane');
-    /** @type {HTMLDialogElement} */ (document.getElementById('nt-dlg')).close();
+    setPage('lists');
+    app.editorKind = 'line';
     click(netRows()[0]);
     click(btn('nw-edit'));
-    expect(/** @type {HTMLDialogElement} */ (document.getElementById('nt-dlg')).open).toBe(true);
+    expect(app.editorKind).toBe('network');
   });
 
   it('deletes a network after asking', () => {
@@ -192,5 +194,83 @@ describe('the Networks group of the Lists tab', () => {
     expect(window.confirm).toHaveBeenCalledTimes(1);
     expect(app.networks.size).toBe(0);
     expect(netRows()).toHaveLength(0);
+  });
+});
+
+describe('the network editor in the Editor (2.8 step 6)', () => {
+  const bybane = () => ({ id: NET, name: 'Bybane', code: 'BB', authorityId: 'TST:Authority:1', colour: '#336699' });
+
+  it('opens from the navigator, a line chip and the New menu; a new network is an unsaved draft until applied', () => {
+    app.networks = new Map([[NET, bybane()]]);
+    click(rowOf('a')); click(btn('lt-new-net')); // a draft in the Editor
+    expect(app.editorKind).toBe('network');
+    expect(app.networkDrafts.size).toBe(1);
+    expect(document.querySelector('#nt-apply')).not.toBeNull();
+    expect(/** @type {HTMLButtonElement} */ (btn('nt-apply')).disabled).toBe(true);
+    click(btn('nt-discard'));
+    expect(app.networkDrafts.size).toBe(0);
+    expect(app.editorKind).toBe('line');
+    // the New menu
+    click(btn('nav-new'));
+    /** @type {HTMLElement} */ (document.querySelector('.nav-new-menu [data-kind="network"]')).click();
+    expect(app.editorKind).toBe('network');
+    expect(app.networkDrafts.size).toBe(1);
+    click(btn('nt-discard'));
+    // the network of a line, from its chip
+    app.drafts.clear();
+    click(rowOf('a')); click(btn('lt-new-net'));
+    type('nt-name', 'Bybane2'); type('nt-code', 'B2'); click(btn('nt-apply')); setPage('lists');
+    click(/** @type {HTMLElement} */ (rowOf('a').querySelector('.nt-chip.net')));
+    expect(app.editorKind).toBe('network');
+    expect(/** @type {HTMLInputElement} */ (document.getElementById('nt-name')).value).toBe('Bybane2');
+  });
+
+  it('an edit is an unapplied draft with the unsaved dot; Apply puts it on the lines, Discard drops it', () => {
+    app.networks = new Map([[NET, bybane()]]);
+    app.networkSelected = NET; app.editorKind = 'network';
+    setPage('edit');
+    type('nt-code', 'BYB');
+    expect(app.networkDrafts.get(NET)).toMatchObject({ code: 'BYB' });
+    expect(document.querySelector('#edit-other .n-unsaved')).not.toBeNull();
+    click(btn('nt-discard'));
+    expect(app.networkDrafts.size).toBe(0);
+    expect(/** @type {HTMLInputElement} */ (document.getElementById('nt-code')).value).toBe('BB');
+    type('nt-code', 'BYB'); click(btn('nt-apply'));
+    expect(app.networks.get(NET)?.code).toBe('BYB');
+    expect(app.networkDrafts.size).toBe(0);
+  });
+
+  it('lists the lines that carry the network; a click opens the line', async () => {
+    app.networks = new Map([[NET, bybane()]]);
+    setPage('lists'); click(rowOf('a'));
+    const pick = /** @type {HTMLSelectElement} */ (document.getElementById('lt-set-net'));
+    pick.value = NET; pick.dispatchEvent(new Event('change', { bubbles: true }));
+    app.networkSelected = NET; app.editorKind = 'network';
+    setPage('edit');
+    const lines = [...document.querySelectorAll('#edit-other .nt-line')];
+    expect(lines).toHaveLength(1);
+    expect(/** @type {HTMLElement} */ (lines[0]).dataset.code).toBe('a');
+    /** @type {HTMLElement} */ (lines[0]).click();
+    await vi.waitFor(() => expect(app.editorKind).toBe('line'));
+    expect(app.activeRoute).toBe('a');
+  });
+
+  it('says so when no line carries the network, and Delete asks and returns to the line', () => {
+    app.networks = new Map([[NET, bybane()]]);
+    app.networkSelected = NET; app.editorKind = 'network';
+    setPage('edit');
+    expect(document.querySelector('#edit-other .nt-lines')?.textContent).toContain('Ingen linjer');
+    click(btn('nt-del'));
+    expect(window.confirm).toHaveBeenCalled();
+    expect(app.networks.size).toBe(0);
+    expect(app.editorKind).toBe('line');
+  });
+
+  it('the navigator lists a draft with the unsaved dot', () => {
+    click(rowOf('a')); click(btn('lt-new-net'));
+    type('nt-name', 'Ny'); type('nt-code', 'NY');
+    const row = [...document.querySelectorAll('.nav-row, .nav-item')].find((r) => /** @type {HTMLElement} */ (r).dataset.kind === 'network');
+    expect(row?.querySelector('.n-unsaved')).not.toBeNull();
+    expect(row).toBeDefined();
   });
 });
