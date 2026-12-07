@@ -1483,3 +1483,9 @@ button.ic:hover { border-color: var(--accent); }
 .vs-seg:hover:not(:disabled):not(.on) { color: var(--text); }
 .vs-seg.on { background: var(--accent-bg); color: var(--text); font-weight: 600; }
 .vs-seg:disabled { opacity: .45; cursor: default; }
+/* dock tiles: blue, the label in capitals on two lines when it needs them */
+.gd-tile { background: var(--accent); border-color: var(--accent); color: #fff; font-size: 9.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .02em; line-height: 1.1; text-align: center; }
+.gd-tile:hover:not(:disabled) { border-color: #fff; }
+.gd-tile.on { background: color-mix(in srgb, var(--accent) 65%, #000); border-color: #fff; box-shadow: 0 0 0 1px var(--accent); }
+.gd-lb { white-space: normal; overflow: visible; text-overflow: clip; max-width: 100%; }
+.gd-ic svg { width: 20px; height: 20px; }

@@ -40,17 +40,27 @@ describe('the power toolbox', () => {
     expect(activeTool()).toBe('');
   });
 
-  it('a tile that is on is marked; its controls take the speed arcs place and the arcs come back', () => {
+  it('the Time shifter is a tile that opens its popup over the page, not in the dock; the arcs stay', () => {
     tool('jog').click();
     expect(tool('jog').classList.contains('on')).toBe(true);
     const dock = /** @type {HTMLElement} */ (document.getElementById('grid-dock'));
-    expect(dock.classList.contains('gd-busy')).toBe(true);
-    expect(document.querySelector('#gd-tool .ts-box .jd')).not.toBeNull();
-    expect(/** @type {HTMLElement} */ (document.getElementById('gd-tool')).hidden).toBe(false);
+    expect(dock.classList.contains('gd-busy')).toBe(false);
+    expect(document.querySelector('.ts-box .jd')?.closest('#grid-dock')).toBeNull();
+    expect(document.querySelector('body > .ts-box')).not.toBeNull();
     tool('jog').click();
+    expect(document.querySelector('.ts-box')).toBeNull();
+    expect(tool('jog').classList.contains('on')).toBe(false);
+  });
+
+  it('Virtual intervals shows its hint and Unpack in the dock in place of the arcs, and the arcs come back', () => {
+    tool('intervals').click();
+    const dock = /** @type {HTMLElement} */ (document.getElementById('grid-dock'));
+    expect(dock.classList.contains('gd-busy')).toBe(true);
+    expect(document.querySelector('#gd-tool .pt-unpack')).not.toBeNull();
+    expect(/** @type {HTMLElement} */ (document.getElementById('gd-tool')).hidden).toBe(false);
+    tool('intervals').click();
     expect(dock.classList.contains('gd-busy')).toBe(false);
     expect(/** @type {HTMLElement} */ (document.getElementById('gd-tool')).hidden).toBe(true);
-    expect(tool('jog').classList.contains('on')).toBe(false);
   });
 
   it('with no tool on, typing works as today', () => {
@@ -109,8 +119,7 @@ describe('the power toolbox', () => {
     tool('jog').click();
     const dial = /** @type {HTMLElement} */ (document.querySelector('.ts-box .jd'));
     expect(dial).not.toBeNull();
-    expect(dial.closest('#gd-tool')).not.toBeNull();
-    expect(Number(dial.querySelector('svg')?.getAttribute('width'))).toBeGreaterThanOrEqual(48); // sized to the dock's height
+    expect(Number(dial.querySelector('svg')?.getAttribute('width'))).toBeGreaterThanOrEqual(56); // sized to the space above the timetable (user 2026-10-25)
     dial.focus();
     dial.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     expect(grid.cols[0].cells.map((c) => c.time)).toEqual(['0701', '0711']);

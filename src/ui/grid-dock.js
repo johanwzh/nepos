@@ -9,7 +9,7 @@ import { activeTool, setTool, toolUnavailable, onToolChange } from './power-tool
 import { destColumnsOpen, toggleDestColumns, onDestToggle } from './dest-columns.js';
 import { mareyOn } from './marey-view.js';
 
-const MIN_W = 216;
+const MIN_W = 252;
 const ICONS = {
   jog: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 12V7M12 12l3 2"/></svg>',
   intervals: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h6M14 12h6M4 17h16"/></svg>',
