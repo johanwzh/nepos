@@ -411,7 +411,7 @@ function touched(main, valid) {
 
 /** @param {HTMLElement} main @param {string} label @param {HTMLElement} field */
 function row(main, label, field) {
-  const line = el('label', 're-row');
+  const line = el('div', 're-row');
   line.append(el('span', 're-label', label), field);
   main.appendChild(line);
 }
@@ -565,7 +565,7 @@ function orgForm(main, r) {
   });
   const field = el('span', 're-alias-field');
   field.append(el('span', 're-alias-prefix', aliasPrefix(role)), input);
-  const line = el('label', 're-row');
+  const line = el('div', 're-row');
   line.append(el('span', 're-label', t('orgAliasLabel')), field, msg);
   main.appendChild(line);
   const incoming = /** @type {string[]} */ (draft?.incoming ?? entry.incoming ?? []);
