@@ -46,7 +46,7 @@ function renderNetworkEditor(host) {
 
   /** @type {Record<string, HTMLInputElement | HTMLSelectElement>} */
   const f = {};
-  const row = (/** @type {string} */ label, /** @type {HTMLElement} */ field) => { const r = el('label', 're-row'); r.append(el('span', 're-label', label), field); main.appendChild(r); };
+  const row = (/** @type {string} */ label, /** @type {HTMLElement} */ field) => { const r = el('div', 're-row'); r.append(el('span', 're-label', label), field); main.appendChild(r); };
   const input = (/** @type {string} */ key, /** @type {string} */ value) => {
     const i = /** @type {HTMLInputElement} */ (el('input', 're-in'));
     i.id = `nt-${key}`; i.value = value; i.autocomplete = 'off';

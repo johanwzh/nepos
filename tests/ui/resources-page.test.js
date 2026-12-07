@@ -552,3 +552,14 @@ describe('Code column and swatch in the Lists (2.8.1 step 7b)', () => {
     expect(lab.querySelector('.lv-c-name')?.textContent).toBe('Normal');
   });
 });
+
+describe('form click areas (backlog 154)', () => {
+  it('a form row is not a <label>: clicking beside a field does not activate it', () => {
+    app.labels = [{ id: 'l1', name: 'Normal', colour: '#2e8b57' }];
+    setPage('edit'); setPage('lists');
+    dbl(/** @type {HTMLElement} */ (rows().find((r) => r.querySelector('.lv-c-name')?.textContent === 'Normal')));
+    const rowsInForm = [...other().querySelectorAll('.re-row')];
+    expect(rowsInForm.length).toBeGreaterThan(0);
+    for (const r of rowsInForm) expect(r.tagName, r.textContent ?? '').not.toBe('LABEL');
+  });
+});
