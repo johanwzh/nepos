@@ -1461,14 +1461,6 @@ table#tbl { border-collapse: collapse; table-layout: fixed; }
 
 /* The power toolbox (2.4): at the bottom of the line navigator */
 #panel-nav .route-list { flex: 1 1 auto; min-height: 0; }
-.power-tools { flex: none; border-top: 1px solid var(--border, #ccc); padding: 6px 8px; }
-.pt-head { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; opacity: .7; margin-bottom: 4px; }
-.pt-tools { display: flex; gap: 4px; flex-wrap: wrap; }
-.pt-tool { padding: 3px 8px; border: 1px solid var(--border, #ccc); border-radius: 6px; background: none; cursor: pointer; font-size: 12px; }
-.pt-tool:disabled { opacity: .45; cursor: default; }
-.pt-tool.on { background: var(--accent-bg, #dbe8ff); border-color: var(--accent, #2a6fdb); font-weight: 600; }
-.pt-body { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
-.pt-body:empty { display: none; }
 .pt-read { font-variant-numeric: tabular-nums; font-size: 12px; }
 .pt-hint { flex-basis: 100%; font-size: 11px; opacity: .75; }
 
@@ -1657,7 +1649,7 @@ body.pt-intervals .g-dc-cell.g-blk-dc-end::before { left: calc(50% - 22px); }
 .lv-tag.dsj { opacity: .8; }
 
 /* The Tidsforskyver: a box just above the calendar row, tinted in the accent colour: it is open, look at it (user 2026-10-26) */
-.ts-box { position: fixed; left: 50%; top: 120px; z-index: 60; box-sizing: border-box; width: 420px; display: flex; align-items: center; gap: 14px; padding: 8px 34px 8px 14px; background: color-mix(in srgb, var(--accent, #d63384) 50%, var(--bg-raised, #fff)); border: 2px solid var(--accent, #d63384); border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
+.ts-box { position: relative; flex: 1; min-width: 0; height: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 14px; padding: 4px 34px 4px 12px; background: color-mix(in srgb, var(--accent, #d63384) 35%, var(--bg-raised, #fff)); border-left: 2px solid var(--accent, #d63384); }
 .ts-box .jd-rim { stroke: var(--text, #222); }
 .ts-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ts-head { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; opacity: .75; }
@@ -1816,4 +1808,3 @@ body.edit-kind-calendar :is(#route-hdr, #kom-bar, #ts-tabs, #cal-bar, #cal-timel
 body.edit-kind-network :is(#route-hdr, #kom-bar, #ts-tabs, #cal-bar, #cal-timeline, #edit-work, #edit-footer),
 body.edit-kind-resource :is(#route-hdr, #kom-bar, #ts-tabs, #cal-bar, #cal-timeline, #edit-work, #edit-footer) { display: none !important; }
 /* the tools pane keeps its place and size; its tools belong to the line */
-body.edit-kind-calendar #power-tools > *, body.edit-kind-network #power-tools > *, body.edit-kind-resource #power-tools > * { visibility: hidden; }

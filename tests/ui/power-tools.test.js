@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// The power toolbox (power tools spec 2026-10-24): at the bottom of the line navigator panel, always visible; turning a
-// tool on changes the editing context, and while a tool is on only that tool works. The jog lives here now.
+// The power tools (power tools spec 2026-10-24): since 2.8.1 step 9 their tiles are in the grid dock under the grid; turning a
+// tool on changes the editing context, and while a tool is on only that tool works. The jog's dial takes the speed arcs' place.
 import { readFileSync } from 'node:fs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { loadAppMarkup } from './dom-setup.js';
@@ -10,11 +10,12 @@ import { grid, initGrid, loadGrid, selectCell } from '../../src/ui/grid.js';
 import { initFootnoteEditor } from '../../src/ui/footnote-editor.js';
 import { newRouteState } from '../../src/ui/route-state.js';
 import { initPowerTools, activeTool, setTool } from '../../src/ui/power-tools.js';
+import { initGridDock } from '../../src/ui/grid-dock.js';
 
 const stop = (name) => ({ name, stopId: null, bold: false, sep: false, isDwellArr: false, price: null });
 const cell = (time) => ({ time, dayOffset: 0, suffix: '', interchange: null });
 const press = (key, opts = {}) => document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...opts }));
-const tool = (/** @type {string} */ name) => /** @type {HTMLElement} */ (document.querySelector(`#power-tools .pt-tool[data-tool="${name}"]`));
+const tool = (/** @type {string} */ name) => /** @type {HTMLElement} */ (document.querySelector(`#grid-dock .pt-tool[data-tool="${name}"]`));
 
 let wired = false;
 beforeEach(() => {
@@ -22,6 +23,7 @@ beforeEach(() => {
   initShell();
   initGrid();
   initPowerTools();
+  initGridDock();
   if (!wired) { initFootnoteEditor(); wired = true; }
   setTool('');
   app.routeState = newRouteState('no');
@@ -29,11 +31,26 @@ beforeEach(() => {
 });
 
 describe('the power toolbox', () => {
-  it('sits at the bottom of the line navigator panel with its tools, none on', () => {
-    const box = /** @type {HTMLElement} */ (document.getElementById('power-tools'));
-    expect(box.closest('#panel-nav')).not.toBeNull();
-    expect([...box.querySelectorAll('.pt-tool')].map((b) => /** @type {HTMLElement} */ (b).dataset.tool)).toEqual(['jog', 'intervals', 'route', 'hub', 'optimize']);
+  it('has its tiles in the grid dock, none in the navigator pane, no Optimization; none on', () => {
+    expect(document.getElementById('power-tools')).toBeNull();
+    const dock = /** @type {HTMLElement} */ (document.getElementById('grid-dock'));
+    expect(dock.closest('#panel-nav')).toBeNull();
+    expect([...dock.querySelectorAll('.gd-tile')].map((b) => /** @type {HTMLElement} */ (b).dataset.tile)).toEqual(['jog', 'intervals', 'dest']);
+    expect(document.querySelector('[data-tool="optimize"]')).toBeNull();
     expect(activeTool()).toBe('');
+  });
+
+  it('a tile that is on is marked; its controls take the speed arcs place and the arcs come back', () => {
+    tool('jog').click();
+    expect(tool('jog').classList.contains('on')).toBe(true);
+    const dock = /** @type {HTMLElement} */ (document.getElementById('grid-dock'));
+    expect(dock.classList.contains('gd-busy')).toBe(true);
+    expect(document.querySelector('#gd-tool .ts-box .jd')).not.toBeNull();
+    expect(/** @type {HTMLElement} */ (document.getElementById('gd-tool')).hidden).toBe(false);
+    tool('jog').click();
+    expect(dock.classList.contains('gd-busy')).toBe(false);
+    expect(/** @type {HTMLElement} */ (document.getElementById('gd-tool')).hidden).toBe(true);
+    expect(tool('jog').classList.contains('on')).toBe(false);
   });
 
   it('with no tool on, typing works as today', () => {
@@ -92,8 +109,8 @@ describe('the power toolbox', () => {
     tool('jog').click();
     const dial = /** @type {HTMLElement} */ (document.querySelector('.ts-box .jd'));
     expect(dial).not.toBeNull();
-    expect(dial.closest('#power-tools')).toBeNull();
-    expect(Number(dial.querySelector('svg')?.getAttribute('width'))).toBeGreaterThanOrEqual(56); // sized to the space above the timetable (user 2026-10-25)
+    expect(dial.closest('#gd-tool')).not.toBeNull();
+    expect(Number(dial.querySelector('svg')?.getAttribute('width'))).toBeGreaterThanOrEqual(48); // sized to the dock's height
     dial.focus();
     dial.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     expect(grid.cols[0].cells.map((c) => c.time)).toEqual(['0701', '0711']);
@@ -185,13 +202,12 @@ describe('the power toolbox', () => {
     expect(dotPx(18)).toBeLessThanOrEqual(1.8); // about 3 px across: an indicator, not an eye (user 2026-10-24)
   });
 
-  it('is called Spesialverktøy, and follows a change of language (user 2026-10-26)', async () => {
+  it('the tiles follow a change of language', async () => {
     const { setLang } = await import('../../src/i18n/strings.js');
     const { applyLang } = await import('../../src/ui/shell.js');
-    expect(document.querySelector('#power-tools .pt-head')?.textContent).toBe('Spesialverktøy');
+    expect(tool('jog').textContent).toContain('Tidsforskyver');
     app.settings.lang = 'en';
     applyLang();
-    expect(document.querySelector('#power-tools .pt-head')?.textContent).toBe('Power tools');
     expect(tool('jog').textContent).toContain('Time shifter');
     app.settings.lang = 'no';
     applyLang();
@@ -267,28 +283,14 @@ describe('+ and − step the selected times one minute (user 2026-10-28)', () =>
 });
 
 describe('Registrer stopp and Optimalisering in the toolbox (stop picking 2, 2.5)', () => {
-  it('Optimalisering is there, disabled', () => {
-    expect(/** @type {HTMLButtonElement} */ (tool('optimize')).disabled).toBe(true);
-    tool('optimize').click();
-    expect(activeTool()).toBe('');
+  it('Alt+R is free: Record stops is gone and Optimization is gone', () => {
     press('r', { altKey: true });
-    expect(activeTool()).toBe(''); // Alt+R is free: Record stops is gone
+    expect(activeTool()).toBe('');
   });
 
   it('Ruting is a view of its own (routing editor, 2026-10-31)', () => {
     const css = readFileSync('src/ui/styles.css', 'utf8');
     expect(css).toMatch(/body\.route-on #page-edit > :not\(#route-view\) \{ display: none !important; \}/);
     expect(css).not.toMatch(/body\.pt-on :is\([^)]*#edit-footer/);
-  });
-});
-
-describe('the disabled tool follows the language (user 2026-10-30)', () => {
-  it('says "Coming later" in English', () => {
-    app.settings = { ...app.settings, lang: 'en' };
-    applyLang();
-    expect(tool('optimize').title).toBe('Coming later');
-    app.settings = { ...app.settings, lang: 'no' };
-    applyLang();
-    expect(tool('optimize').title).toBe('Kommer senere');
   });
 });

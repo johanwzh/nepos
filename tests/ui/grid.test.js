@@ -6,6 +6,7 @@ import { app } from '../../src/ui/state.js';
 import { initShell, setPage, currentPage } from '../../src/ui/shell.js';
 import { grid, initGrid, loadGrid, onGridChange, gridData, selectedStopRow, render, onGridRender } from '../../src/ui/grid.js';
 import { initPowerTools, setTool, activeTool } from '../../src/ui/power-tools.js';
+import { initGridDock } from '../../src/ui/grid-dock.js';
 import { initFootnoteEditor } from '../../src/ui/footnote-editor.js';
 import { newRouteState } from '../../src/ui/route-state.js';
 
@@ -233,7 +234,7 @@ describe('sorting columns (user test 2026-10-17)', () => {
 });
 
 describe('nudging times with the jog, a power tool (user test 2026-10-17; power tools spec 2026-10-24)', () => {
-  beforeEach(() => { initGrid(); initPowerTools(); setTool(''); });
+  beforeEach(() => { initGrid(); initPowerTools(); initGridDock(); setTool(''); });
   const at = (/** @type {number} */ r, /** @type {number} */ c) => /** @type {HTMLElement} */ (document.querySelector(`[data-r="${r}"][data-c="${c}"]`));
   const open = () => {
     at(0, 0).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
@@ -301,7 +302,7 @@ describe('nudging times with the jog, a power tool (user test 2026-10-17; power 
     expect(activeTool()).toBe('');
     expect(times()).toEqual(['0701', '0745']);
     open();
-    /** @type {HTMLElement} */ (document.querySelector('#power-tools .pt-tool[data-tool="jog"]')).click();
+    /** @type {HTMLElement} */ (document.querySelector('#grid-dock .pt-tool[data-tool="jog"]')).click();
     expect(activeTool()).toBe('');
   });
 });

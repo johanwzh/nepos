@@ -80,6 +80,13 @@ describe('Knutepunkt: stops, criteria, trips', () => {
     expect(document.body.classList.contains('pt-on')).toBe(true);
   });
 
+  it('has the view switch in its top bar: Hubs is on, Timetable is the way back', async () => {
+    await open();
+    expect(q('.rv-top .vs-seg.on').dataset.view).toBe('hub');
+    q('.rv-top .vs-seg[data-view="timetable"]').click();
+    expect(activeTool()).toBe('');
+  });
+
   it('lists every stop row of the table set', async () => {
     await open();
     expect([...hv().querySelectorAll('.hv-stop')].map((el) => /** @type {HTMLElement} */ (el).dataset.row)).toEqual(['0', '1', '2']);

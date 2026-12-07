@@ -188,10 +188,8 @@ export function toggleMarey() {
   if (!state.on && fareViewOn()) toggleFareView();
   state.on = !state.on;
   document.body.classList.toggle('marey-on', state.on);
-  // The buttons next to the table-set tabs follow: this one lit, Destinations resting
-  document.querySelector('.ts-marey-toggle')?.classList.toggle('on', state.on);
-  const dest = /** @type {HTMLButtonElement | null} */ (document.querySelector('.ts-dest-toggle'));
-  if (dest) dest.disabled = state.on;
+  // the view switch and the dock follow (Destinations rests while the chart is open)
+  document.dispatchEvent(new Event('nepos-view'));
   if (!state.on) return;
   const { calendarDays, rs } = source();
   const key = `${rs?.routeName ?? ''}|${rs?.activeSet}|${rs?.activePer}`;

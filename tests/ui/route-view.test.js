@@ -30,6 +30,8 @@ const { initGrid } = await import('../../src/ui/grid.js');
 const { initFootnoteEditor } = await import('../../src/ui/footnote-editor.js');
 const { initRouteEditor, selectRoute } = await import('../../src/ui/route-editor.js');
 const { initPowerTools, activeTool, setTool } = await import('../../src/ui/power-tools.js');
+const { initViewSwitch } = await import('../../src/ui/view-switch.js');
+const { initTableSetTabs } = await import('../../src/ui/table-set-tabs.js');
 const { initMapPanel } = await import('../../src/ui/map-panel.js');
 const { initRouteView } = await import('../../src/ui/route-view.js');
 const { setQuayLookup } = await import('../../src/ui/quays.js');
@@ -51,7 +53,7 @@ const POS = { 'NSR:Quay:1': [10, 59], 'NSR:Quay:2': [10.01, 59], 'NSR:Quay:3': [
 const K1 = 'NSR:Quay:1|NSR:Quay:2|bus', K2 = 'NSR:Quay:2|NSR:Quay:3|bus', K13 = 'NSR:Quay:1|NSR:Quay:3|bus';
 const settle = async () => { for (let i = 0; i < 8; i++) await flush(); await new Promise((r) => setTimeout(r, 0)); await flush(); };
 const press = (/** @type {string} */ key, opts = {}) => document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...opts }));
-const toolBtn = () => /** @type {HTMLButtonElement} */ (document.querySelector('#power-tools .pt-tool[data-tool="route"]'));
+const toolBtn = () => /** @type {HTMLButtonElement} */ (document.querySelector('.vs-seg[data-tool="route"]'));
 const rv = () => /** @type {HTMLElement} */ (document.getElementById('route-view'));
 const q = (/** @type {string} */ sel) => /** @type {HTMLElement | null} */ (rv().querySelector(sel));
 const btn = (/** @type {string} */ sel) => /** @type {HTMLButtonElement | null} */ (rv().querySelector(sel));
@@ -130,6 +132,8 @@ beforeEach(async () => {
   initProjectUi();
   initGrid();
   initPowerTools();
+  initViewSwitch();
+  initTableSetTabs();
   if (!wired) { initFootnoteEditor(); wired = true; }
   initRouteEditor();
   initMapPanel();
@@ -166,6 +170,13 @@ describe('the routing view', () => {
     expect(document.body.classList.contains('route-on')).toBe(true);
     expect(session.open).toHaveBeenCalled();
     expect(rv().textContent).toContain('© OpenStreetMap');
+    // the view switch stays in the routing view's top bar, with Timetable as the way back
+    expect(rv().querySelector('.rv-top .vs-seg.on')?.getAttribute('data-view')).toBe('route');
+    /** @type {HTMLElement} */ (rv().querySelector('.rv-top .vs-seg[data-view="timetable"]')).click();
+    await settle();
+    expect(activeTool()).toBe('');
+    expect(document.body.classList.contains('route-on')).toBe(false);
+    await open();
     press('Escape');
     await settle();
     expect(activeTool()).toBe('');
