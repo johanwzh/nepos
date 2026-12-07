@@ -132,7 +132,21 @@ export function setTool(name) {
   for (const fn of listeners) fn(name);
 }
 
-/** Where a tool's controls go while it is on: the dock's tool slot, in place of the speed arcs. */
+/**
+ * Where the Tidsforskyver goes (user 2026-10-26): just above the calendar row — over the table-set tabs and the line's
+ * note, locked while a tool is on — centred over the timetable's width. Without a laid-out page (tests): a default size.
+ * @returns {{ dial: number, left?: number, top?: number, height?: number }}
+ */
+function placeAbove() {
+  const cal = document.getElementById('cal-bar')?.getBoundingClientRect();
+  const main = document.getElementById('edit-main')?.getBoundingClientRect();
+  const sheet = document.getElementById('edit-sheet')?.getBoundingClientRect() ?? main; // centred over the sheet, not the map
+  if (!cal || !main || !sheet || !sheet.width) return { dial: 64 };
+  const height = 92, width = 420;
+  return { dial: 64, height, top: Math.max(Math.round(main.top) + 4, Math.round(cal.top - height - 4)), left: Math.round(sheet.left + sheet.width / 2 - width / 2) };
+}
+
+/** Where the Virtual intervals' controls go while it is on: the dock's tool slot, in place of the speed arcs. */
 const dockSlot = () => document.getElementById('gd-tool');
 
 function draw() {
@@ -143,16 +157,18 @@ function draw() {
   tsBox?.remove();
   tsBox = null;
   const dock = document.getElementById('grid-dock');
-  dock?.classList.toggle('gd-busy', active === 'jog' || active === 'intervals');
-  if (slot) slot.hidden = !(active === 'jog' || active === 'intervals');
+  dock?.classList.toggle('gd-busy', active === 'intervals');
+  if (slot) slot.hidden = active !== 'intervals';
   if (active === 'jog') {
     const read = document.createElement('span');
     read.className = 'pt-read';
     read.textContent = '0 min';
     jogRead = read;
     total = 0;
+    // The box opens above the timetable, over the calendar row (locked while a tool is on), never on the timetable itself
+    const band = placeAbove();
     const dial = jogDial({
-      size: 52, detents: true, pxPerNotch: 9, downward: true, angleRef: jogAngle,
+      size: band.dial, detents: true, pxPerNotch: 9, downward: true, angleRef: jogAngle,
       onNudge: (/** @type {1 | -1} */ dir, /** @type {boolean} */ coarse) => step(dir * (coarse ? 10 : 1)),
     });
     const hint = document.createElement('div');
@@ -174,7 +190,8 @@ function draw() {
     x.addEventListener('click', () => setTool(''));
     ts.append(dial, text, x);
     ts.addEventListener('keydown', (e) => e.stopPropagation()); // the dial's keys stay with it
-    (slot ?? document.body).appendChild(ts);
+    document.body.appendChild(ts);
+    if (band.left != null) { ts.style.left = `${band.left}px`; ts.style.top = `${band.top}px`; ts.style.height = `${band.height}px`; }
     tsBox = ts;
   } else if (active === 'intervals' && slot) {
     const hint = document.createElement('div');
