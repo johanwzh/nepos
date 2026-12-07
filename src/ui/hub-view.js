@@ -22,6 +22,7 @@ import { cellToMins } from '../core/interpolate.js';
 import { lineModeOf } from '../core/quays.js';
 import { modeLabel } from '../i18n/modes.js';
 import { drawHubTimeline } from './hub-timeline.js';
+import { fillViewSwitch } from './view-switch.js';
 
 /** @typedef {import('../core/interchanges/hub.js').Hub} Hub */
 /** @typedef {import('../core/interchanges/proposals.js').Proposal} Proposal */
@@ -88,8 +89,9 @@ function render() {
   const pers = periodsOf(rs, rs.activeSet);
   const perChips = pers.length > 1 ? pers.map((/** @type {any} */ p) => `<button type="button" class="rv-set hv-per${p.id === rs.activePer ? ' on' : ''}" data-per="${p.id}">${esc(periodLabel(p))}</button>`).join('') : '';
   const name = app.routes.find((r) => r.code === code) ? `${rs.publicCode || code} ${rs.routeName || ''}`.trim() : code;
-  el.innerHTML = `<div class="rv-top hv-top"><span class="rv-title">${esc(t('hvTitle'))}</span><span class="hv-line">${esc(name)}</span><div class="rv-sets">${sets}${perChips}</div><button type="button" class="rv-x hv-close" title="Esc">✕</button></div>`
+  el.innerHTML = `<div class="rv-top hv-top"><span class="rv-title">${esc(t('hvTitle'))}</span><span class="hv-line">${esc(name)}</span><div class="rv-sets">${sets}${perChips}</div><span class="vs-sep"></span><div class="vs-host"></div><button type="button" class="rv-x hv-close" title="Esc">✕</button></div>`
     + `<div class="hv-body"><div class="hv-stops">${stopList()}</div><div class="hv-mid">${middle()}</div><div class="hv-side">${side()}</div></div>`;
+  fillViewSwitch(/** @type {HTMLElement} */ (el.querySelector('.vs-host')));
   const tl = /** @type {HTMLElement | null} */ (el.querySelector('.hv-timeline'));
   if (tl && hub() && selRow != null) drawTimeline(tl, selRow);
 }

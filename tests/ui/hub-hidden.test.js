@@ -22,10 +22,14 @@ async function prod() {
 afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
 
 describe('Knutepunkt in a production build (2.6)', () => {
-  it('its button is disabled, and Alt+K does nothing', async () => {
+  it('the view switch has no Hubs segment, and Alt+K does nothing', async () => {
     const { tools } = await prod();
-    const btn = /** @type {HTMLButtonElement} */ (document.querySelector('#power-tools .pt-tool[data-tool="hub"]'));
-    expect(btn.disabled).toBe(true);
+    const vs = await import('../../src/ui/view-switch.js');
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    vs.fillViewSwitch(host);
+    expect(host.querySelector('.vs-seg[data-view="route"]')).not.toBeNull();
+    expect(host.querySelector('.vs-seg[data-view="hub"]')).toBeNull();
     press('k', { altKey: true });
     expect(tools.activeTool()).toBe('');
     tools.setTool('hub');

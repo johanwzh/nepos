@@ -202,10 +202,10 @@ describe('navigator: the New menu', () => {
   const open = () => { /** @type {HTMLElement} */ (document.getElementById('nav-new')).click(); return /** @type {HTMLButtonElement[]} */ ([...document.querySelectorAll('.nav-new-menu button')]); };
   const close = () => document.querySelector('.nav-new-menu')?.remove();
 
-  it('sits below the list and above the tools, and offers the kinds', () => {
+  it('sits below the list (the navigator has the full height: no tools pane), and offers the kinds', () => {
     const el = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
     expect(!!(el('route-list').compareDocumentPosition(el('nav-new')) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
-    expect(!!(el('nav-new').compareDocumentPosition(el('power-tools')) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(document.getElementById('power-tools')).toBeNull();
     expect(el('nav-new').textContent).toBe('Ny');
     expect(open().map((b) => b.dataset.kind)).toEqual(['line', 'calendar', 'branding', 'vehicle', 'compound', 'label', 'network']);
     close();

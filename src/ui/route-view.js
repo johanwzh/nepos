@@ -8,6 +8,7 @@
 // for the vehicle, with the way in OpenStreetMap; the route without limits is drawn red; U-turns are marked.
 import { app } from './state.js';
 import { itemChipHtml } from './components.js';
+import { fillViewSwitch } from './view-switch.js';
 import { t } from '../i18n/strings.js';
 import { onRefresh, refreshAll, runAction } from './shell.js';
 import { onToolChange, setTool, setLeaveGuard, setToolAvailable, setToolEsc, activeTool } from './power-tools.js';
@@ -514,6 +515,7 @@ function render() {
   if (!root || !session) return;
   const sets = (rs?.tableSets ?? []).map((/** @type {any} */ s) => `<button type="button" class="rv-set${s.id === setId ? ' on' : ''}" data-set="${s.id}">${esc(s.name || t('tableSetUnnamed'))}</button>`).join('');
   /** @type {HTMLElement} */ (root.querySelector('.rv-sets')).innerHTML = sets;
+  fillViewSwitch(/** @type {HTMLElement} */ (root.querySelector('.vs-host')));
   /** @type {HTMLElement} */ (root.querySelector('.rv-stops')).innerHTML = stopList();
   const wait = busy ? `<div class="rv-busy"><span class="rv-spin" aria-hidden="true"></span>${esc(progress || t('rvWorking'))}</div>` : '';
   /** @type {HTMLElement} */ (root.querySelector('.rv-info')).innerHTML = wait + info() + (error ? `<div class="rv-error">${esc(error)}</div>` : '')
@@ -532,7 +534,7 @@ function build() {
   const lg = /** @type {[string, string][]} */ ([['routed', 'rvLgRouted'], ['via', 'rvLgVia'], ['flagged', 'rvLgCheck'], ['failed', 'rvLgNone'],
     ['free', 'rvLgFree'], ['uturn', 'rvLgUturn'], ['old', 'rvLgOld'], ['selected', 'rvLgSelected'], ['faint', 'rvLgOther']]);
   const legend = `<details class="rv-legend"><summary>${esc(t('rvLegend'))}</summary><ul>${lg.map(([c, k]) => `<li><i class="rv-lg rv-lg-${c}"></i>${esc(t(k))}</li>`).join('')}</ul></details>`;
-  root.innerHTML = `<div class="rv-top"><span class="rv-title">${esc(t('rtTitle'))}</span><div class="rv-sets"></div></div>`
+  root.innerHTML = `<div class="rv-top"><span class="rv-title">${esc(t('rtTitle'))}</span><div class="rv-sets"></div><span class="vs-sep"></span><div class="vs-host"></div></div>`
     + '<div class="rv-body"><div class="rv-stops"></div><div class="rv-mapwrap"><div id="rv-map"></div>'
     + `<div class="rv-attr">${esc(t('rtAttribution'))}</div></div><div class="rv-side"><div class="rv-info"></div>${legend}<div class="rv-actions"></div><div class="rv-foot"></div></div></div>`
     + '<div class="rv-strip"></div>';

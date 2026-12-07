@@ -743,7 +743,8 @@ dialog.n2-dialog { margin: auto; max-width: min(720px, calc(100vw - 48px)); }
 .map-ctx button { text-align: left; border: none; background: transparent; color: var(--text); font: inherit; font-size: 12px; padding: 6px 10px; border-radius: 4px; cursor: pointer; }
 .map-ctx button:hover { background: var(--accent-bg); }
 /* The speed profile under the timetable: fixed height, full width of the timetable area */
-.speed-strip { flex: none; height: 64px; border-top: 1px solid var(--border-lt); background: var(--bg-panel); overflow: hidden; }
+.grid-dock { flex: none; height: 64px; display: flex; border-top: 1px solid var(--border-lt); background: var(--bg-panel); overflow: hidden; }
+.speed-strip { flex: 1; min-width: 0; height: 64px; overflow: hidden; }
 .speed-strip svg { display: block; }
 .sp-none { height: 64px; display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--text-f); font-style: italic; }
 .sp-base { stroke: var(--border); stroke-width: 1; }
@@ -829,9 +830,6 @@ td.has-dates { box-shadow: inset -3px 0 0 #3a9b5b; }
 
 /* Destination columns (destination displays spec): narrow tinted columns after each trip column */
 #tbl { --dest-w: 64px; --dest-font: 7px; --dest-bg: rgba(120, 90, 200, .07); --dest-c0: #2e8b57; --dest-c1: #2f6fb5; --dest-c2: #c0392b; }
-.ts-dest-toggle { margin-left: auto; align-self: center; border: 1px solid var(--border-lt); border-radius: 6px; background: var(--bg-hdr);
-  color: var(--text-m); font-size: 11px; padding: 2px 10px; margin-bottom: 3px; cursor: pointer; }
-.ts-dest-toggle.on { background: var(--accent-bg); color: var(--text); border-color: var(--accent); }
 #tbl td.cw-dest { padding: 0; background: var(--dest-bg); border-left: 1px dashed var(--border-lt); position: relative; vertical-align: top; }
 #tbl .cw-dest .dest-in { width: 0; min-height: 16px; overflow: hidden; transition: width .15s ease; } /* the line is placed on the cell, so it runs the whole row height */
 #tbl.dest-shown .cw-dest .dest-in { width: var(--dest-w); }
@@ -1057,9 +1055,6 @@ details.n2-group[open] > summary::before { content: '▾'; }
 details.n2-group > div.n2-issue { margin-left: 22px; opacity: .9; }
 .n2-group-count { margin-left: 8px; font-weight: 600; color: var(--text-m); }
 
-.ts-marey-toggle { margin-left: 6px; align-self: center; border: 1px solid var(--border-lt); border-radius: 6px; background: var(--bg-hdr); color: var(--text-m); font-size: 12px; padding: 2px 10px; cursor: pointer; }
-.ts-marey-toggle.on { background: var(--accent-bg); color: var(--text); border-color: var(--accent); }
-.ts-dest-toggle:disabled { opacity: .45; cursor: default; }
 
 /* The stop search window at the stop cell (stop picking 2, 2.5): stop places as headings, their Quays as a tree */
 .ss-box { width: 380px; }
@@ -1464,3 +1459,27 @@ button.ic:hover { border-color: var(--accent); }
 .rh-brand-chip { position: relative; padding-right: 22px; }
 #route-hdr .rh-brand-chip .rh-branding { appearance: none; -webkit-appearance: none; line-height: 26px; padding: 0 2px; margin: 0; }
 .rh-brand-chip::after { content: '▾'; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--text-f); font-size: 10px; pointer-events: none; }
+/* the grid dock (2.8.1 step 9): tiles under the stop-name column, the speed arcs (or the tool's controls) beside them */
+.grid-dock[hidden], .speed-strip[hidden], .gd-tool[hidden] { display: none; }
+.gd-tiles { flex: none; width: var(--gd-tiles-w, 216px); box-sizing: border-box; display: flex; gap: 6px; align-items: stretch; padding: 4px 6px; border-right: 1px solid var(--border-lt); }
+.gd-tile { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-raised); color: var(--text); font: inherit; font-size: 11px; line-height: 1.1; cursor: pointer; padding: 2px; }
+.gd-tile:hover:not(:disabled) { border-color: var(--accent); }
+.gd-tile.on { background: var(--accent-bg); border-color: var(--accent); font-weight: 600; }
+.gd-tile:disabled { opacity: .45; cursor: default; }
+.gd-ic svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; display: block; }
+.gd-lb { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gd-tool { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0 12px; position: relative; }
+.gd-busy #speed-strip { display: none; }
+.gd-tool .ts-x { top: 6px; right: 8px; }
+/* the view switch */
+.vs-end, .vs-host { display: inline-flex; margin-left: auto; align-self: center; }
+.rv-top .vs-host { margin-left: 0; }
+.vs-sep { align-self: stretch; width: 1px; margin: 4px 8px; background: var(--border-lt); }
+.ts-tabs .vs-sep { margin-left: auto; }
+.ts-tabs .vs-end { margin-left: 0; margin-bottom: 3px; }
+.view-switch { display: inline-flex; border: 1px solid var(--border-lt); border-radius: 6px; overflow: hidden; background: var(--bg-hdr); }
+.vs-seg { border: none; border-left: 1px solid var(--border-lt); background: transparent; color: var(--text-m); font: inherit; font-size: 12px; padding: 3px 11px; cursor: pointer; }
+.vs-seg:first-child { border-left: none; }
+.vs-seg:hover:not(:disabled):not(.on) { color: var(--text); }
+.vs-seg.on { background: var(--accent-bg); color: var(--text); font-weight: 600; }
+.vs-seg:disabled { opacity: .45; cursor: default; }

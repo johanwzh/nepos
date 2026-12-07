@@ -11,10 +11,7 @@ import { readNumbering, isNumbering, effectiveTripNo, blockTripNo, MAX_REAL, MAX
 import { render as renderGrid } from './grid.js';
 import { placeMenu } from './place-menu.js';
 import { switchTableSet, isRouteReadOnly, storeGrid } from './route-editor.js';
-import { toggleDestColumns, destColumnsOpen, onDestToggle } from './dest-columns.js';
-import { toggleMarey, mareyOn } from './marey-view.js';
-import { toggleFareView, fareViewOn } from './fare-view.js';
-import { FARES } from './features.js';
+import { fillViewSwitch } from './view-switch.js';
 import { openModeMenu } from './mode-menu.js';
 import { createOrgPicker } from './org-picker.js';
 import { modeIconSvg } from './mode-icons.js';
@@ -89,29 +86,13 @@ export function renderTableSetTabs() {
     add.addEventListener('click', () => openNewTableSet());
     el.appendChild(add);
   }
-  // The destination columns' toggle, at the right end of the row (destination displays spec)
-  const dest = document.createElement('button');
-  dest.className = `ts-dest-toggle${destColumnsOpen() ? ' on' : ''}`;
-  dest.textContent = t('destToggle');
-  dest.title = 'Alt+D';
-  dest.addEventListener('click', toggleDestColumns);
-  dest.disabled = mareyOn(); // nothing to show while the visual timetable is open
-  el.appendChild(dest);
-  // The visual timetable (Marey chart, 2.5), next to it
-  const marey = document.createElement('button');
-  marey.className = `ts-marey-toggle${mareyOn() ? ' on' : ''}`;
-  marey.textContent = t('mrToggle');
-  marey.title = 'Alt+V';
-  marey.addEventListener('click', toggleMarey);
-  el.appendChild(marey);
-  // The fares view (backlog 125)
-  if (FARES) {
-    const fares = document.createElement('button');
-    fares.className = `ts-fare-toggle ts-marey-toggle${fareViewOn() ? ' on' : ''}`;
-    fares.textContent = t('fareToggle');
-    fares.addEventListener('click', toggleFareView);
-    el.appendChild(fares);
-  }
+  // The view switch at the right end of the row (2.8.1 step 9); Destinations moved to the grid dock
+  const sep = document.createElement('span');
+  sep.className = 'vs-sep';
+  const vs = document.createElement('div');
+  vs.className = 'vs-end';
+  fillViewSwitch(vs);
+  el.append(sep, vs);
 }
 
 /** Delete a table set (the active one, after switching to it), asking when it has data. @param {number} setId */
@@ -286,7 +267,6 @@ function createFromDialog() {
 let dialogWired = false;
 export function initTableSetTabs() {
   onRefresh(renderTableSetTabs);
-  onDestToggle(renderTableSetTabs); // the toggle shows whether the columns are open
   if (dialogWired) return;
   dialogWired = true;
   document.addEventListener('click', (e) => {

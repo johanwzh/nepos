@@ -207,7 +207,7 @@ describe('the Virtual intervals tool', () => {
   it('Unpack makes real columns with the generated ids', () => {
     drag(0, 0, 3);
     selectCell(0, 0);
-    /** @type {HTMLElement} */ (document.querySelector('#power-tools .pt-unpack')).click();
+    /** @type {HTMLElement} */ (document.querySelector('#gd-tool .pt-unpack')).click();
     const cols = saved();
     expect(cols.map((c) => c.cells[0]?.time)).toEqual(['0605', '0635', '0705', '0735', '0805', '0900']);
     expect(cols[0].block).toBeUndefined();

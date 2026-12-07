@@ -37,8 +37,8 @@ export function toggleFareView() {
   state.edits = null;
   state.pop = false;
   document.body.classList.toggle('fare-on', state.on);
-  document.querySelector('.ts-fare-toggle')?.classList.toggle('on', state.on);
   if (state.on && mareyOn()) toggleMarey();
+  document.dispatchEvent(new Event('nepos-view'));
   if (state.on) draw();
 }
 

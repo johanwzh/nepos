@@ -193,17 +193,21 @@ describe('the note and the grid edges', () => {
     expect(/** @type {HTMLElement} */ (document.querySelector('#kom-bar .kom-booking')).textContent).toContain('815');
   });
 
-  it('the visual timetable has a button next to Destinations; Destinations rests while it is open (user 2026-10-27)', async () => {
+  it('the view switch shows Visual while the chart is open; Destinations (a dock tile) rests while it is open (user 2026-10-27)', async () => {
     await selectRoute('7');
     (await import('../../src/ui/table-set-tabs.js')).renderTableSetTabs();
-    const btn = () => /** @type {HTMLButtonElement} */ (document.querySelector('.ts-marey-toggle'));
-    const dest = () => /** @type {HTMLButtonElement} */ (document.querySelector('.ts-dest-toggle'));
-    btn().click();
+    (await import('../../src/ui/grid-dock.js')).initGridDock();
+    (await import('../../src/ui/view-switch.js')).initViewSwitch();
+    const seg = (/** @type {string} */ v) => /** @type {HTMLButtonElement} */ (document.querySelector(`.vs-seg[data-view="${v}"]`));
+    const dest = () => /** @type {HTMLButtonElement} */ (document.querySelector('.gd-tile[data-tile="dest"]'));
+    expect(seg('timetable').classList.contains('on')).toBe(true);
+    seg('visual').click();
     expect(document.body.classList.contains('marey-on')).toBe(true);
-    expect(btn().classList.contains('on')).toBe(true);
+    expect(seg('visual').classList.contains('on')).toBe(true);
     expect(dest().disabled).toBe(true);
-    btn().click();
+    seg('timetable').click();
     expect(document.body.classList.contains('marey-on')).toBe(false);
+    expect(seg('timetable').classList.contains('on')).toBe(true);
     expect(dest().disabled).toBe(false);
   });
 
