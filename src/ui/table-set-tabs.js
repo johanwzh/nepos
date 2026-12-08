@@ -296,7 +296,7 @@ export function initTableSetTabs() {
     }
   });
   document.addEventListener('keydown', (e) => {
-    const id = /** @type {HTMLElement} */ (e.target).id;
+    const id = /** @type {HTMLElement} */ (e.target).id || ''; // a key event on the document itself has no id
     if (e.key === 'Escape') hideTabMenu();
     if (id.startsWith('tse-tn-')) { e.stopPropagation(); return; } // the grid must not react to typing here
     if (id !== 'ts-dlg-name' && id !== 'tse-name' && id !== 'tse-dir') return;
