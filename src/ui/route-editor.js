@@ -327,11 +327,11 @@ function renderHeader() {
       <div class="rh-chips" id="rh-chips"></div>
     </div>
     <div class="rh-side">
+      <div class="rh-orgs" id="rh-orgs"></div>
       <div class="rh-pickrow">
       <label class="rh-brand-chip rh-net-chip${curNet ? '' : ' empty'}"><span class="org-pick-role">${esc(t('networkLabel'))}</span><select class="rh-branding" id="rh-network"${dis}>${netOptions}</select></label>
       <label class="rh-brand-chip${rs.brandingId ? '' : ' empty'}"><span class="org-pick-role">${esc(t('brandingLabel'))}</span><select class="rh-branding" id="rh-branding"${dis}>${brandOptions}</select></label>
       </div>
-      <div class="rh-orgs" id="rh-orgs"></div>
     </div>
   `;
 

@@ -7,6 +7,7 @@ import { initNavigator } from '../../src/ui/navigator.js';
 import { initProjectUi, openFs } from '../../src/ui/project-ui.js';
 import { initGrid, grid, setStopOnRow } from '../../src/ui/grid.js';
 import { initFootnoteEditor } from '../../src/ui/footnote-editor.js';
+import { readFileSync } from 'node:fs';
 import { initNetworkEditor } from '../../src/ui/network-editor.js';
 import { initRouteEditor, selectRoute, newRoute } from '../../src/ui/route-editor.js';
 import { createMemoryFs, readText } from '../../src/project/fs.js';
@@ -395,6 +396,8 @@ describe('notes are one line (45)', () => {
   });
 });
 
+const css = readFileSync('src/ui/nepos2.css', 'utf8');
+
 describe('line header: network picker and submode (2.8.1 step 8)', () => {
   beforeEach(() => { initNetworkEditor(); });
   const authId = () => {
@@ -410,13 +413,24 @@ describe('line header: network picker and submode (2.8.1 step 8)', () => {
     app.networks = new Map([['n1', net('n1', 'AA', authId())], ['n2', net('n2', 'BB', 'TST:Authority:other')]]);
     refreshAll();
     const side = /** @type {HTMLElement} */ (document.querySelector('.rh-side'));
-    expect(side.firstElementChild?.contains(sel())).toBe(true);
+    expect(side.querySelector('.rh-pickrow')?.contains(sel())).toBe(true);
     expect(sel().closest('label')?.nextElementSibling?.contains(document.getElementById('rh-branding'))).toBe(true);
     const labels = [...sel().options].map((o) => o.textContent);
     expect(labels[0]).toMatch(/ingen|none/i);
     expect(labels.some((l) => l?.includes('AA'))).toBe(true);
     expect(labels.some((l) => l?.includes('BB'))).toBe(false);
     expect(labels[labels.length - 1]).toMatch(/…/);
+  });
+
+  it('the header pills are two rows: Authority and Operator, then Network and Branding', async () => {
+    await selectRoute('20');
+    const side = /** @type {HTMLElement} */ (document.querySelector('.rh-side'));
+    const order = [...side.querySelectorAll('#rh-orgs .org-pick, #rh-network, #rh-branding')].map((e) => e.id || e.className);
+    expect(order.at(-2)).toBe('rh-network');
+    expect(order.at(-1)).toBe('rh-branding');
+    const kids = [...side.children].map((c) => /** @type {HTMLElement} */ (c).id || c.className);
+    expect(kids.indexOf('rh-orgs')).toBeLessThan(kids.indexOf('rh-pickrow'));
+    expect(css).toMatch(/.rh-side .rh-orgs { flex-direction: row;/);
   });
 
   it('choosing a network puts it on the line (unsaved); none takes it off', async () => {

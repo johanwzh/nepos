@@ -1489,3 +1489,6 @@ button.ic:hover { border-color: var(--accent); }
 .gd-tile.on { background: var(--accent-bg); border-color: var(--accent); color: var(--text); }
 .gd-lb { white-space: normal; overflow: visible; text-overflow: clip; max-width: 100%; }
 .gd-ic svg { width: 20px; height: 20px; }
+/* line header, top right: Authority and Operator on the first row, Network and Branding on the second */
+.rh-side .rh-orgs { flex-direction: row; flex-wrap: nowrap; justify-content: flex-end; }
+.rh-side .rh-pickrow { flex-wrap: nowrap; justify-content: flex-end; }
