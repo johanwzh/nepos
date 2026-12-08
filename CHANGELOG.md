@@ -2,6 +2,27 @@
 
 Newest first. Version rule: fixes and tweaks x.x.+1, new features x.+1.0, major or breaking changes +1.0.0.
 
+## 2.8.1 — 2026-12-08
+
+**New features**
+
+More consistent look between different views and more unified visual cues for the various types of data.
+Navigation and tools re-organised.
+
+Notably the following tools are now located below the timetable:
+* Time shifter
+* Virtual intervals
+* Destinations
+
+The following views are now found as selectable options to the top-right of the timetable:
+* Timetable editor view
+* Visual timetable view
+* Fares editor
+* Routing tool
+* Hubs tool
+
+Transport submode is now visible as a text below the transport selector icon.
+
 ## 2.8.0 — 2026-12-04
 
 **Layout reorganised**
