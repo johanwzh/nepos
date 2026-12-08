@@ -83,6 +83,7 @@ describe('Knutepunkt: stops, criteria, trips', () => {
   it('has the view switch in its top bar: Hubs is on, Timetable is the way back', async () => {
     await open();
     expect(q('.rv-top .vs-seg.on').dataset.view).toBe('hub');
+    expect(document.querySelector('.hv-close')).toBeNull(); // no close button: the switch is the navigation
     q('.rv-top .vs-seg[data-view="timetable"]').click();
     expect(activeTool()).toBe('');
   });
