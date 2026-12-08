@@ -338,6 +338,8 @@ function renderHeader() {
   for (const id of ['rh-name', 'rh-public', 'rh-private']) $(id).addEventListener('keydown', (/** @type {Event} */ e) => e.stopPropagation());
   renderOrgPickers();
   renderChips();
+  fitSelect($('rh-network'));
+  fitSelect($('rh-branding'));
   $('rh-chips').addEventListener('click', (/** @type {Event} */ e) => { chipClick(e, () => { renderChips(); refreshAll(); }); });
   if (ro) return;
   $('rh-name').addEventListener('change', () => { rs.routeName = $('rh-name').value.trim(); $('rh-name').classList.toggle('missing', !rs.routeName && savedNameless.has(String(app.activeRoute))); markDirty(); });
@@ -535,6 +537,22 @@ function discardLine() {
   loadGrid(rs.grids[gridKey(rs)] ?? { stops: [], cols: [] }, { readOnly: entry.status === 'damaged' }); // drops a half-typed cell too
   app.dirty = false;
   refreshAll();
+}
+
+/**
+ * A select as wide as the option it shows (a native select takes its longest option's width), but never wider than the
+ * maximum. Without layout (tests) it is left alone. @param {HTMLSelectElement} sel @param {number} [max]
+ */
+function fitSelect(sel, max = 260) {
+  const text = sel.selectedOptions[0]?.textContent ?? '';
+  const probe = document.createElement('span');
+  const cs = getComputedStyle(sel);
+  probe.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font:${cs.font}`;
+  probe.textContent = text;
+  document.body.appendChild(probe);
+  const w = probe.getBoundingClientRect().width;
+  probe.remove();
+  if (w > 0) { sel.style.width = `${Math.min(max, Math.ceil(w) + 6)}px`; sel.style.textOverflow = 'ellipsis'; }
 }
 
 /** The authority and operator pickers in the header (organisations spec §4, line header spec §2). */
