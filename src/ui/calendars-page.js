@@ -19,7 +19,7 @@ import { renderLists, listSelect, listOrder } from './lists-page.js';
 import { selectRoute, switchTableSet } from './route-editor.js';
 import { norwegianHolidays } from '../core/holidays.js';
 import { lineRows } from './line-rows.js';
-import { unsavedCalendarCount, saveAllCalendars, discardAllCalendars } from './calendar-drafts.js';
+import { unsavedCalendarCount, saveAllCalendars, discardAllCalendars, justSaved } from './calendar-drafts.js';
 
 /** @typedef {import('../core/calendars.js').Calendar} Calendar */
 
@@ -153,6 +153,7 @@ async function saveCalendars(ids) {
     ...drafts.filter((d) => d && !app.calendars.some((c) => c.id === d.id))];
   const ok = await runAction(() => writeCalendars(fs, /** @type {Calendar[]} */ (next).filter((c) => c.name.trim())));
   if (!ok) return;
+  for (const d of drafts) if (d && !app.calendars.some((c) => c.id === d.id)) justSaved.add(d.id);
   app.calendars = /** @type {Calendar[]} */ (next);
   for (const d of drafts) app.calendarDrafts.delete(/** @type {Calendar} */ (d).id);
   renderCalendarsPage();
@@ -278,7 +279,10 @@ export function calendarOrder() {
   // The list's last view (filter and order); when it shows nothing that exists now (not visited yet,
   // another project), all calendars by name.
   const ids = listOrder('calendar').filter((id) => current(id));
-  return ids.length ? ids : allCalendars().map((c) => c.id);
+  if (!ids.length) return allCalendars().map((c) => c.id);
+  // the list's last view is older than a calendar saved since (from the Editor): that one stays listed
+  for (const id of justSaved) { if (ids.includes(id)) justSaved.delete(id); else if (current(id)) ids.push(id); else justSaved.delete(id); }
+  return ids;
 }
 
 export function newDraft() {

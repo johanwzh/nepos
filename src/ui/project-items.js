@@ -5,7 +5,7 @@ import { app } from './state.js';
 import { showInEditor } from './editor-host.js';
 import { t } from '../i18n/strings.js';
 import { selectRoute } from './route-editor.js';
-import { lineRows, sortLines, loadLineSort } from './line-rows.js';
+import { lineRows, sortLines, loadLineSort, justCreatedLines } from './line-rows.js';
 import { lineOrder } from './line-table.js';
 import { modeIconSvg } from './mode-icons.js';
 import { BRANDING_ICON, ORG_ICON, NETWORK_ICON, CAL_GLYPH } from './kind-icons.js';
@@ -39,6 +39,7 @@ export function lineRowsInOrder() {
   const all = lineRows();
   const order = lineOrder().filter((code) => all.some((r) => r.code === code));
   if (!order.length) return sortLines(all, loadLineSort());
+  for (const code of justCreatedLines) { if (order.includes(code)) justCreatedLines.delete(code); else if (all.some((r) => r.code === code)) order.push(code); else justCreatedLines.delete(code); }
   if (app.activeRoute && !order.includes(app.activeRoute) && all.some((r) => r.code === app.activeRoute)) order.unshift(app.activeRoute);
   return order.map((code) => /** @type {any} */ (all.find((r) => r.code === code)));
 }

@@ -2,6 +2,7 @@
 // dates), the comment bar, the footer (direction, organisations, save, delete), saving, new and
 // delete. Ported from Nepos 1.5.7 (nepos.html lines 2556–2643, 2694–2706, 3008–3048, 3153–3405)
 // with the Nepos 2 project layer, read-only damaged routes and a guard for unsaved changes.
+import { justCreatedLines } from './line-rows.js';
 import { unsavedState, itemChipHtml } from './components.js';
 import { editingLine, renderEditorContent } from './editor-host.js';
 import { app } from './state.js';
@@ -290,6 +291,7 @@ export async function newRoute(trigger = null) {
   if (!ok) return;
   const { status, issues } = checkRouteFile(text);
   app.routes = [...app.routes, { code, text, status, issues }].sort((a, b) => compareRouteCodes(a.code, b.code));
+  justCreatedLines.add(code);
   await selectRoute(code);
 }
 

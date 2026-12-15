@@ -5,6 +5,9 @@ import { app } from './state.js';
 import { runAction } from './shell.js';
 import { writeCalendars } from '../project/calendars-store.js';
 
+/** New calendars saved since the Lists tab last drew: the navigator keeps listing them (backlog 161). */
+export const justSaved = new Set();
+
 export const unsavedCalendarCount = () => app.calendarDrafts.size;
 
 /** Save every calendar with a name; unnamed new ones are dropped. @returns {Promise<boolean>} */
@@ -16,6 +19,7 @@ export async function saveAllCalendars() {
   const next = [...app.calendars.map((c) => drafts.find((d) => d.id === c.id) ?? c), ...drafts.filter((d) => !app.calendars.some((c) => c.id === d.id))];
   const ok = await runAction(() => writeCalendars(fs, next.filter((c) => c.name.trim())));
   if (!ok) return false;
+  for (const d of drafts) if (!app.calendars.some((c) => c.id === d.id)) justSaved.add(d.id);
   app.calendars = next;
   app.calendarDrafts.clear();
   return true;

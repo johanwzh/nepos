@@ -3,11 +3,12 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { loadAppMarkup } from './dom-setup.js';
 import { app } from '../../src/ui/state.js';
 import { initShell, refreshAll, setPage, currentPage } from '../../src/ui/shell.js';
-import { initCalendarsPage } from '../../src/ui/calendars-page.js';
+import { initCalendarsPage, newDraft } from '../../src/ui/calendars-page.js';
 import { initResourcesPage } from '../../src/ui/resources-page.js';
 import { createMemoryFs } from '../../src/project/fs.js';
 import { t, setLang } from '../../src/i18n/strings.js';
 import { initNavigator } from '../../src/ui/navigator.js';
+import { initListsPage } from '../../src/ui/lists-page.js';
 import { lineRows, sortLines } from '../../src/ui/line-rows.js';
 
 const text = (/** @type {string} */ rut, extra = '') => `#LEV;T;TST\r\n${rut}\r\n${extra}#TRA;\r\n`;
@@ -227,7 +228,7 @@ describe('navigator: the New menu', () => {
   });
 
   it('Line makes a new line', async () => {
-    app.fs = createMemoryFs();
+    app.fs = createMemoryFs(); initListsPage();
     const before = app.routes.length;
     open().find((b) => b.dataset.kind === 'line')?.click();
     await new Promise((r) => setTimeout(r, 20));
@@ -292,5 +293,34 @@ describe('chips in the navigator rows (2.8.1 step 7b)', () => {
     expect(row('label').querySelector('.nav-ic .nav-swatch.nav-swatch-label')).not.toBe(null);
     expect(row('label').querySelector('.nav-chip')).toBe(null);
     expect(row('network').querySelector('.rl-top > .nav-chip .ic-network')?.textContent).toBe('BB');
+  });
+});
+
+describe('a new calendar made in the editor (backlog 161)', () => {
+  it('stays in the navigator after Save, even when the Lists tab was last shown without it', async () => {
+    app.fs = createMemoryFs(); initListsPage();
+    setPage('lists'); refreshAll(); setPage('edit'); // the list's last view holds only the old calendar
+    newDraft();
+    const nameEl = /** @type {HTMLInputElement} */ (document.querySelector('#edit-other .ce-name'));
+    nameEl.value = 'Ny kalender';
+    nameEl.dispatchEvent(new Event('input', { bubbles: true }));
+    const calRows = () => [...document.querySelectorAll('.route-item[data-kind="calendar"]')].map((r) => r.textContent);
+    /** @type {HTMLButtonElement} */ (document.querySelector('.ce-save')).click();
+    await vi.waitFor(() => expect(app.calendars.some((c) => c.name === 'Ny kalender')).toBe(true));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(calRows().some((x) => x?.includes('Ny kalender'))).toBe(true);
+  });
+});
+
+describe('a new line made in the editor (backlog 161)', () => {
+  it('stays in the navigator after another line is opened, when the Lists tab was last shown without it', async () => {
+    app.fs = createMemoryFs(); initListsPage();
+    setPage('lists'); refreshAll(); setPage('edit');
+    const { newRoute, selectRoute } = await import('../../src/ui/route-editor.js');
+    await newRoute();
+    const fresh = app.activeRoute;
+    await selectRoute(G);
+    refreshAll();
+    expect([...document.querySelectorAll('.route-item[data-kind="line"]')].some((r) => /** @type {HTMLElement} */ (r).dataset.id === fresh)).toBe(true);
   });
 });

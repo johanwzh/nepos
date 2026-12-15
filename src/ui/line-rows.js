@@ -100,3 +100,6 @@ export function sortLines(rows, sort) {
   const cmp = (a, b) => (typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b), 'nb', { numeric: true }));
   return [...rows].sort((a, b) => sort.dir * (cmp(key(a), key(b)) || a.name.localeCompare(b.name, 'nb')));
 }
+
+/** New lines made since the Lists tab last drew: the navigator keeps listing them (backlog 161). */
+export const justCreatedLines = new Set();
