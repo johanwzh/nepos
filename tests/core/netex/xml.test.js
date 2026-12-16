@@ -27,6 +27,10 @@ describe('NeTEx XML helpers', () => {
     expect(ernModeNeTEx(99)).toEqual({ mode: 'other', sub: '' });
   });
 
+  it('declares NeTEx 1.16, profile 1.6', () => {
+    expect(pubDelivery('TST', '')).toContain('version="1.16:NO-NeTEx-networktimetable:1.6"');
+  });
+
   it('uses the given publication timestamp', () => {
     expect(pubDelivery('TST', '', '2026-01-01T00:00:00'))
       .toContain('<PublicationTimestamp>2026-01-01T00:00:00</PublicationTimestamp>');

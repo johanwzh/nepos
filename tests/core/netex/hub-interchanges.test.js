@@ -58,7 +58,7 @@ describe('Knutepunkt links in the export', () => {
   it('element order follows the XSD', () => {
     const ix = ixs(build([{ code: 'OUR', rs: ours({ walk: 3 }) }, { code: 'F', rs: feeder() }]).our)[0];
     const order = [...ix.matchAll(/<(\w+)[ >/]/g)].map((m) => m[1]).slice(1);
-    expect(order).toEqual(['Guaranteed', 'MinimumTransferTime', 'MaximumWaitTime', 'FromPointRef', 'ToPointRef', 'FromJourneyRef', 'ToJourneyRef']);
+    expect(order).toEqual(['Guaranteed', 'MaximumWaitTime', 'MinimumTransferTime', 'FromPointRef', 'ToPointRef', 'FromJourneyRef', 'ToJourneyRef']);
   });
 
   it('MinimumTransferTime only when walk > 0', () => {

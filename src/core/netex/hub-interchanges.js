@@ -67,7 +67,7 @@ function shareDay(a, b) {
 }
 
 /**
- * Our line's Knutepunkt links as ServiceJourneyInterchange XML, in element order of the NeTEx 2.0 XSD.
+ * Our line's Knutepunkt links as ServiceJourneyInterchange XML, in element order of the NeTEx XSD.
  * @param {string} cs @param {string} code @param {any} rs our route state (expanded) @param {JourneyIndex | undefined} journeys
  * @returns {string[]}
  */
@@ -96,8 +96,8 @@ export function hubInterchangesXml(cs, code, rs, journeys) {
           const toNo = toVisit > 1 ? `\n        <ToVisitNumber>${toVisit}</ToVisitNumber>` : '';
           out.push(`      <!-- knutepunkt: waits for line ${link.line} at ${stopLocalId(String(stop.stopId))} -->
       <ServiceJourneyInterchange id="${cs}:ServiceJourneyInterchange:${uuid5(`${to.sjId}|${from.sjId}|${stop.stopId}`)}" version="1">
-        <Guaranteed>true</Guaranteed>${walk}
-        <MaximumWaitTime>PT${hub.maxWait}M</MaximumWaitTime>
+        <Guaranteed>true</Guaranteed>
+        <MaximumWaitTime>PT${hub.maxWait}M</MaximumWaitTime>${walk}
         <FromPointRef ref="${cs}:ScheduledStopPoint:${stopLocalId(link.stopId ?? '')}"/>${fromNo}
         <ToPointRef ref="${cs}:ScheduledStopPoint:${stopLocalId(String(stop.stopId))}"/>${toNo}
         <FromJourneyRef ref="${from.sjId}"/>

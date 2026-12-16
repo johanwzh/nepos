@@ -13,7 +13,7 @@ import { uuid5 } from '../../src/core/uuid5.js';
 import { haversineM } from '../../src/routing/geometry.js';
 import { hubState } from '../../src/core/interchanges/hub.js';
 import { addDays } from '../../src/core/calendars.js';
-import { ernModeNeTEx } from '../../src/core/netex/xml.js';
+import { ernModeNeTEx, NETEX_PROFILE } from '../../src/core/netex/xml.js';
 import { findRole, exportOrgId, netexOrgId } from '../../src/core/orgs.js';
 import { profileFor } from '../../src/routing/profiles.js';
 
@@ -252,6 +252,8 @@ export function probeExport({ files, project }) {
   for (const d of x.dsjDuplicates) errors.push(`a trip twice on one day: ${d}`);
   // The XSD's keyrefs match ref + version within one PublicationDelivery: a versioned reference must point into its own file
   for (const [name, xml] of files) {
+    const declared = /<PublicationDelivery\b[^>]*\sversion="([^"]*)"/.exec(xml)?.[1];
+    if (declared !== undefined && declared !== NETEX_PROFILE) errors.push(`${name}: declares ${declared}, Nepos writes ${NETEX_PROFILE} (export again)`);
     const here = new Set([...xml.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
     for (const m of xml.matchAll(/<(\w+Ref) ref="([^"]+)" version="[^"]*"/g)) {
       if (own.test(m[2]) && !here.has(m[2]) && x.ids.has(m[2])) errors.push(`${name}: ${m[1]} ${m[2]} has a version but is in another file (the XSD keyref fails)`);

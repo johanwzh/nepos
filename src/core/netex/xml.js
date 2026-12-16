@@ -2,7 +2,7 @@
 import { ERN_MODES } from '../ern/modes.js';
 import { VERSION } from '../../version.js';
 
-export const NETEX_PROFILE = '1.15:NO-NeTEx-networktimetable:1.5';
+export const NETEX_PROFILE = '1.16:NO-NeTEx-networktimetable:1.6';
 
 // ─── XML / NeTEx helpers ──────────────────────────────────────────────────────
 export function xe(s)  { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }

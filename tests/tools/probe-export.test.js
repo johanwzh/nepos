@@ -188,6 +188,13 @@ describe('the export probe on Knutepunkt links', () => {
 });
 
 describe('the export probe on references across files', () => {
+  it('a file that declares an old NeTEx version is flagged', () => {
+    const { errors } = probeExport({ files: broken('1.16:NO-NeTEx', '1.15:NO-NeTEx'), project });
+    const hits = errors.filter((e) => e.includes('1.15:NO-NeTEx-networktimetable:1.6'));
+    expect(hits).toHaveLength(1);
+    expect(errors).toHaveLength(1);
+  });
+
   it('a reference with a version must point into its own file, as the XSD keyrefs demand (Antu, user 2026-11-01)', () => {
     const files = new Map([
       ['_TST-shared.xml', '<PublicationDelivery><ServiceJourney id="TST:ServiceJourney:1" version="1"/></PublicationDelivery>'],
