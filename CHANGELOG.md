@@ -2,6 +2,16 @@
 
 Newest first. Version rule: fixes and tweaks x.x.+1, new features x.+1.0, major or breaking changes +1.0.0.
 
+## 2.8.2 — 2026-12-16
+
+**Improvements**
+
+The export now follows NeTEx 1.16, the version Entur is moving all producers to.
+
+**Bug fixes**
+
+A new calendar or line no longer disappears from the navigator after you save it.
+
 ## 2.8.1 — 2026-12-08
 
 **New features**
