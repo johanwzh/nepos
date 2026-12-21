@@ -186,7 +186,7 @@ export function nplanDataset(o = {}) {
             <DatedServiceJourney version="1" id="${cs}:DatedServiceJourney:2">
               <ServiceJourneyRef ref="${cs}:ServiceJourney:7" version="1"/>
               <OperatingDayRef ref="${cs}:OperatingDay:2026-11-03"/>
-              <DatedServiceJourneyRef ref="${cs}:DatedServiceJourney:1" version="0"/>
+              <DatedServiceJourneyRef ref="${cs}:DatedServiceJourney:1" version="1"/>
             </DatedServiceJourney>
           </vehicleJourneys>
         </TimetableFrame>`)}${tail}`;

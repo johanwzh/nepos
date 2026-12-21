@@ -72,7 +72,7 @@ describe('the probe with an external dataset', () => {
   it('a DatedServiceJourneyRef left in a line file is an error', () => {
     const { files, project } = setup();
     const name = /** @type {string} */ ([...files.keys()].find((n) => n.includes('Ekstern')));
-    files.set(name, /** @type {string} */ (files.get(name)).replace('</DatedServiceJourney>', '<DatedServiceJourneyRef ref="TST:DatedServiceJourney:1" version="0"/></DatedServiceJourney>'));
+    files.set(name, /** @type {string} */ (files.get(name)).replace('</DatedServiceJourney>', '<DatedServiceJourneyRef ref="TST:DatedServiceJourney:1" version="1"/></DatedServiceJourney>'));
     expect(probeExport({ files, project }).errors.some((e) => e.includes('DatedServiceJourneyRef'))).toBe(true);
   });
 

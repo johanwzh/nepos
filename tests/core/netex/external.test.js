@@ -96,7 +96,7 @@ describe('upgradeTo116', () => {
     expect(out).not.toContain('<DatedServiceJourneyRef');
     expect(out).toContain(`version="${NETEX_PROFILE}"`);
     const second = out.slice(out.indexOf('id="TST:DatedServiceJourney:2"'));
-    expect(second).toMatch(/<ServiceJourneyRef [^>]*\/>\s*<replacedJourneys>\s*<DatedVehicleJourneyRef ref="TST:DatedServiceJourney:1" version="0"\/>\s*<\/replacedJourneys>\s*<OperatingDayRef/);
+    expect(second).toMatch(/<ServiceJourneyRef [^>]*\/>\s*<replacedJourneys>\s*<DatedVehicleJourneyRef ref="TST:DatedServiceJourney:1" version="1"\/>\s*<\/replacedJourneys>\s*<OperatingDayRef/);
   });
   it('keeps every id and changes nothing else; a second call and a 1.16 file are unchanged', () => {
     const before = dsj(), out = upgradeTo116(before);

@@ -451,7 +451,8 @@ export function planFiles({ own, datasets, orgs = [], orgMode = 'codespace', cod
       const out = exportOrgId(entry, role, orgMode, cs);
       for (const inc of entry.incoming) {
         const el = role === 'authority' ? 'Authority' : 'Operator';
-        if (inc !== out && ds.ids.get(inc)?.el === el) note(ds.name, 'ext-same-org', `${company.name}: ${out} (Nepos) / ${inc}`, 'warning');
+        // one warning per role, so not grouped
+        if (inc !== out && ds.ids.get(inc)?.el === el) issues.push({ level: 'warning', code: 'ext-same-org', dataset: ds.name, detail: `${company.name}: ${out} (Nepos) / ${inc}` });
       }
     }
   }
