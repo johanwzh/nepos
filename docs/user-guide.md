@@ -345,6 +345,13 @@ Nederst i linjenavigatoren står **kraftverktøyene**. Å se dem endrer ingentin
     Nyere kartdata alene merker ingen ruter. Byttes et kjøretøy, kan strekninger bli oransje: **Kan være kortere for dette
     kjøretøyet** (**Finn rute**) eller **Ikke sjekket mot kjøretøyets mål ennå** (**Finn rute**).
 
+  **Kjøreretning og snuing.** Små hvite trekanter på kartet viser kjøreretningen, på høyre side av streken (som i trafikken):
+  en rute mot øst har dem på sørsiden, og der ruten kjører ut og tilbake over samme vei, står de på begge sider og peker
+  hver sin vei. De står tettere der ruten svinger, og færre jo lenger ute du zoomer. Bare mønsteret du ser på, får dem.
+  En **rød** klamme ved siden av streken viser der ruten går tilbake over seg selv, ofte fordi et stopp ligger på feil
+  sted eller står i feil rekkefølge; en **oransje** klamme viser et krapt sving. Streken beholder fargen sin, og klammene
+  endrer ingenting i dataene: de sier bare «se her». En ekte vendeplass midt i mønsteret blir også rød.
+
   Kartdataene lastes ned første gang du ruter og ligger så i prosjektets `cache/`, så du kan rute uten nett der du har
   rutet før. En strekning ingen tur bruker lenger (du har byttet et stopp i rutetabellen), eksporteres ikke, men den
   beholdes til du selv fjerner den: retter du en skrivefeil i rutetabellen, er den samme ruten gyldig igjen. Uten noe

@@ -116,6 +116,22 @@ export function resample(coords, step) {
 /** Compass bearing of a flat vector, 0 = north. @param {[number, number]} a @param {[number, number]} b */
 const flatBearing = (a, b) => (Math.atan2(b[0] - a[0], b[1] - a[1]) / RAD + 360) % 360;
 
+/** True when the heading changes by at least `deg` (90 < deg ≤ 180) from the vector a→b to c→d: a dot product, no angles. @param {[number, number]} a @param {[number, number]} b @param {[number, number]} c @param {[number, number]} d @param {number} deg */
+function turnsBy(a, b, c, d, deg) {
+  const ux = b[0] - a[0], uy = b[1] - a[1], vx = d[0] - c[0], vy = d[1] - c[1];
+  const len = Math.sqrt((ux * ux + uy * uy) * (vx * vx + vy * vy));
+  return len > 0 && ux * vx + uy * vy <= Math.cos(deg * RAD) * len;
+}
+
+/** turnMarks and arrowPoints both resample the path they are given: once per path object. @type {WeakMap<MarkPath, ReturnType<typeof resample>>} */
+const resampled = new WeakMap();
+/** @param {MarkPath} path */
+function samples(path) {
+  let r = resampled.get(path);
+  if (!r) { r = resample(path.coords, STEP_M); resampled.set(path, r); }
+  return r;
+}
+
 /**
  * Where the route runs back on itself (red, `uturn`) or turns very sharply (orange, `sharp`), on the whole path. `side` is the
  * outside of the turn seen along the direction of travel: 1 = right (a left turn), −1 = left. `coords` is the stretch to
@@ -129,7 +145,7 @@ const flatBearing = (a, b) => (Math.atan2(b[0] - a[0], b[1] - a[1]) / RAD + 360)
  * @param {MarkPath} path @returns {TurnMark[]}
  */
 export function turnMarks(path) {
-  const r = resample(path.coords, STEP_M);
+  const r = samples(path);
   const n = r.xy.length;
   if (n < 3) return [];
   const k = (/** @type {number} */ m) => Math.max(1, Math.round(m / STEP_M));
@@ -138,8 +154,7 @@ export function turnMarks(path) {
   const cands = [];
   for (let a = 0; a < n; a++) {
     if (a - kl >= 0 && a + kl <= n - 1) {
-      const change = turnAngle(flatBearing(r.xy[a - kl], r.xy[a - kw]), flatBearing(r.xy[a + kw], r.xy[a + kl]));
-      if (change >= BACK_DEG) {
+      if (turnsBy(r.xy[a - kl], r.xy[a - kw], r.xy[a + kw], r.xy[a + kl], BACK_DEG)) {
         let gaps = 0, back = true;
         for (let s = 2; s <= kl && back; s += 2) {
           const g = Math.hypot(r.xy[a + s][0] - r.xy[a - s][0], r.xy[a + s][1] - r.xy[a - s][1]);
@@ -154,14 +169,11 @@ export function turnMarks(path) {
         }
       }
     }
-    if (a - ks >= 0 && a + ks <= n - 1 && !path.joins.some((j) => Math.abs(r.along[a] - j) <= STOP_IGNORE_M)) {
-      const inB = flatBearing(r.xy[a - ks], r.xy[a]), outB = flatBearing(r.xy[a], r.xy[a + ks]);
-      const change = turnAngle(inB, outB);
-      if (change >= SHARP_DEG) {
-        const u = [r.xy[a][0] - r.xy[a - ks][0], r.xy[a][1] - r.xy[a - ks][1]], v = [r.xy[a + ks][0] - r.xy[a][0], r.xy[a + ks][1] - r.xy[a][1]];
-        const cross = u[0] * v[1] - u[1] * v[0];
-        cands.push({ i: a, kind: 'sharp', side: cross < 0 ? -1 : 1, score: change });
-      }
+    if (a - ks >= 0 && a + ks <= n - 1 && turnsBy(r.xy[a - ks], r.xy[a], r.xy[a], r.xy[a + ks], SHARP_DEG) && !path.joins.some((j) => Math.abs(r.along[a] - j) <= STOP_IGNORE_M)) {
+      const change = turnAngle(flatBearing(r.xy[a - ks], r.xy[a]), flatBearing(r.xy[a], r.xy[a + ks]));
+      const u = [r.xy[a][0] - r.xy[a - ks][0], r.xy[a][1] - r.xy[a - ks][1]], v = [r.xy[a + ks][0] - r.xy[a][0], r.xy[a + ks][1] - r.xy[a][1]];
+      const cross = u[0] * v[1] - u[1] * v[0];
+      cands.push({ i: a, kind: 'sharp', side: cross < 0 ? -1 : 1, score: change });
     }
   }
   // the strongest of candidates closer than MERGE_M: a U-turn beats a sharp turn, then the tightest / sharpest
@@ -187,12 +199,16 @@ export function turnMarks(path) {
  * @param {MarkPath} path @param {number[]} [zooms] @returns {ArrowPoint[]}
  */
 export function arrowPoints(path, zooms = ARROW_ZOOMS) {
-  const r = resample(path.coords, STEP_M);
+  const r = samples(path);
   const n = r.xy.length;
   if (n < 2) return [];
   const meanLat = path.coords.reduce((s, c) => s + c[1], 0) / path.coords.length;
   /** the heading change at each point, between its two 5 m segments */
-  const twist = r.xy.map((_, i) => (i > 0 && i < n - 1 ? turnAngle(flatBearing(r.xy[i - 1], r.xy[i]), flatBearing(r.xy[i], r.xy[i + 1])) : 0));
+  const twist = new Float64Array(n);
+  for (let i = 1; i < n - 1; i++) {
+    const ux = r.xy[i][0] - r.xy[i - 1][0], uy = r.xy[i][1] - r.xy[i - 1][1], vx = r.xy[i + 1][0] - r.xy[i][0], vy = r.xy[i + 1][1] - r.xy[i][1];
+    twist[i] = Math.abs(Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy)) / RAD;
+  }
   /** @type {Map<number, number>} */
   const placed = new Map();
   const end = r.along[n - 1];

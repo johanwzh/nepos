@@ -20,6 +20,7 @@ import { lineState } from './line-info.js';
 import { isRoutedLine, profileFor } from '../routing/profiles.js';
 import { rulesFor } from '../routing/rules.js';
 import { decodePolyline } from '../routing/geometry.js';
+import { pathOf, turnMarks, arrowPoints } from '../routing/route-marks.js';
 import { createRoutingSession } from '../routing/session.js';
 import { createRoutingClient } from '../routing/client.js';
 import { createTileSource } from '../routing/tile-source.js';
@@ -65,6 +66,8 @@ let busy = false;
 let progress = '';
 let error = '';
 let fitFor = '';
+/** The pattern's turn marks and arrows, computed again only when its geometry changes (backlog 164). @type {{ key: string, turns: import('../routing/route-marks.js').TurnMark[], arrows: import('../routing/route-marks.js').ArrowPoint[] }} */
+let marks = { key: '', turns: [], arrows: [] };
 /** Changes run one after the other; each session has its own queue (a closed one may never settle: plan-3 final I1). */
 let queue = Promise.resolve();
 /** @type {import('./map-view.js').MapView | null} */
@@ -273,6 +276,8 @@ function drawMap() {
   const links = [];
   const mine = new Set(st?.pattern.keys ?? []);
   const seen = new Set();
+  /** the selected pattern's legs in stop order, for the turn marks and arrows @type {LonLat[][]} */
+  const legLines = [];
   for (const o of states()) {
     if (o === st) continue;
     o.pattern.keys.forEach((k, i) => {
@@ -298,10 +303,20 @@ function drawMap() {
       /** @type {import('./map-view.js').MapLink['state']} */
       const state = key === selLeg ? 'selected' : !ok ? 'failed' : !prop && legState === 'over' ? 'free' : !prop && legState !== 'routed' ? 'stale'
         : /** @type {any} */ (l).flags?.length || closeOf(st, i).length ? 'flagged' : /** @type {any} */ (l).via?.length ? 'via' : 'routed';
-      links.push({ key, coords: coordsOf(st.pattern, i, ok ? l : undefined), state });
+      const coords = coordsOf(st.pattern, i, ok ? l : undefined);
+      links.push({ key, coords, state });
+      legLines.push(coords);
     });
   }
   v.setLinks(links);
+  // turn marks and direction arrows on the whole pattern, only when its geometry changed (drawMap runs on every click)
+  const markKey = st ? `${st.pattern.id}|${legLines.map((c) => c.flat().join(',')).join(';')}` : '';
+  if (marks.key !== markKey) {
+    const path = pathOf(legLines);
+    marks = st ? { key: markKey, turns: turnMarks(path), arrows: arrowPoints(path) } : { key: '', turns: [], arrows: [] };
+  }
+  v.setTurnMarks(marks.turns);
+  v.setArrows(marks.arrows);
   v.setStopLabels((st?.pattern.stops ?? []).flatMap((s, i) => (s.quay ? [{ lon: s.quay.lon, lat: s.quay.lat, name: s.name, n: i + 1 }] : [])));
   const via = st && selLeg ? viaOf(st, selLeg) : [];
   /** @type {{ at: LonLat, road: string, where: string }[]} the U-turns of the pattern's legs (107) */
@@ -534,7 +549,7 @@ function build() {
   const root = /** @type {HTMLElement} */ (document.getElementById('route-view'));
   // The legend (user 2026-10-31): the map's colours and dashes, built once so it stays open or closed as the user left it
   const lg = /** @type {[string, string][]} */ ([['routed', 'rvLgRouted'], ['via', 'rvLgVia'], ['flagged', 'rvLgCheck'], ['failed', 'rvLgNone'],
-    ['free', 'rvLgFree'], ['uturn', 'rvLgUturn'], ['old', 'rvLgOld'], ['selected', 'rvLgSelected'], ['faint', 'rvLgOther']]);
+    ['free', 'rvLgFree'], ['uturn', 'rvLgUturn'], ['arrow', 'rvLgArrow'], ['back', 'rvLgBack'], ['sharp', 'rvLgSharp'], ['old', 'rvLgOld'], ['selected', 'rvLgSelected'], ['faint', 'rvLgOther']]);
   const legend = `<details class="rv-legend"><summary>${esc(t('rvLegend'))}</summary><div class="rv-hint">${esc(t('rvHint'))}</div><ul>${lg.map(([c, k]) => `<li><i class="rv-lg rv-lg-${c}"></i>${esc(t(k))}</li>`).join('')}</ul></details>`;
   root.innerHTML = `<div class="rv-top"><span class="rv-title">${esc(t('rtTitle'))}</span><div class="rv-sets"></div><span class="vs-sep"></span><div class="vs-host"></div></div>`
     + `<div class="rv-body"><div class="rv-left"><div class="rv-info"></div><div class="rv-stops"></div>${legend}</div><div class="rv-mapwrap"><div id="rv-map"></div><div class="rv-go"></div>`
@@ -576,6 +591,7 @@ async function start(id) {
   if (n !== starts || !isOpen) return;
   setId = id;
   selPattern = null; selLeg = null; selWp = null; error = ''; busy = false; fitFor = '';
+  marks = { key: '', turns: [], arrows: [] };
   queue = Promise.resolve();
   session = makeSession({ code, rs, setId, onProgress: (done, total) => { progress = done < total ? t('rvFetching', done, total) : t('rvRoutingNow'); render(); } });
   const s = session;
