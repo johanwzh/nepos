@@ -1492,3 +1492,17 @@ button.ic:hover { border-color: var(--accent); }
 /* line header, top right: Authority and Operator on the first row, Network and Branding on the second */
 .rh-side .rh-orgs { flex-direction: row; flex-wrap: nowrap; justify-content: flex-end; }
 .rh-side .rh-pickrow { flex-wrap: nowrap; justify-content: flex-end; }
+
+/* External datasets on the Export page (backlog 163) */
+.ext-list { margin-bottom: 10px; }
+.ext-row { margin-bottom: 10px; }
+.ext-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; }
+.ext-state { min-width: 92px; color: var(--text); }
+.ext-status.ok { color: var(--text); }
+.ext-status.warn { color: var(--text); }
+.ext-status.bad { color: var(--text); font-weight: 600; }
+.ext-meta { color: var(--text); white-space: pre; }
+.ext-remove { margin-left: auto; }
+.ext-lines { margin: 4px 0 0 40px; font-size: 12px; }
+.ext-line { padding: 1px 0; }
+.ext-row .n2-issue { margin-left: 40px; }

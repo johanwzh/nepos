@@ -8,7 +8,7 @@ import { parseERN } from '../core/ern/parse.js';
 import { orgExportMode, writeOrgExportMode } from '../project/meta.js';
 import { checkForExport } from '../core/export-check.js';
 import { routedLinks } from '../core/features.js';
-import { buildNeTExFiles } from '../core/netex/export.js';
+import { buildDelivery } from '../core/netex/export.js';
 import { writeExport } from '../project/export.js';
 import { listRoutes, readRoute } from '../project/routes.js';
 import { checkRouteFile } from '../core/integrity/check.js';
@@ -17,7 +17,9 @@ import { stopPlaceOf } from './fare-drafts.js';
 import { groupIssues } from '../core/issue-groups.js';
 import { recordExports, writeExports } from '../project/exports-store.js';
 import { lineErn } from './line-text.js';
-import { GROUPS_EXPORT } from './features.js';
+import { GROUPS_EXPORT, EXTERNAL } from './features.js';
+import { loadExternal } from '../project/external-store.js';
+import { refreshExternal, renderExternal, initExternalSection, todayLocal } from './external-section.js';
 
 /** @param {string} s */
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -99,13 +101,30 @@ async function runExport() {
   const fs = app.fs, meta = app.meta;
   const checked = await runCheck();
   if (!checked || !fs || !meta || app.fs !== fs) return;
+  // External datasets (backlog 163): only the exported ones are read, and only with the feature on. None: nothing changes.
+  /** @type {import('../core/netex/external.js').ExternalDataset[]} */
+  let datasets = [];
+  if (EXTERNAL) {
+    const list = await loadExternal(fs, meta.codespace, todayLocal(), { onlyExported: true });
+    if (app.fs !== fs) return;
+    datasets = list.flatMap((e) => (e.exported && e.dataset ? [e.dataset] : []));
+    const own = datasets.flatMap((d) => d.issues);
+    if (own.length) { result = { fs, issues: [...checked.issues, .../** @type {any[]} */ (own)] }; renderResults(); }
+    if (own.some((i) => i.level === 'error')) { setStatus(t('exportBlocked'), true); return; }
+  }
   if (checked.issues.some((i) => i.level === 'error')) {
     setStatus(t('exportBlocked'), true);
     return;
   }
-  const files = buildNeTExFiles({ codespace: meta.codespace, deliveryName: meta.name, routes: checked.routes, orgs: app.orgs, orgMode: orgExportMode(app.meta), brandings: app.brandings, calendars: app.calendars,
+  const built = buildDelivery({ codespace: meta.codespace, deliveryName: meta.name, routes: checked.routes, orgs: app.orgs, orgMode: orgExportMode(app.meta), brandings: app.brandings, calendars: app.calendars,
     links: routedLinks(app.lineLinks), quayInfo, vehicles: app.vehicles ?? [], groups: GROUPS_EXPORT ? app.groups : [],
-    fares: app.settings.exportFares ? app.fares : null, stopPlaceOf });
+    fares: app.settings.exportFares ? app.fares : null, stopPlaceOf }, datasets, { orgs: app.orgs, today: todayLocal() });
+  if (built.issues.length) {
+    result = { fs, issues: [...(result?.issues ?? checked.issues), .../** @type {any[]} */ (built.issues)] };
+    renderResults();
+  }
+  if (built.issues.some((i) => i.level === 'error')) { setStatus(t('exportBlocked'), true); return; }
+  const files = built.files;
   const asZip = app.settings.exportAsZip !== false;
   let written = '';
   const ok = await runAction(async () => { written = await writeExport(fs, files, { codespace: meta.codespace, asZip }); });
@@ -134,7 +153,7 @@ function renderStatus() {
 
 /** @param {import('../core/export-check.js').CheckIssue} i */
 function issueLine(i) {
-  const place = [i.route ? lineLabel(i.route) : '', i.where?.tableSet, i.where?.period, i.where?.column ? t('columnLabel', i.where.column) : '', i.code.startsWith('booking-') && i.detail === 'line' ? t('bkLine') : '']
+  const place = [/** @type {any} */ (i).dataset ?? '', i.route ? lineLabel(i.route) : '', i.where?.tableSet, i.where?.period, i.where?.column ? t('columnLabel', i.where.column) : '', i.code.startsWith('booking-') && i.detail === 'line' ? t('bkLine') : '']
     .filter(Boolean).join(' · ');
   return `<div class="n2-issue ${i.level}">
     <span class="n2-issue-ico">${i.level === 'error' ? '✖' : '⚠'}</span>
@@ -180,6 +199,7 @@ function onPageEnter() {
   result = null;
   const fs = app.fs;
   if (!fs) return;
+  void refreshExternal();
   void loadProjectQuays().then(() => { if (app.fs === fs && currentPage() === 'export') renderResults(); }, () => {});
 }
 
@@ -200,10 +220,12 @@ function renderExportPage() {
   }
   renderResults();
   renderStatus();
+  renderExternal();
 }
 
 export function initExportPage() {
   onRefresh(renderExportPage);
+  initExternalSection();
   $('btn-netex').addEventListener('click', () => exclusive(runExport));
   $('chk-zip').addEventListener('change', () => {
     app.settings.exportAsZip = $('chk-zip').checked;

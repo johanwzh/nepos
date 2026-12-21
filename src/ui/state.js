@@ -32,6 +32,12 @@ export const app = {
   groups: [],
   /** @type {null | 'unreadable'} */
   groupsError: null,
+  /** @type {import('../project/external-store.js').ExternalEntry[]} the external datasets of the project, as last read on the Export page (backlog 163) */
+  external: [],
+  /** @type {any} the project `external` belongs to */
+  externalFs: null,
+  /** @type {boolean} data/external-datasets.json could not be read */
+  externalSettingsProblem: false,
   /** @type {import('../core/fares.js').Fares} the project's fare products and rider categories (backlog 125) */
   fares: { categories: [], products: [] },
   /** @type {null | 'unreadable'} */

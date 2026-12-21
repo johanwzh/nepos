@@ -18,3 +18,9 @@ export const GROUPS_UI = false;
 
 /** Fare products and price matrices (backlog 125): the Fares tab, the editor's fares view and the Kr column. */
 export const FARES = true;
+
+/**
+ * External NeTEx datasets in the export (backlog 163): the Export page's "External datasets" section and the merge. Dev builds
+ * only until the Antu test of a delivery with a second source has been done; on for everyone is decided at the release.
+ */
+export const EXTERNAL = Boolean(import.meta.env.DEV);
