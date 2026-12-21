@@ -349,12 +349,16 @@ export function mergeShared({ shared, datasets }) {
   return { text, issues, merged };
 }
 
-/** A name that is free: `x.xml`, else `x-2.xml`, `x-3.xml` … @param {string} name @param {Set<string>} taken */
-function freeName(name, taken) {
-  if (!taken.has(name)) return name;
+/** The nth try of a file name: `x.xml` (1), `x-2.xml`, `x-3.xml` … @param {string} name @param {number} n */
+export function numberedName(name, n) {
+  if (n <= 1) return name;
   const dot = name.lastIndexOf('.');
-  const [base, ext] = dot < 0 ? [name, ''] : [name.slice(0, dot), name.slice(dot)];
-  for (let n = 2; ; n++) if (!taken.has(`${base}-${n}${ext}`)) return `${base}-${n}${ext}`;
+  return dot < 0 ? `${name}-${n}` : `${name.slice(0, dot)}-${n}${name.slice(dot)}`;
+}
+
+/** A name that is free. @param {string} name @param {Set<string>} taken */
+function freeName(name, taken) {
+  for (let n = 1; ; n++) if (!taken.has(numberedName(name, n))) return numberedName(name, n);
 }
 
 /**

@@ -16,6 +16,9 @@ import { addDays } from '../../src/core/calendars.js';
 import { ernModeNeTEx, NETEX_PROFILE } from '../../src/core/netex/xml.js';
 import { findRole, exportOrgId, netexOrgId } from '../../src/core/orgs.js';
 import { profileFor } from '../../src/routing/profiles.js';
+import { upgradeTo116, ANTU_EXEMPT, scanLines } from '../../src/core/netex/external.js';
+import { numberedName, CONTAINER_ORDER } from '../../src/core/netex/external-merge.js';
+import { children, findFrames, normalise } from '../../src/core/netex/xml-slice.js';
 
 /** @param {string} s */
 const unesc = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
@@ -38,9 +41,11 @@ export const fmt = (m) => (m == null ? '—' : `${String(Math.floor((m % 1440) /
 /**
  * What the XML says, per file and across files.
  * @param {Map<string, string>} files name → XML
+ * @param {Set<string>} [skip] files of an external dataset (backlog 163): the trip-level facts (journeys, days, interchanges, links) leave them out
  */
-export function readExport(files) {
+export function readExport(files, skip = new Set()) {
   const all = [...files.values()].join('\n');
+  const mine = skip.size ? [...files].filter(([n]) => !skip.has(n)).map(([, x]) => x).join('\n') : all;
   /** @type {Map<string, string>} id → element */
   const ids = new Map();
   /** @type {string[]} a repeat within one file (the Codespaces, for one, are in every file) */
@@ -84,12 +89,13 @@ export function readExport(files) {
   /** Each line file's Line: its mode and submode. @type {Map<string, { mode: string, sub: string }>} */
   const lineOf = new Map();
   for (const [file, xml] of files) {
+    if (skip.has(file)) continue;
     const line = blocks(xml, 'Line')[0];
     if (line) lineOf.set(file, { mode: val(line.body, 'TransportMode') ?? '', sub: submodeOf(line.body) ?? '' });
   }
   /** @type {Map<string, { file: string, jp: string, mode: string, submode: string, operator: string, pts: { id: string, sp: string, arr: number | null, dep: number | null, seconds: boolean }[] }>} */
   const sjs = new Map();
-  for (const [file, xml] of files) for (const { id, body } of blocks(xml, 'ServiceJourney')) {
+  for (const [file, xml] of files) for (const { id, body } of skip.has(file) ? [] : blocks(xml, 'ServiceJourney')) {
     const pts = blocks(body, 'TimetabledPassingTime').map((p) => {
       const at = val(p.body, 'ArrivalTime'), dt = val(p.body, 'DepartureTime');
       return { id: p.id, sp: /** @type {string} */ (refOf(p.body, 'StopPointInJourneyPatternRef')), arr: xmlMins(at, val(p.body, 'ArrivalDayOffset')), dep: xmlMins(dt, val(p.body, 'DepartureDayOffset')), seconds: [at, dt].some((x) => x && !x.endsWith(':00')) };
@@ -102,14 +108,14 @@ export function readExport(files) {
   const daysOf = new Map();
   /** @type {string[]} */
   const dsjDuplicates = [];
-  for (const { body } of blocks(all, 'DatedServiceJourney')) {
+  for (const { body } of blocks(mine, 'DatedServiceJourney')) {
     const sj = /** @type {string} */ (refOf(body, 'ServiceJourneyRef')), day = (refOf(body, 'OperatingDayRef') ?? '').split(':').pop() ?? '';
     const list = daysOf.get(sj) ?? [];
     if (list.includes(day)) dsjDuplicates.push(`${sj} ${day}`);
     list.push(day); daysOf.set(sj, list);
   }
   // Routed links (2.6): each ServiceLink's length, ends and shape; each JourneyPattern's links in order
-  const links = blocks(all, 'ServiceLink').map(({ id, body }) => {
+  const links = blocks(mine, 'ServiceLink').map(({ id, body }) => {
     const nums = (/<gml:posList[^>]*>([^<]*)<\/gml:posList>/.exec(body)?.[1] ?? '').trim().split(/\s+/).filter(Boolean).map(Number);
     /** @type {[number, number][]} [lon, lat] */
     const pts = [];
@@ -118,11 +124,11 @@ export function readExport(files) {
   });
   /** @type {Map<string, string[]>} JourneyPattern → its ServiceLinks in order */
   const jpLinks = new Map();
-  for (const { id, body } of blocks(all, 'JourneyPattern')) {
+  for (const { id, body } of blocks(mine, 'JourneyPattern')) {
     const refs = blocks(body, 'ServiceLinkInJourneyPattern').map((l) => /** @type {string} */ (refOf(l.body, 'ServiceLinkRef')));
     if (refs.length) jpLinks.set(id, refs);
   }
-  const interchanges = blocks(all, 'ServiceJourneyInterchange').map(({ id, body }) => ({ id, from: refOf(body, 'FromJourneyRef'), to: refOf(body, 'ToJourneyRef'), fromPt: refOf(body, 'FromPointRef'), toPt: refOf(body, 'ToPointRef'),
+  const interchanges = blocks(mine, 'ServiceJourneyInterchange').map(({ id, body }) => ({ id, from: refOf(body, 'FromJourneyRef'), to: refOf(body, 'ToJourneyRef'), fromPt: refOf(body, 'FromPointRef'), toPt: refOf(body, 'ToPointRef'),
     fromVisit: Number(val(body, 'FromVisitNumber') ?? 1), toVisit: Number(val(body, 'ToVisitNumber') ?? 1) }));
   return { ids, duplicates, refs, quayOf, jpPoints, spOf, noAlight, noBoard, notesOn, sjs, lineOf, daysOf, dsjDuplicates, interchanges, links, jpLinks };
 }
@@ -232,15 +238,18 @@ function hubInterchanges(parsed, byUid) {
 
 /**
  * Every check. Errors are what is wrong in the export; warnings are worth a look.
- * @param {{ files: Map<string, string>, project?: { codespace: string, routes: { code: string, text: string }[], calendars: any[], links?: Map<string, any>, orgs?: import('../../src/core/orgs.js').Company[], orgMode?: 'codespace' | 'nog', fares?: { categories: any[], products: any[] } } }} input
- *   fares: data/fares.json; with it, every product the project exports must be in _fares.xml. links: the project's links files (data/links/<code>.json) by line code; orgs, orgMode: the project's organisations and how the
+ * @param {{ files: Map<string, string>, project?: { codespace: string, routes: { code: string, text: string }[], calendars: any[], links?: Map<string, any>, orgs?: import('../../src/core/orgs.js').Company[], orgMode?: 'codespace' | 'nog', fares?: { categories: any[], products: any[] }, external?: { name: string, exported: boolean, files: Map<string, string> }[] } }} input
+ *   external (backlog 163): the project's external datasets, `{ name, exported, files: Map<file name, text> }[]`; only exported ones are checked. fares: data/fares.json; with it, every product the project exports must be in _fares.xml. links: the project's links files (data/links/<code>.json) by line code; orgs, orgMode: the project's organisations and how the
  *   export writes them (data/orgs.json, the project's setting)
  */
 export function probeExport({ files, project }) {
   /** @type {string[]} */ const errors = [];
   /** @type {string[]} */ const warnings = [];
-  const x = readExport(files);
   const names = [...files.keys()];
+  // External datasets (backlog 163): everything about them runs only when the project has an exported one (spec §0, §7)
+  const datasets = (project?.external ?? []).filter((d) => d.exported);
+  const ext = datasets.length ? locateExternal(files, datasets) : null;
+  const x = readExport(files, ext?.lineFiles ?? new Set());
   const cs = project?.codespace ?? names.find((n) => n.startsWith('_') && n !== '_fares.xml')?.slice(1).split('-')[0] ?? '';
   const own = new RegExp(`^${cs}:`, 'i');
 
@@ -339,6 +348,8 @@ export function probeExport({ files, project }) {
     if (want !== x.interchanges.length) errors.push(`${x.interchanges.length} interchanges in the export, ${exp.interchanges} in the timetables${exp.hubs.length ? ` and ${exp.hubs.length} from Knutepunkt` : ''}`);
   }
 
+  if (ext) errors.push(...ext.errors, ...checkExternal(files, ext));
+
   // ── Routed links (2.6) ──
   const linkById = new Map(x.links.map((l) => [l.id, l]));
   for (const [jp, refs] of x.jpLinks) {
@@ -365,7 +376,7 @@ export function probeExport({ files, project }) {
     }
   }
 
-  const stats = { links: x.links.length, linkKm: x.links.reduce((n, l) => n + (l.distance || 0), 0) / 1000, files: names.length, journeys: x.sjs.size, expected, passingTimes, datedJourneys: [...x.daysOf.values()].reduce((n, d) => n + d.length, 0), maxDayOffset: maxOffset, startAfterMidnight: afterMidnight, interchanges: x.interchanges.length, references: x.refs.length };
+  const stats = { external: ext?.stats ?? [], links: x.links.length, linkKm: x.links.reduce((n, l) => n + (l.distance || 0), 0) / 1000, files: names.length, journeys: x.sjs.size, expected, passingTimes, datedJourneys: [...x.daysOf.values()].reduce((n, d) => n + d.length, 0), maxDayOffset: maxOffset, startAfterMidnight: afterMidnight, interchanges: x.interchanges.length, references: x.refs.length };
   if (files.has('_fares.xml')) checkFares(files, project, errors);
   return { errors, warnings, stats };
 }
@@ -397,4 +408,146 @@ function checkFares(files, project, errors) {
     const zone = p.basis === 'zone' && (p.zones ?? []).length > 0 && (p.zoneSteps ?? []).some((/** @type {any} */ v) => v != null);
     if ((stopToStop || zone) && !xml.includes(`:PreassignedFareProduct:${p.id}"`)) errors.push(`fares: the product "${p.name}" is not in _fares.xml`);
   }
+}
+
+/**
+ * Where each exported dataset's line files are in the delivery: by name, or the `-2`, `-3` rename the export gives (the same
+ * numbering as the export's lineFileNames), told apart by their content (the upgraded text of the zip's entry).
+ * @param {Map<string, string>} files
+ * @param {{ name: string, exported: boolean, files: Map<string, string> }[]} datasets
+ */
+function locateExternal(files, datasets) {
+  /** @type {string[]} */
+  const errors = [];
+  /** @type {Set<string>} */
+  const lineFiles = new Set();
+  /** @type {Set<string>} */
+  const claimed = new Set();
+  /** @type {{ dataset: string, file: string, name: string }[]} */
+  const located = [];
+  const stats = datasets.map((d) => ({ name: d.name, lineFiles: 0, lines: 0, merged: 0 }));
+  datasets.forEach((d, di) => {
+    for (const [file, raw] of d.files) {
+      if (file.startsWith('_')) continue;
+      const want = upgradeTo116(raw.replace(/^\uFEFF/, ''));
+      let found = '';
+      for (let n = 1; n < 100; n++) {
+        const cand = numberedName(file, n);
+        if (!files.has(cand)) break;
+        if (!claimed.has(cand) && files.get(cand) === want) { found = cand; break; }
+      }
+      if (!found) { errors.push(`${d.name}: its line file ${file} is not in the export as it is (upgraded to 1.16 if needed)`); continue; }
+      claimed.add(found);
+      lineFiles.add(found);
+      located.push({ dataset: d.name, file, name: found });
+      stats[di].lineFiles++;
+      stats[di].lines += scanLines(want, found).length;
+    }
+  });
+  return { errors, lineFiles, located, datasets, stats };
+}
+
+/** The items of a shared file: each child of a container of a frame, with its container and normalised text. @param {string} text */
+function sharedItems(text) {
+  /** @type {Map<string, { container: string, norm: string }[]>} */
+  const byId = new Map();
+  /** @type {Map<string, string>} frame id → normalised frame */
+  const frames = new Map();
+  for (const f of findFrames(text).frames) {
+    const id = f.attrs.get('id');
+    if (id) frames.set(id, normalise(text, f.start, f.end));
+    const order = CONTAINER_ORDER[f.local];
+    if (!order) continue;
+    for (const k of children(text, f.innerStart, f.innerEnd)) {
+      /** @type {[string, import('../../src/core/netex/xml-slice.js').XmlChild[]]} */
+      const [container, items] = k.local === 'Network' && f.local === 'ServiceFrame' ? ['Network', [k]] : k.local === 'ServiceCalendar' ? ['ServiceCalendar', [k]] : order.includes(k.local) ? [k.local, children(text, k.innerStart, k.innerEnd)] : ['', []];
+      for (const it of items) {
+        const id = it.attrs.get('id');
+        if (!id) continue;
+        const list = byId.get(id) ?? [];
+        list.push({ container, norm: normalise(text, it.start, it.end) });
+        byId.set(id, list);
+      }
+    }
+  }
+  return { byId, frames };
+}
+
+/**
+ * The checks of spec §7 on a delivery with external datasets.
+ * @param {Map<string, string>} files @param {ReturnType<typeof locateExternal>} ext
+ * @returns {string[]}
+ */
+function checkExternal(files, ext) {
+  /** @type {string[]} */
+  const errors = [];
+  const sharedName = [...files.keys()].find((n) => /^_.*-shared\.xml$/.test(n));
+  const shared = sharedName ? /** @type {string} */ (files.get(sharedName)) : '';
+  const have = sharedItems(shared);
+  ext.datasets.forEach((d, di) => {
+    for (const [file, raw] of d.files) {
+      if (!file.startsWith('_')) continue;
+      if (files.has(file)) errors.push(`${d.name}: its shared file ${file} is in the export as a file (it should be merged into ${sharedName})`);
+      const text = raw.replace(/^\uFEFF/, '');
+      const fr = findFrames(text);
+      for (const f of fr.frames) {
+        const order = CONTAINER_ORDER[f.local];
+        if (!order) {
+          const id = f.attrs.get('id') ?? '';
+          if (have.frames.get(id) !== normalise(text, f.start, f.end)) errors.push(`${d.name}: its ${f.local} ${id} is not in the shared file as it is`);
+          else ext.stats[di].merged++;
+          continue;
+        }
+        for (const k of children(text, f.innerStart, f.innerEnd)) {
+          const isNet = f.local === 'ServiceFrame' && k.local === 'Network';
+          const items = isNet || k.local === 'ServiceCalendar' ? [k] : order.includes(k.local) ? children(text, k.innerStart, k.innerEnd) : [];
+          for (const it of items) {
+            const id = it.attrs.get('id');
+            if (!id) continue;
+            ext.stats[di].merged++;
+            const hits = have.byId.get(id) ?? [];
+            if (hits.length !== 1) { errors.push(`${d.name}: ${id} is ${hits.length ? `${hits.length} times` : 'not'} in the shared file`); continue; }
+            if (hits[0].norm !== normalise(text, it.start, it.end)) errors.push(`${d.name}: ${id} differs from the dataset's in the shared file`);
+            const want = isNet ? 'additionalNetworks' : k.local;
+            if (!isNet && k.local === 'ServiceCalendar') continue;
+            if (hits[0].container !== want && !(isNet && hits[0].container === 'additionalNetworks')) errors.push(`${d.name}: ${id} sits in ${hits[0].container}, should be in ${want}`);
+          }
+        }
+      }
+    }
+  });
+  // §3.1 between the files: an id in two files is an error unless Antu exempts the element, and a common file is one of them
+  /** @type {Map<string, { file: string, el: string, line: boolean }[]>} */
+  const seen = new Map();
+  for (const [name, xml] of files) {
+    const line = !name.startsWith('_');
+    /** @type {Set<string>} */
+    const here = new Set();
+    for (const m of xml.matchAll(/<([A-Za-z]+)\s[^>]*?\bid="([^"]+)"/g)) {
+      if (m[1] === 'Codespace' || here.has(m[2])) continue;
+      here.add(m[2]);
+      const list = seen.get(m[2]) ?? [];
+      list.push({ file: name, el: m[1], line });
+      seen.set(m[2], list);
+    }
+  }
+  for (const [id, list] of seen) {
+    if (list.length < 2 || ANTU_EXEMPT.has(list[0].el)) continue;
+    if (list.some((o) => o.line)) errors.push(`${id} is in ${list.map((o) => o.file).join(' and ')} (an id may be in one file only)`);
+  }
+  // The merged shared file: a versioned reference has the version of what it points at; a stop point has one Quay
+  const ver = new Map([...shared.matchAll(/<[A-Za-z]+\s[^>]*?\bid="([^"]+)"[^>]*?\bversion="([^"]*)"|<[A-Za-z]+\s[^>]*?\bversion="([^"]*)"[^>]*?\bid="([^"]+)"/g)].map((m) => [m[1] ?? m[4], m[2] ?? m[3]]));
+  for (const m of shared.matchAll(/<(\w+Ref) ref="([^"]+)" version="([^"]*)"/g)) {
+    const v = ver.get(m[2]);
+    if (v !== undefined && v !== m[3]) errors.push(`${sharedName}: ${m[1]} ${m[2]} is version ${m[3]}, the item is version ${v}`);
+  }
+  /** @type {Map<string, Set<string>>} */
+  const quays = new Map();
+  for (const { body } of blocks(shared, 'PassengerStopAssignment')) {
+    const sp = refOf(body, 'ScheduledStopPointRef'), q = refOf(body, 'QuayRef');
+    if (sp && q) quays.set(sp, (quays.get(sp) ?? new Set()).add(q));
+  }
+  for (const [sp, q] of quays) if (q.size > 1) errors.push(`${sp} has ${q.size} Quays (${[...q].join(', ')})`);
+  for (const [name, xml] of files) if (/<DatedServiceJourney\b[^>]*>(?:(?!<\/DatedServiceJourney>)[\s\S])*?<DatedServiceJourneyRef\b/.test(xml)) errors.push(`${name}: a DatedServiceJourney has a DatedServiceJourneyRef (NeTEx 1.16 wants replacedJourneys)`);
+  return errors;
 }

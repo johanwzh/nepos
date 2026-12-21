@@ -53,7 +53,20 @@ if (projectDir) {
   const orgs = existsSync(orgsPath) ? JSON.parse(readFileSync(orgsPath, 'utf8')).companies : undefined;
   const faresPath = join(data, 'fares.json');
   const fares = existsSync(faresPath) ? JSON.parse(readFileSync(faresPath, 'utf8')) : undefined;
-  project = { codespace: meta.codespace, routes, calendars, links, orgs, fares, orgMode: meta.orgExportMode === 'nog' ? 'nog' : 'codespace' };
+  // External datasets (backlog 163): data/external/*.zip, and which are exported (data/external-datasets.json)
+  const extDir = join(data, 'external'), extSettings = join(data, 'external-datasets.json');
+  const extZips = existsSync(extDir) ? readdirSync(extDir).filter((f) => f.toLowerCase().endsWith('.zip')).sort() : [];
+  let switches = {};
+  if (extZips.length && existsSync(extSettings)) { try { switches = JSON.parse(readFileSync(extSettings, 'utf8')).datasets ?? {}; } catch { notes.push('data/external-datasets.json could not be read: every dataset counted as exported'); } }
+  if (extZips.length && existsSync(extSettings) && statSync(extSettings).mtimeMs > exportedAt) notes.push('external-datasets.json was saved after the export');
+  const external = extZips.map((name) => {
+    if (statSync(join(extDir, name)).mtimeMs > exportedAt) notes.push(`${name} was saved after the export`);
+    /** @type {Map<string, string>} */
+    const entries = new Map();
+    for (const [n, bytes] of unzip(readFileSync(join(extDir, name)))) if (n.toLowerCase().endsWith('.xml')) entries.set(n.split('/').pop(), new TextDecoder().decode(bytes));
+    return { name, exported: switches[name]?.exported !== false, files: entries };
+  });
+  project = { codespace: meta.codespace, routes, calendars, links, orgs, fares, external, orgMode: meta.orgExportMode === 'nog' ? 'nog' : 'codespace' };
   console.log(`Project: ${meta.name ?? projectDir} (${meta.codespace}), ${routes.length} route file(s) from ${routesDir}`);
 } else console.log('No project found: only the checks of the XML on its own are run.');
 
@@ -62,6 +75,7 @@ console.log(`Export:  ${basename(inputPath)} — ${stats.files} files`);
 console.log(`  ${stats.journeys} journeys (${stats.expected} expected), ${stats.passingTimes} passing times, ${stats.datedJourneys} dated journeys`);
 console.log(`  ${stats.links} service links, ${stats.linkKm.toFixed(1)} km`);
 console.log(`  day offsets up to +${stats.maxDayOffset}, ${stats.startAfterMidnight} journeys start after midnight, ${stats.interchanges} interchanges, ${stats.references} references`);
+for (const e of stats.external) console.log(`External: ${e.name} — ${e.lineFiles} line files, ${e.lines} lines, ${e.merged} shared elements merged`);
 for (const n of notes) console.log(`! ${n}`);
 /** @param {string} title @param {string[]} list */
 const show = (title, list) => { if (!list.length) return; console.log(`\n${title} (${list.length}):`); for (const l of list.slice(0, 40)) console.log(`  - ${l}`); if (list.length > 40) console.log(`  … and ${list.length - 40} more`); };

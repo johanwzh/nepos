@@ -110,14 +110,14 @@ export function nplanDataset(o = {}) {
             <RoutePoint version="1" id="${cs}:RoutePoint:1">
               <projections>
                 <PointProjection version="1" id="${cs}:PointProjection:1">
-                  <ProjectedPointRef ref="${cs}:ScheduledStopPoint:1" version="1"/>
+                  <ProjectedPointRef ref="${cs}:ScheduledStopPoint:1"/>
                 </PointProjection>
               </projections>
             </RoutePoint>
             <RoutePoint version="1" id="${cs}:RoutePoint:2">
               <projections>
                 <PointProjection version="1" id="${cs}:PointProjection:2">
-                  <ProjectedPointRef ref="${cs}:ScheduledStopPoint:2" version="1"/>
+                  <ProjectedPointRef ref="${cs}:ScheduledStopPoint:2"/>
                 </PointProjection>
               </projections>
             </RoutePoint>
@@ -144,8 +144,8 @@ export function nplanDataset(o = {}) {
                 <BusSubmode>localBus</BusSubmode>
               </TransportSubmode>
               <PublicCode>${code}</PublicCode>
-              <OperatorRef ref="${operator}" version="1"/>
-              <RepresentedByGroupRef ref="${cs}:Network:1" version="1"/>
+              <OperatorRef ref="${operator}"/>
+              <RepresentedByGroupRef ref="${cs}:Network:1"/>
             </Line>
           </lines>
           <journeyPatterns>
@@ -154,11 +154,11 @@ export function nplanDataset(o = {}) {
               <RouteRef ref="${cs}:Route:7" version="1"/>
               <pointsInSequence>
                 <StopPointInJourneyPattern order="1" version="1" id="${cs}:StopPointInJourneyPattern:7-1">
-                  <ScheduledStopPointRef ref="${cs}:ScheduledStopPoint:1" version="1"/>
-                  <DestinationDisplayRef ref="${cs}:DestinationDisplay:1" version="1"/>
+                  <ScheduledStopPointRef ref="${cs}:ScheduledStopPoint:1"/>
+                  <DestinationDisplayRef ref="${cs}:DestinationDisplay:1"/>
                 </StopPointInJourneyPattern>
                 <StopPointInJourneyPattern order="2" version="1" id="${cs}:StopPointInJourneyPattern:7-2">
-                  <ScheduledStopPointRef ref="${cs}:ScheduledStopPoint:2" version="1"/>
+                  <ScheduledStopPointRef ref="${cs}:ScheduledStopPoint:2"/>
                 </StopPointInJourneyPattern>
               </pointsInSequence>
             </JourneyPattern>
