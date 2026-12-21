@@ -63,6 +63,12 @@ describe('receiptText with the CO₂ block (backlog 110)', () => {
     expect(block[block.indexOf('anCo2Legend') + 1]).toBe('anCo2Source');
   });
 
+  it('the other sources the page names are one more line after the source line', () => {
+    const l = lines(receiptText(r, { title: 'T', periodText: 'P', labels: L, co2: true, co2Sources: 'Andre kilder: Studie (2023)' }));
+    const at = l.indexOf('anCo2Source');
+    expect(l[at + 1]).toBe('Andre kilder: Studie (2023)');
+  });
+
   it('the children table gets a t CO₂ column with the flag, tonnes with one decimal', () => {
     const l = lines(text(true));
     const head = l.findIndex((x) => x.startsWith('anChildrenHead'));

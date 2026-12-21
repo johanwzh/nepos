@@ -15,6 +15,7 @@ import { receipt } from '../core/analysis/receipt.js';
 import { analysisTree, findNode } from '../core/analysis/tree.js';
 import { inMotion, perDate, busiestDate } from '../core/analysis/time.js';
 import { receiptText, int, dec1, clock, pct } from '../core/analysis/text.js';
+import { emissionsReady, factorSources } from '../core/analysis/emissions.js';
 import { buildXlsx } from '../core/xlsx.js';
 import { openNetworkView, closeNetworkView, isNetworkOpen } from './network-view.js';
 
@@ -88,10 +89,19 @@ const exportedRows = () => lineRows().filter((r) => r.exported && !r.damaged);
 const treeOf = () => analysisTree(exportedRows(), { projectName: t('anProject'), unknownAuthority: t('anUnknownAuthority'), unknownOperator: t('anUnknownOperator') });
 
 /** The labels the text export uses. */
-const labels = () => ({ t, mode: modeName, fuel: fuelName, profile: profileName });
+const labels = () => ({ t, mode: modeName, fuel: fuelName, profile: profileName, co2Row: co2RowName });
 const modeName = (/** @type {string} */ m) => (m ? modeLabel(m, getLang()) : t('anUnknownMode'));
 const fuelName = (/** @type {string} */ f) => (f ? t(`fuel_${f}`) : t('anUnknownFuel'));
 const profileName = (/** @type {string} */ p) => (p ? t(`anProfile_${p}`) : t('anUnknownProfile'));
+/** A CO₂ row's name: mode · fuel · size (a zero-emission row has no mode). @param {Receipt['emissions']['rows'][number]} x */
+const co2RowName = (x) => [x.mode ? modeName(x.mode) : '', fuelName(x.fuel), x.size ? t(`anCo2Size_${x.size}`) : ''].filter(Boolean).join(' · ');
+/** The sources of the consumption rows behind the CO₂ rows shown (Miljødirektoratet's own line is always shown): "name (year) · …", or ''. @param {Receipt['emissions']['rows']} rows */
+function otherSources(rows) {
+  /** @type {Set<string>} */
+  const out = new Set();
+  for (const x of rows) for (const row of factorSources(x.factor)) if ('per100km' in row && row.source) out.add(row.year ? `${row.source} (${row.year})` : row.source);
+  return out.size ? `${t('anCo2Sources')}: ${[...out].join(' · ')}` : '';
+}
 
 /** A table: head, rows (unk: grey italic), a Sum row. @param {string[]} head @param {{ cells: string[], unk?: boolean, sum?: boolean, grp?: boolean, id?: string }[]} rows */
 function table(head, rows) {
@@ -108,7 +118,7 @@ function childRows(node) {
 }
 
 /** @param {Receipt} r */
-function blocks(r, /** @type {TreeNode} */ node, /** @type {TripFact[]} */ facts) {
+function blocks(r, /** @type {TreeNode} */ node, /** @type {TripFact[]} */ facts, /** @type {boolean} */ co2On) {
   const p = r.production;
   const scope = block(t('anScopeHead'), t('anScopeNote'), table(['', t('anLines'), t('anTrips'), t('anDepartures'), t('anStops')], [
     ...r.scope.rows.map((x) => ({ cells: [modeName(x.mode), int(x.lines), int(x.trips), int(x.departures), int(x.stops)], unk: !x.mode })),
@@ -129,6 +139,13 @@ function blocks(r, /** @type {TreeNode} */ node, /** @type {TripFact[]} */ facts
     { cells: [t('anSum'), int(r.fuel.sum.departures), int(r.fuel.sum.km), int(r.fuel.sum.hours), int(r.fuel.sum.seatKm)], sum: true },
     { cells: [`  ${t('anOfWhichUnknownKm')}`, int(r.fuel.unknownKm.departures), '—', int(r.fuel.unknownKm.hours), '—'], unk: true }])
     + bar);
+  const em = r.emissions;
+  const co2 = co2On && em.sum.departures + em.missingDepartures > 0
+    ? block(t('anCo2Head'), t('anCo2Note'), table(['', t('anKm'), t('anCo2GPerKm'), t('anCo2Tonnes')], [
+      ...em.rows.map((x) => ({ cells: [co2RowName(x), int(x.km), int(x.gPerKm), dec1(x.kg / 1000)] })),
+      { cells: [t('anCo2Calculated'), int(em.sum.km), '', dec1(em.sum.kg / 1000)], sum: true }])
+      + (em.missingDepartures ? table([t('anCo2NotCalc'), t('anDepartures')], em.missing.map((x) => ({ cells: [`  ${t(`anCo2Why_${x.reason}`)}`, int(x.departures)], unk: true }))) : '')
+      + `<p class="an-note">${esc(t('anCo2Legend'))}</p><p class="an-note">${esc([t('anCo2Source'), otherSources(em.rows)].filter(Boolean).join(' '))}</p>`) : '';
   const lf = r.access.lowFloor, bk = r.access.booked;
   /** A labelled bar of parts, the share of the first one beside it. @param {string} label @param {[string, number][]} parts class, amount */
   const shareBar = (label, parts) => {
@@ -147,10 +164,11 @@ function blocks(r, /** @type {TreeNode} */ node, /** @type {TripFact[]} */ facts
   const over = block(t('anOverHead'), '', overChart(perDate(facts, period)),
     ` <button type="button" class="an-chip an-by${byKm ? '' : ' on'}" data-by="dep">${esc(t('anDepartures'))}</button><button type="button" class="an-chip an-by${byKm ? ' on' : ''}" data-by="km">km</button>`);
   const kids = childRows(node);
-  const children = kids.length ? block(t('anChildrenHead', node.name), t('anChildrenNote'), table(['', t('anDepartures'), t('anKm'), t('anHours')], [
-    ...kids.map((k) => ({ cells: [k.name, int(k.r.production.planned.departures), int(k.r.production.planned.km), int(k.r.production.planned.hours)], unk: k.unknown, id: k.id || undefined })),
-    { cells: [t('anSum'), int(p.planned.departures), int(p.planned.km), int(p.planned.hours)], sum: true }])) : '';
-  return `<div class="an-cols"><div>${scope}${network}${production}</div><div>${fuel}${access}${days}${motion}${over}${children}</div></div>`;
+  const tonnes = (/** @type {Receipt} */ x) => (co2On ? [dec1(x.emissions.sum.kg / 1000)] : []);
+  const children = kids.length ? block(t('anChildrenHead', node.name), t('anChildrenNote'), table(['', t('anDepartures'), t('anKm'), t('anHours'), ...(co2On ? [t('anCo2Tonnes')] : [])], [
+    ...kids.map((k) => ({ cells: [k.name, int(k.r.production.planned.departures), int(k.r.production.planned.km), int(k.r.production.planned.hours), ...tonnes(k.r)], unk: k.unknown, id: k.id || undefined })),
+    { cells: [t('anSum'), int(p.planned.departures), int(p.planned.km), int(p.planned.hours), ...tonnes(r)], sum: true }])) : '';
+  return `<div class="an-cols"><div>${scope}${network}${production}</div><div>${fuel}${co2}${access}${days}${motion}${over}${children}</div></div>`;
 }
 
 /** Trips in motion per 15 minutes, the peak marked. @param {ReturnType<typeof inMotion>} m */
@@ -211,7 +229,7 @@ export function renderAnalysisPage() {
     + `<button type="button" class="an-chip an-all${picking ? '' : ' on'}">${esc(t('anAll'))}</button><button type="button" class="an-chip an-pick${picking ? ' on' : ''}">${esc(t('anPick'))}</button>${pick}`
     + `<button type="button" class="pop-btn an-xlsx">${esc(t('anXlsx'))}</button><button type="button" class="pop-btn an-text">${esc(t('anText'))}</button></div>`
     + `<p class="an-note an-dates">${esc(dates)}</p>`
-    + (r.scope.sum.trips ? blocks(r, node, facts) : `<p class="home-empty an-empty">${esc(t('anNothing'))}</p>`) + '</div></div>';
+    + (r.scope.sum.trips ? blocks(r, node, facts, emissionsReady()) : `<p class="home-empty an-empty">${esc(t('anNothing'))}</p>`) + '</div></div>';
 }
 
 /** The receipt of the node on screen, for the exports. */
@@ -225,9 +243,20 @@ function current() {
 
 async function exportText() {
   const { node, r, periodText } = current();
-  const children = childRows(node).map((k) => ({ name: k.name, departures: k.r.production.planned.departures, km: k.r.production.planned.km, hours: k.r.production.planned.hours }));
-  const text = receiptText(r, { title: node.name, periodText, labels: labels(), children });
+  const children = childRows(node).map((k) => ({ name: k.name, departures: k.r.production.planned.departures, km: k.r.production.planned.km, hours: k.r.production.planned.hours, kg: k.r.emissions.sum.kg }));
+  const text = receiptText(r, { title: node.name, periodText, labels: labels(), children, co2: emissionsReady(), co2Sources: otherSources(r.emissions.rows) });
   try { await navigator.clipboard.writeText(text); showMessage(t('anCopied')); } catch { showMessage(text); }
+}
+
+/** The CO₂ sheet: the rows, the sum, what is left out per reason, then the legend and the sources. @param {Receipt} r @param {(string | number | null)[][]} head */
+function co2Sheet(r, head) {
+  const em = r.emissions, tonnes = (/** @type {number} */ kg) => Math.round(kg / 100) / 10;
+  const others = otherSources(em.rows);
+  return { name: t('anCo2Head'), rows: [...head, ['', t('anKm'), t('anCo2GPerKm'), t('anCo2Tonnes')],
+    ...em.rows.map((x) => [co2RowName(x), Math.round(x.km), Math.round(x.gPerKm), tonnes(x.kg)]),
+    [t('anCo2Calculated'), Math.round(em.sum.km), null, tonnes(em.sum.kg)],
+    ...(em.missingDepartures ? [[], [t('anCo2NotCalc'), t('anDepartures')], ...em.missing.map((x) => [t(`anCo2Why_${x.reason}`), x.departures])] : []),
+    [], [t('anCo2Legend')], [t('anCo2Source')], ...(others ? [[others]] : [])] };
 }
 
 async function exportXlsx() {
@@ -242,6 +271,7 @@ async function exportXlsx() {
     { name: t('anNetworkHead'), rows: [...head, ['', t('anRouted'), t('anKm'), t('anUnknown')], ...r.network.groups.map((g) => [profileName(g.profile), g.routed.stretches, Math.round(g.routed.km), g.unknown]), [t('anSumKnown'), r.network.sum.stretches, Math.round(r.network.sum.km), null]] },
     { name: t('anProdHead'), rows: [...head, ['', t('anPlanned'), t('anDone'), t('anRemaining')], ...(/** @type {[string, (x: import('../core/analysis/receipt.js').Prod) => number][]} */ ([[t('anDepartures'), (x) => x.departures], [t('anHours'), (x) => x.hours], [t('anKmKnown'), (x) => x.km], [t('anUnknownKmDeps'), (x) => x.unknownKmDepartures]])).map(([n, f]) => [n, Math.round(f(p.planned)), Math.round(f(p.done)), Math.round(f(p.remaining))]), [t('anAvgSpeed'), p.avgKmh == null ? null : Math.round(p.avgKmh * 10) / 10]] },
     { name: t('anFuelHead'), rows: [...head, ['', t('anDepartures'), t('anKm'), t('anHours'), t('anSeatKm')], ...r.fuel.rows.map((x) => [fuelName(x.fuel), x.departures, Math.round(x.km), Math.round(x.hours), x.seatKm == null ? null : Math.round(x.seatKm)]), [t('anSum'), r.fuel.sum.departures, Math.round(r.fuel.sum.km), Math.round(r.fuel.sum.hours), Math.round(r.fuel.sum.seatKm)], [t('anOfWhichUnknownKm'), r.fuel.unknownKm.departures, null, Math.round(r.fuel.unknownKm.hours), null]] },
+    ...(emissionsReady() && r.emissions.sum.departures + r.emissions.missingDepartures > 0 ? [co2Sheet(r, head)] : []),
     { name: t('anAccessHead'), rows: [...head, ['', t('anAccYes'), t('anAccNo'), t('anAccUnknown')], [t('anLowFloor'), Math.round(r.access.lowFloor.yes), Math.round(r.access.lowFloor.no), Math.round(r.access.lowFloor.unknown)], [t('anBooking'), r.access.booked.yes, r.access.booked.no, null]] },
     { name: t('anDayHead'), rows: [...head, ['', t('anDates'), t('anDepartures'), t('anHours'), t('anFirstLast')], ...r.dayTypes.map((d) => [t(`anDay_${d.type}`), d.dates, Math.round(d.departures), Math.round(d.hours), d.first == null ? null : `${clock(d.first)} – ${clock(d.last)}`])] },
     { name: t('anOverHead'), rows: [...head, [t('anDate'), t('anDepartures'), t('anKm')], ...perDate(factsFor(node.lines), period).map((d) => [dateText(d.date), d.departures, Math.round(d.km)])] },

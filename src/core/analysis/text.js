@@ -31,11 +31,11 @@ function table(head, rows) {
 
 /**
  * @param {Receipt} r
- * @param {{ title: string, periodText: string, labels: Labels, children?: { name: string, departures: number, km: number, hours: number, kg?: number }[], co2?: boolean }} opts
+ * @param {{ title: string, periodText: string, labels: Labels, children?: { name: string, departures: number, km: number, hours: number, kg?: number }[], co2?: boolean, co2Sources?: string }} opts
  *   co2: the CO₂ estimate is on (the factor table has numbers): the block, and a column in the children table
  * @returns {string}
  */
-export function receiptText(r, { title, periodText, labels: L, children = [], co2 = false }) {
+export function receiptText(r, { title, periodText, labels: L, children = [], co2 = false, co2Sources = '' }) {
   const t = L.t;
   const km = (/** @type {number | null} */ n) => (n == null ? '—' : int(n));
   const p = r.production;
@@ -46,7 +46,7 @@ export function receiptText(r, { title, periodText, labels: L, children = [], co
       ...em.rows.map((x) => [(L.co2Row ?? ((row) => row.factor))(x), int(x.km), int(x.gPerKm), dec1(x.kg / 1000)]),
       [t('anCo2Calculated'), int(em.sum.km), '', dec1(em.sum.kg / 1000)]]),
     ...(em.missingDepartures ? [table([t('anCo2NotCalc'), t('anDepartures')], em.missing.map((x) => [`  ${t(`anCo2Why_${x.reason}`)}`, int(x.departures)]))] : []),
-    `${t('anCo2Legend')}\n${t('anCo2Source')}`].join('\n\n')]] : [];
+    [t('anCo2Legend'), t('anCo2Source'), ...(co2Sources ? [co2Sources] : [])].join('\n')].join('\n\n')]] : [];
   const blocks = [
     [t('anScopeHead'), table(['', t('anLines'), t('anTrips'), t('anDepartures'), t('anStops')], [
       ...r.scope.rows.map((x) => [L.mode(x.mode), int(x.lines), int(x.trips), int(x.departures), int(x.stops)]),
