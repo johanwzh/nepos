@@ -14,6 +14,8 @@ export const CALENDARS_FILE = 'data/calendars.json';
 export const ROUTES_DIR = 'data/routes';
 export const BACKUPS_DIR = 'data/backups';
 export const LINKS_DIR = 'data/links'; // routed links, one file per line (2.6)
+export const EXTERNAL_DIR = 'data/external'; // external NeTEx datasets, one zip each (backlog 163)
+export const EXTERNAL_FILE = 'data/external-datasets.json'; // which of them are exported
 export const CACHE_DIR = 'cache'; // downloads Nepos can fetch again; can be deleted at any time
 /** A routing tile set's cache (routing for all modes, 2026-11-01: one folder per set; road stays where it was). @param {string} set */
 export const routingCacheDir = (set) => `cache/routing/${set}`;
