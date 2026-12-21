@@ -3,8 +3,9 @@
 
 /** @typedef {import('./receipt.js').Receipt} Receipt */
 /**
- * t: a UI string by key; mode, fuel, profile: a row's name ('' is Ukjent).
- * @typedef {{ t: (key: string) => string, mode: (m: string) => string, fuel: (f: string) => string, profile: (p: string) => string }} Labels
+ * t: a UI string by key; mode, fuel, profile: a row's name ('' is Ukjent); co2Row: the name of a CO₂ row (backlog 110).
+ * @typedef {{ t: (key: string) => string, mode: (m: string) => string, fuel: (f: string) => string, profile: (p: string) => string,
+ *   co2Row?: (row: Receipt['emissions']['rows'][number]) => string }} Labels
  */
 
 /** A whole number with thousands spaced (131 200). @param {number} n */
@@ -30,14 +31,22 @@ function table(head, rows) {
 
 /**
  * @param {Receipt} r
- * @param {{ title: string, periodText: string, labels: Labels, children?: { name: string, departures: number, km: number, hours: number }[] }} opts
+ * @param {{ title: string, periodText: string, labels: Labels, children?: { name: string, departures: number, km: number, hours: number, kg?: number }[], co2?: boolean }} opts
+ *   co2: the CO₂ estimate is on (the factor table has numbers): the block, and a column in the children table
  * @returns {string}
  */
-export function receiptText(r, { title, periodText, labels: L, children = [] }) {
+export function receiptText(r, { title, periodText, labels: L, children = [], co2 = false }) {
   const t = L.t;
   const km = (/** @type {number | null} */ n) => (n == null ? '—' : int(n));
   const p = r.production;
   const lf = r.access.lowFloor, bk = r.access.booked;
+  const em = r.emissions;
+  const co2Block = co2 && em.sum.departures + em.missingDepartures > 0 ? [[`${t('anCo2Head')} (${t('anCo2Note')})`, [
+    table(['', t('anKm'), t('anCo2GPerKm'), t('anCo2Tonnes')], [
+      ...em.rows.map((x) => [(L.co2Row ?? ((row) => row.factor))(x), int(x.km), int(x.gPerKm), dec1(x.kg / 1000)]),
+      [t('anCo2Calculated'), int(em.sum.km), '', dec1(em.sum.kg / 1000)]]),
+    ...(em.missingDepartures ? [table([t('anCo2NotCalc'), t('anDepartures')], em.missing.map((x) => [`  ${t(`anCo2Why_${x.reason}`)}`, int(x.departures)]))] : []),
+    `${t('anCo2Legend')}\n${t('anCo2Source')}`].join('\n\n')]] : [];
   const blocks = [
     [t('anScopeHead'), table(['', t('anLines'), t('anTrips'), t('anDepartures'), t('anStops')], [
       ...r.scope.rows.map((x) => [L.mode(x.mode), int(x.lines), int(x.trips), int(x.departures), int(x.stops)]),
@@ -55,6 +64,7 @@ export function receiptText(r, { title, periodText, labels: L, children = [] }) 
       ...r.fuel.rows.map((x) => [L.fuel(x.fuel), int(x.departures), int(x.km), int(x.hours), km(x.seatKm)]),
       [t('anSum'), int(r.fuel.sum.departures), int(r.fuel.sum.km), int(r.fuel.sum.hours), int(r.fuel.sum.seatKm)],
       [`  ${t('anOfWhichUnknownKm')}`, int(r.fuel.unknownKm.departures), '—', int(r.fuel.unknownKm.hours), '—']])}`],
+    ...co2Block,
     [t('anAccessHead'), table(['', t('anAccYes'), t('anAccNo'), t('anAccUnknown'), t('anAccShare')], [
       [t('anLowFloor'), int(lf.yes), int(lf.no), int(lf.unknown), pct(lf.yes, lf.yes + lf.no + lf.unknown)],
       [t('anBooking'), int(bk.yes), int(bk.no), '—', pct(bk.yes, bk.yes + bk.no)]])],
@@ -62,9 +72,10 @@ export function receiptText(r, { title, periodText, labels: L, children = [] }) 
       r.dayTypes.map((d) => [t(`anDay_${d.type}`), int(d.dates), int(d.departures), int(d.hours), d.first == null ? '—' : `${clock(d.first)} – ${clock(d.last)}`]))],
   ];
   if (children.length) {
-    blocks.push([t('anChildrenHead'), table(['', t('anDepartures'), t('anKm'), t('anHours')], [
-      ...children.map((c) => [c.name, int(c.departures), int(c.km), int(c.hours)]),
-      [t('anSum'), int(children.reduce((n, c) => n + c.departures, 0)), int(children.reduce((n, c) => n + c.km, 0)), int(children.reduce((n, c) => n + c.hours, 0))]])]);
+    const tonnes = (/** @type {number | undefined} */ kg) => dec1((kg ?? 0) / 1000);
+    blocks.push([t('anChildrenHead'), table(['', t('anDepartures'), t('anKm'), t('anHours'), ...(co2 ? [t('anCo2Tonnes')] : [])], [
+      ...children.map((c) => [c.name, int(c.departures), int(c.km), int(c.hours), ...(co2 ? [tonnes(c.kg)] : [])]),
+      [t('anSum'), int(children.reduce((n, c) => n + c.departures, 0)), int(children.reduce((n, c) => n + c.km, 0)), int(children.reduce((n, c) => n + c.hours, 0)), ...(co2 ? [tonnes(children.reduce((n, c) => n + (c.kg ?? 0), 0))] : [])]])]);
   }
   return `${title}\n${periodText}\n\n${blocks.map(([h, body]) => `${h}\n${body}`).join('\n\n')}\n`;
 }
