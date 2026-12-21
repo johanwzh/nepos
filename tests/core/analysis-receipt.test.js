@@ -10,7 +10,7 @@ function daysFrom(/** @type {string} */ from, /** @type {number} */ n) {
 }
 /** @param {Partial<import('../../src/core/analysis/facts.js').TripFact>} o @returns {import('../../src/core/analysis/facts.js').TripFact} */
 const fact = (o = {}) => ({ line: 'L1', mode: 'bus', profile: 'bus', days: daysFrom('20260105', 1), start: 420, end: 450, runMin: 30,
-  calls: [], legs: [{ key: 'A|B|bus', km: 12 }], km: 12, stopPlaces: ['SP:A', 'SP:B'], fuel: 'diesel', seats: 50, lowFloor: false, booked: false, ...o });
+  calls: [], legs: [{ key: 'A|B|bus', km: 12 }], km: 12, stopPlaces: ['SP:A', 'SP:B'], fuel: 'diesel', seats: 50, lowFloor: false, booked: false, co2: { g: null, gPerKm: null, factor: '', missing: 'factor' }, ...o });
 const ALL = { period: null, today: '20250101' };
 
 describe('the receipt', () => {

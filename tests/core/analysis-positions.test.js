@@ -6,7 +6,7 @@ import { tripsAt } from '../../src/core/analysis/positions.js';
 /** @param {Partial<import('../../src/core/analysis/facts.js').TripFact>} o @returns {import('../../src/core/analysis/facts.js').TripFact} */
 const fact = (o = {}) => ({ line: 'L1', mode: 'bus', profile: 'bus', days: ['20260105'], start: 600, end: 620, runMin: 20,
   calls: [{ stopId: 'A', arr: 600, dep: 600 }, { stopId: 'B', arr: 610, dep: 612 }, { stopId: 'C', arr: 620, dep: 620 }],
-  legs: [{ key: 'A|B|bus', km: 2 }, { key: 'B|C|bus', km: null }], km: null, stopPlaces: [], fuel: '', seats: null, lowFloor: false, booked: false, ...o });
+  legs: [{ key: 'A|B|bus', km: 2 }, { key: 'B|C|bus', km: null }], km: null, stopPlaces: [], fuel: '', seats: null, lowFloor: false, booked: false, co2: { g: null, gPerKm: null, factor: '', missing: 'factor' }, ...o });
 // A at (10, 60); B 1 km east then 1 km north (an L); C further north
 const A = [10, 60], CORNER = [10 + 1 / (111.32 * Math.cos((60 * Math.PI) / 180)), 60], B = [CORNER[0], 60 + 1 / 111.2], C = [CORNER[0], 60 + 3 / 111.2];
 /** @type {Record<string, number[]>} */ const POS = { A, B, C };

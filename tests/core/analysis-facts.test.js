@@ -100,3 +100,39 @@ describe('km per trip by its vehicle group (backlog 93)', () => {
     expect(plain.km).toBe(3.5);
   });
 });
+
+describe('CO₂ per trip (backlog 110)', () => {
+  const src = { source: 'S', url: 'https://example.test', year: 2024, retrieved: '2026-12-21' };
+  /** A small filled table, not the shipped one: 40 l/100 km × 2.5 kg/l = 1000 g/km for a standard bus. */
+  const co2Tables = {
+    fuel: [{ fuel: 'diesel', unit: /** @type {const} */ ('l'), kgCo2PerUnit: 2.5, ...src }],
+    consumption: [{ mode: 'bus', fuel: 'diesel', size: /** @type {const} */ ('standard'), per100km: 40, unit: /** @type {const} */ ('l'), ...src }],
+  };
+  const veh = (/** @type {any} */ o = {}) => ({ id: 'v', name: 'D1', colour: '', shortCode: '', transportMode: 'bus', fuelType: 'diesel', lowFloor: true, seats: 50, length: null, width: null, height: null, ...o });
+  const withCo2 = (/** @type {any} */ rs, /** @type {any} */ vehicles, /** @type {any} */ tables = co2Tables) => lineFacts('L1', rs, { calendars: CAL, quayInfo: QUAYS, links: Object.fromEntries([link(1, 2, 1000), link(2, 3, 2500)]), vehicles, co2Tables: tables });
+  const run = () => line([trip(['0700', '0710', '0720'], { vehicle: 'D1' })]);
+
+  it('a routed bus trip with a diesel vehicle of 50 seats: the standard bus factor, km × g/km', () => {
+    const [f] = withCo2(run(), [veh()]);
+    expect(f.co2).toEqual({ g: 3500, gPerKm: 1000, factor: 'bus|diesel|standard', missing: null });
+  });
+  it('no vehicle on the trip is "vehicle"; an unrouted trip is "km" (and km wins)', () => {
+    expect(withCo2(line([trip(['0700', '0710', '0720'])]), [veh()])[0].co2).toMatchObject({ g: null, missing: 'vehicle' });
+    expect(withCo2(run(), [])[0].co2.missing).toBe('vehicle'); // the column names a vehicle that is not in the list
+    const unrouted = lineFacts('L1', run(), { calendars: CAL, quayInfo: QUAYS, links: {}, vehicles: [veh()], co2Tables });
+    expect(unrouted[0].co2.missing).toBe('km');
+    expect(lineFacts('L1', line([trip(['0700', '0710', '0720'])]), { calendars: CAL, quayInfo: QUAYS, links: {}, vehicles: [], co2Tables })[0].co2.missing).toBe('km');
+  });
+  it('a vehicle without a mode on a bus line uses the line\'s mode; a vehicle without fuel or seats says so', () => {
+    expect(withCo2(run(), [veh({ transportMode: '' })])[0].co2.factor).toBe('bus|diesel|standard');
+    expect(withCo2(run(), [veh({ fuelType: '' })])[0].co2.missing).toBe('fuel');
+    expect(withCo2(run(), [veh({ seats: null })])[0].co2.missing).toBe('seats');
+  });
+  it('a battery vehicle is 0 g, whatever the tables hold', () => {
+    expect(withCo2(run(), [veh({ fuelType: 'battery', seats: null })], { fuel: [], consumption: [] })[0].co2).toEqual({ g: 0, gPerKm: 0, factor: 'zero|battery', missing: null });
+  });
+  it('with the shipped tables a diesel bus trip is "factor": the consumption figures are still to fill', () => {
+    const [f] = lineFacts('L1', run(), { calendars: CAL, quayInfo: QUAYS, links: Object.fromEntries([link(1, 2, 1000), link(2, 3, 2500)]), vehicles: [veh()] });
+    expect(f.co2).toEqual({ g: null, gPerKm: null, factor: '', missing: 'factor' });
+  });
+});

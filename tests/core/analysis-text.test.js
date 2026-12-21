@@ -5,7 +5,7 @@ import { receipt } from '../../src/core/analysis/receipt.js';
 
 /** @param {Partial<import('../../src/core/analysis/facts.js').TripFact>} o @returns {import('../../src/core/analysis/facts.js').TripFact} */
 const fact = (o = {}) => ({ line: 'L1', mode: 'bus', profile: 'bus', days: ['20260105', '20260106'], start: 420, end: 450, runMin: 30,
-  calls: [], legs: [{ key: 'A|B|bus', km: 12 }], km: 12, stopPlaces: ['A', 'B'], fuel: 'diesel', seats: 50, lowFloor: false, booked: false, ...o });
+  calls: [], legs: [{ key: 'A|B|bus', km: 12 }], km: 12, stopPlaces: ['A', 'B'], fuel: 'diesel', seats: 50, lowFloor: false, booked: false, co2: { g: null, gPerKm: null, factor: '', missing: 'factor' }, ...o });
 const labels = { t: (/** @type {string} */ k) => k, mode: (/** @type {string} */ m) => m || 'Ukjent', fuel: (/** @type {string} */ f) => f || 'Ukjent', profile: (/** @type {string} */ p) => p || 'Ukjent' };
 
 describe('receiptText', () => {

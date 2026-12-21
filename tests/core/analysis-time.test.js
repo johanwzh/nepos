@@ -4,7 +4,7 @@ import { inMotion, perDate, busiestDate } from '../../src/core/analysis/time.js'
 
 /** @param {Partial<import('../../src/core/analysis/facts.js').TripFact>} o @returns {import('../../src/core/analysis/facts.js').TripFact} */
 const fact = (o = {}) => ({ line: 'L1', mode: 'bus', profile: 'bus', days: ['20260105'], start: 430, end: 460, runMin: 30,
-  calls: [], legs: [], km: 10, stopPlaces: [], fuel: '', seats: null, lowFloor: false, booked: false, ...o });
+  calls: [], legs: [], km: 10, stopPlaces: [], fuel: '', seats: null, lowFloor: false, booked: false, co2: { g: null, gPerKm: null, factor: '', missing: 'factor' }, ...o });
 
 describe('trips in motion', () => {
   it('a trip running 07:10–07:40 is in motion in the 07:00, 07:15 and 07:30 slots; the peak names its slot', () => {
