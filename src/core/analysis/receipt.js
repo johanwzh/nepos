@@ -3,6 +3,7 @@
 // with none is left out everywhere, Linjer included.
 import { norwegianHolidays } from '../holidays.js';
 import { weekdayOf } from '../calendars.js';
+import { CO2_REASONS, parseFactor } from './emissions.js';
 
 /** @typedef {import('./facts.js').TripFact} TripFact */
 /** @typedef {{ departures: number, hours: number, km: number, unknownKmDepartures: number }} Prod */
@@ -16,7 +17,10 @@ import { weekdayOf } from '../calendars.js';
  *   fuel: { rows: { fuel: string, departures: number, hours: number, km: number, seatKm: number | null }[], sum: { departures: number, hours: number, km: number, seatKm: number },
  *           unknownKm: { departures: number, hours: number } },
  *   access: { lowFloor: { yes: number, no: number, unknown: number }, booked: { yes: number, no: number } },
- *   dayTypes: { type: DayType, dates: number, departures: number, hours: number, first: number | null, last: number | null }[] }} Receipt
+ *   dayTypes: { type: DayType, dates: number, departures: number, hours: number, first: number | null, last: number | null }[],
+ *   emissions: { rows: { factor: string, mode: string, fuel: string, size: import('./emissions.js').SizeClass | null, departures: number, km: number, gPerKm: number, kg: number }[],
+ *     sum: { departures: number, km: number, kg: number }, missing: { reason: import('./emissions.js').Co2Reason, departures: number }[], missingDepartures: number } }} Receipt
+ * emissions (backlog 110): tailpipe CO₂ of the trips that could be calculated, and the departures left out per reason
  */
 
 /** The fact's days inside the period. @param {TripFact} fact @param {Period} period @returns {string[]} */
@@ -59,6 +63,8 @@ export function receipt(facts, { period, today }) {
   const types = { weekday: { dates: new Set(), departures: 0, hours: 0, first: null, last: null }, saturday: { dates: new Set(), departures: 0, hours: 0, first: null, last: null },
     sunday: { dates: new Set(), departures: 0, hours: 0, first: null, last: null }, holiday: { dates: new Set(), departures: 0, hours: 0, first: null, last: null } };
   /** @type {Set<string>} */ const allStops = new Set();
+  /** @type {Map<string, { factor: string, mode: string, fuel: string, size: import('./emissions.js').SizeClass | null, departures: number, km: number, gPerKm: number, kg: number }>} */ const co2Rows = new Map();
+  /** @type {Map<string, number>} */ const co2Missing = new Map();
 
   /** @type {Map<string, DayType>} each date's day type once, however many trips run on it (final review I3) */
   const typeOf = new Map();
@@ -89,6 +95,12 @@ export function receipt(facts, { period, today }) {
     } else { unknownKm.departures += n; unknownKm.hours += n * h; }
     fuels.set(f.fuel, fu);
     booked[f.booked ? 'yes' : 'no'] += n;
+    const c = f.co2; // a fact built by hand may have none
+    if (c && c.missing == null && c.g != null && c.gPerKm != null) {
+      const row = co2Rows.get(c.factor) ?? { factor: c.factor, ...parseFactor(c.factor), departures: 0, km: 0, gPerKm: c.gPerKm, kg: 0 };
+      row.departures += n; row.km += n * (f.km ?? 0); row.kg += (n * c.g) / 1000;
+      co2Rows.set(c.factor, row);
+    } else co2Missing.set(c?.missing ?? 'factor', (co2Missing.get(c?.missing ?? 'factor') ?? 0) + n);
     for (const d of days) {
       const t = types[dayType(d)];
       t.dates.add(d); t.departures++; t.hours += h;
@@ -103,6 +115,8 @@ export function receipt(facts, { period, today }) {
     return { profile: g.profile, routed: { stretches: known.length, km: known.reduce((a, b) => a + /** @type {number} */ (b), 0) }, unknown: g.keys.size - known.length };
   }).sort((a, b) => (a.profile === '' ? 1 : 0) - (b.profile === '' ? 1 : 0) || (b.routed.stretches + b.unknown) - (a.routed.stretches + a.unknown));
   const fuelRows = ordered([...fuels.entries()]);
+  const emRows = [...co2Rows.values()].sort((a, b) => b.kg - a.kg);
+  const emMissing = CO2_REASONS.filter((reason) => co2Missing.get(reason)).map((reason) => ({ reason, departures: co2Missing.get(reason) ?? 0 }));
   return {
     dates: { first: dates[0] ?? '', last: dates[dates.length - 1] ?? '', count: dates.length },
     scope: {
@@ -117,6 +131,11 @@ export function receipt(facts, { period, today }) {
       unknownKm,
     },
     access: { lowFloor, booked },
+    emissions: {
+      rows: emRows,
+      sum: { departures: emRows.reduce((n, x) => n + x.departures, 0), km: emRows.reduce((n, x) => n + x.km, 0), kg: emRows.reduce((n, x) => n + x.kg, 0) },
+      missing: emMissing, missingDepartures: emMissing.reduce((n, x) => n + x.departures, 0),
+    },
     dayTypes: /** @type {DayType[]} */ (['weekday', 'saturday', 'sunday', 'holiday']).map((type) => {
       const t = types[type], n = t.dates.size;
       return { type, dates: n, departures: n ? t.departures / n : 0, hours: n ? t.hours / n : 0, first: t.first, last: t.last };

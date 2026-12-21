@@ -114,3 +114,49 @@ describe('the receipt', () => {
     expect(empty).toEqual({ type: 'sunday', dates: 0, departures: 0, hours: 0, first: null, last: null });
   });
 });
+
+describe('the receipt adds up the CO₂ (backlog 110)', () => {
+  /** @param {number} g @param {string} [factor] @param {number} [gPerKm] */
+  const calc = (g, factor = 'bus|diesel|standard', gPerKm = 1000) => ({ g, gPerKm, factor, missing: /** @type {null} */ (null) });
+  const no = (/** @type {import('../../src/core/analysis/emissions.js').Co2Reason} */ missing) => ({ g: null, gPerKm: null, factor: '', missing });
+
+  it('two calculated trips with the same factor are one row: departures, km, kg', () => {
+    const r = receipt([fact({ days: daysFrom('20260105', 10), co2: calc(12000) }), fact({ line: 'L2', days: daysFrom('20260105', 5), km: 6, co2: calc(6000) })], ALL);
+    expect(r.emissions.rows).toEqual([{ factor: 'bus|diesel|standard', mode: 'bus', fuel: 'diesel', size: 'standard', departures: 15, km: 150, gPerKm: 1000, kg: 150 }]);
+    expect(r.emissions.sum).toEqual({ departures: 15, km: 150, kg: 150 });
+    expect(r.emissions.missing).toEqual([]);
+    expect(r.emissions.missingDepartures).toBe(0);
+  });
+
+  it('rows by kg, most first; a zero factor is a row without a mode', () => {
+    const r = receipt([fact({ days: daysFrom('20260105', 2), co2: calc(12000) }), fact({ days: daysFrom('20260105', 9), fuel: 'battery', co2: calc(0, 'zero|battery', 0) }),
+      fact({ days: daysFrom('20260105', 4), mode: 'taxi', fuel: 'petrol', co2: calc(2000, 'taxi|petrol', 160) })], ALL);
+    expect(r.emissions.rows.map((x) => [x.factor, x.mode, x.fuel, x.size, x.kg])).toEqual([['bus|diesel|standard', 'bus', 'diesel', 'standard', 24], ['taxi|petrol', 'taxi', 'petrol', null, 8], ['zero|battery', '', 'battery', null, 0]]);
+  });
+
+  it('a trip that is not calculated counts only under its reason, never in the sum; the reasons come in a fixed order', () => {
+    const r = receipt([fact({ days: daysFrom('20260105', 3), co2: calc(12000) }), fact({ days: daysFrom('20260105', 4), co2: no('seats') }),
+      fact({ days: daysFrom('20260105', 2), co2: no('km'), km: null, legs: [{ key: 'A|B|bus', km: null }] }), fact({ days: daysFrom('20260105', 5), co2: no('seats') })], ALL);
+    expect(r.emissions.sum).toEqual({ departures: 3, km: 36, kg: 36 });
+    expect(r.emissions.missing).toEqual([{ reason: 'km', departures: 2 }, { reason: 'seats', departures: 9 }]);
+    expect(r.emissions.missingDepartures).toBe(11);
+  });
+
+  it('a trip with no day in the period counts nowhere', () => {
+    const r = receipt([fact({ days: daysFrom('20260105', 3), co2: calc(12000) }), fact({ line: 'L2', days: daysFrom('20260301', 3), co2: no('vehicle') })], { period: { from: '20260101', to: '20260131' }, today: '20250101' });
+    expect(r.emissions.sum.departures).toBe(3);
+    expect(r.emissions.missing).toEqual([]);
+  });
+
+  it('calculated plus not calculated departures are the scope\'s departures', () => {
+    const r = receipt([fact({ days: daysFrom('20260105', 7), co2: calc(12000) }), fact({ days: daysFrom('20260105', 4), co2: no('factor') }), fact({ days: daysFrom('20260105', 1), co2: no('mode') })], ALL);
+    expect(r.emissions.sum.departures + r.emissions.missingDepartures).toBe(r.scope.sum.departures);
+    expect(r.scope.sum.departures).toBe(12);
+  });
+
+  it('a fact without a co2 (built by hand) is "factor", not a crash', () => {
+    const f = fact({ days: daysFrom('20260105', 2) });
+    delete (/** @type {any} */ (f)).co2;
+    expect(receipt([f], ALL).emissions.missing).toEqual([{ reason: 'factor', departures: 2 }]);
+  });
+});
