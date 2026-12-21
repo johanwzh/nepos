@@ -69,7 +69,9 @@ again. At release only the date goes into the changelog heading — check the ve
       and against the project (every trip of every table, interval trips included: stops, times, day offsets, notes,
       operating days, interchanges) and its routed links (2.6, from `data/links/`: each ServiceLink starts and ends
       within 300 m of its stops (a far stop, spec §5), its Distance is the saved one, a pattern's links follow its stops; PRT keeps at least
-      one routed bus line). It warns when a route file was saved after the export (re-export first). Must end
+      one routed bus line). It warns when a route file was saved after the export (re-export first). With external
+      datasets in `data/external/` (backlog 163) it also checks that each exported dataset's shared items are in the shared
+      file once and unchanged and its line files are carried as they are (upgraded to 1.16), and prints an `External:` line. Must end
       with "No errors". A feature that changes the export adds its check to `tools/probe-export/checks.js` (with a test
       in `tests/tools/probe-export.test.js`). The test project is **PRT**
       (kept in the dev workspace's `data-dev/PRT`, every feature).
