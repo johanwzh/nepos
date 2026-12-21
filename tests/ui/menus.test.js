@@ -50,7 +50,7 @@ describe('menu bar', () => {
     expect(document.querySelector('.mb-menu[data-menu="1"]')?.textContent).toBe('Rediger');
     expect(items()).toEqual(['Ny linje', 'Ny kalender', 'Lagre', 'Lagre alle endringer', 'Forkast alle endringer']);
     openMenu(2);
-    expect(items()).toEqual(['Språk', 'Lys/mørk', 'Fargetema', 'Vis stoppenes privatkode', 'Automatisk ruting (Oppdater alle i Ruting)']);
+    expect(items()).toEqual(['Språk', 'Lys/mørk', 'Fargetema', 'Vis stoppenes privatkode', 'Automatisk ruting']);
     openMenu(3);
     expect(items()).toEqual(['Hurtigtaster', 'Brukerveiledning', 'Levering til Entur', 'Versjonshistorikk', 'GitHub']);
   });
@@ -68,7 +68,7 @@ describe('menu bar', () => {
     openMenu(0);
     openMenu(2);
     const was = !!app.settings.autoRoute;
-    item('Automatisk ruting (Oppdater alle i Ruting)').click();
+    item('Automatisk ruting').click();
     expect(app.settings.autoRoute).toBe(!was);
     app.settings.autoRoute = was;
   });

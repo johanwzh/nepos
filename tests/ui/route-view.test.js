@@ -259,31 +259,34 @@ describe('the routing view', () => {
     expect(thumbs()[0].classList.contains('rv-green')).toBe(true);
   });
 
-  it('Discard drops the proposal and writes nothing', async () => {
+  it('Reject drops the proposal and writes nothing', async () => {
     await open();
     thumbs()[0].click();
     await settle();
     /** @type {HTMLButtonElement} */ (btn('.rv-route')).click();
     await settle();
-    /** @type {HTMLButtonElement} */ (btn('.rv-discard')).click();
+    /** @type {HTMLButtonElement} */ (btn('.rv-reject')).click();
     await settle();
     expect(session.discard).toHaveBeenCalledWith('A');
     expect(btn('.rv-accept')).toBeNull();
     expect(await readText(fs, 'data/links/50.json')).toBeNull();
   });
 
-  it('Keep on an orange pattern writes it reviewed; it turns green', async () => {
+  it('Reject on an orange pattern writes nothing; it stays orange (the old Keep as it is has gone, 2026-12-21)', async () => {
     await open();
     thumbs()[1].click();
     await settle();
-    /** @type {HTMLButtonElement} */ (btn('.rv-keep')).click();
+    expect(btn('.rv-keep')).toBeNull();
+    /** @type {HTMLButtonElement} */ (btn('.rv-route')).click();
     await settle();
-    expect(session.keep).toHaveBeenCalledWith('B');
-    expect(await readText(fs, 'data/links/50.json')).not.toBeNull();
-    expect(thumbs()[1].classList.contains('rv-green')).toBe(true);
+    /** @type {HTMLButtonElement} */ (btn('.rv-reject')).click();
+    await settle();
+    expect(session.keep).not.toHaveBeenCalled();
+    expect(await readText(fs, 'data/links/50.json')).toBeNull();
+    expect(thumbs()[1].classList.contains('rv-orange')).toBe(true);
   });
 
-  it('an imported route is drawn as a leg to check, says so, and Keep turns it into a routed one', async () => {
+  it('an imported route is drawn as a leg to check and says so', async () => {
     session.file().links[K13] = link(K13, { status: 'imported' });
     await open();
     expect(thumbs()[1].classList.contains('rv-orange')).toBe(true);
@@ -292,37 +295,7 @@ describe('the routing view', () => {
     // orange on the map (stale), not red and straight like a leg without a route
     expect(drawn.links.find((l) => l.key === K13)?.state).toBe('stale');
     expect(q('.rv-check')?.textContent).toContain('Importert');
-    expect(btn('.rv-keep')).not.toBeNull();
-    /** @type {HTMLButtonElement} */ (btn('.rv-keep')).click();
-    await settle();
-    expect(session.keep).toHaveBeenCalledWith('B');
-    expect(JSON.parse(/** @type {string} */ (await readText(fs, 'data/links/50.json'))).links[K13].status).toBe('OK');
-    expect(thumbs()[1].classList.contains('rv-green')).toBe(true);
-    expect(btn('.rv-keep')).toBeNull();
-  });
-
-  it('Keep on an imported route then has the session check the vehicle limits', async () => {
-    session.file().links[K13] = link(K13, { status: 'imported' });
-    await open();
-    thumbs()[1].click();
-    await settle();
-    const before = session.checkLimits.mock.calls.length;
-    /** @type {HTMLButtonElement} */ (btn('.rv-keep')).click();
-    await settle();
-    expect(session.checkLimits.mock.calls.length).toBe(before + 1);
-  });
-
-  it('Keep on an imported route whose stop has also moved (it shows as moved) still has the limits checked', async () => {
-    session.file().links[K13] = link(K13, { status: 'imported' });
-    const real = session.states;
-    session.states = () => real().map((st) => ({ ...st, legs: st.legs.map((l) => (l.key === K13 ? { ...l, state: 'moved' } : l)) }));
-    await open();
-    thumbs()[1].click();
-    await settle();
-    const before = session.checkLimits.mock.calls.length;
-    /** @type {HTMLButtonElement} */ (btn('.rv-keep')).click();
-    await settle();
-    expect(session.checkLimits.mock.calls.length).toBe(before + 1);
+    expect(q('.rv-check')?.textContent).toContain('til du ruter den på nytt');
   });
 
   it('an imported route has no driving time: the leg, the pattern and the comparison show km without "0 min"', async () => {
@@ -347,17 +320,6 @@ describe('the routing view', () => {
     expect(rows.textContent).toContain('1,2 → 1,5 km, 2 min fra første til siste stopp');
   });
 
-  it('Keep on a moved stop does not run the limits check (nothing was imported)', async () => {
-    await open();
-    thumbs()[1].click();
-    await settle();
-    const before = session.checkLimits.mock.calls.length;
-    /** @type {HTMLButtonElement} */ (btn('.rv-keep')).click();
-    await settle();
-    expect(session.keep).toHaveBeenCalledWith('B');
-    expect(session.checkLimits.mock.calls.length).toBe(before);
-  });
-
   it('leaving or switching pattern with a proposal asks first; No stays, and leaving writes nothing (Review Focus 2)', async () => {
     await open();
     thumbs()[0].click();
@@ -367,14 +329,14 @@ describe('the routing view', () => {
     window.confirm = vi.fn(() => false);
     thumbs()[1].click();
     await settle();
-    expect(window.confirm).toHaveBeenCalledWith('Bytte uten å godta rutingen?');
+    expect(window.confirm).toHaveBeenCalledWith('Bytte uten å beholde rutingen?');
     expect(thumbs()[0].classList.contains('on')).toBe(true);
-    /** @type {HTMLButtonElement} */ (btn('.rv-close')).click();
+    setTool('');
     await settle();
-    expect(window.confirm).toHaveBeenLastCalledWith('Gå ut uten å godta rutingen?');
+    expect(window.confirm).toHaveBeenLastCalledWith('Gå ut uten å beholde rutingen?');
     expect(activeTool()).toBe('route');
     window.confirm = vi.fn(() => true);
-    /** @type {HTMLButtonElement} */ (btn('.rv-close')).click();
+    setTool('');
     await settle();
     expect(activeTool()).toBe('');
     expect(await readText(fs, 'data/links/50.json')).toBeNull();
@@ -402,18 +364,6 @@ describe('the routing view', () => {
     expect(session.setWaypoints).toHaveBeenLastCalledWith('A', K1, []);
   });
 
-  it('Update all only with automatic routing on', async () => {
-    await open();
-    expect(btn('.rv-all')).toBeNull();
-    setTool('');
-    app.settings.autoRoute = true;
-    await open();
-    /** @type {HTMLButtonElement} */ (btn('.rv-all')).click();
-    await settle();
-    expect(session.updateAll).toHaveBeenCalled();
-    expect(await readText(fs, 'data/links/50.json')).not.toBeNull();
-  });
-
   it('final review 3: while it routes, picking another pattern does nothing (no hidden proposal left behind)', async () => {
     /** @type {(v?: any) => void} */
     let finish = () => {};
@@ -431,19 +381,17 @@ describe('the routing view', () => {
     await settle();
   });
 
-  it('final review 3: leaving while Update all runs asks; its result is not written once the view has closed', async () => {
+  it('final review 3: leaving while the automatic update runs asks; its result is not written once the view has closed', async () => {
     /** @type {(v?: any) => void} */
     let finish = () => {};
     app.settings.autoRoute = true;
-    await open();
     session.updateAll = vi.fn(() => new Promise((r) => { finish = r; }));
-    /** @type {HTMLButtonElement} */ (btn('.rv-all')).click();
+    await open(); // the opening itself is busy: updateAll hangs
+    setTool('');
     await settle();
-    /** @type {HTMLButtonElement} */ (btn('.rv-close')).click();
-    await settle();
-    expect(window.confirm).toHaveBeenCalledWith('Gå ut uten å godta rutingen?');
+    expect(window.confirm).toHaveBeenCalledWith('Gå ut uten å beholde rutingen?');
     expect(activeTool()).toBe('');
-    finish(session.file());
+    finish({ ...session.file(), links: { ...session.file().links, [K1]: link(K1) } });
     await settle();
     expect(await readText(fs, 'data/links/50.json')).toBeNull();
   });
@@ -480,19 +428,18 @@ describe('the routing view', () => {
     for (const w of ['Rutet', 'Via punkter', 'Må sjekkes', 'Ingen rute', 'Gammel rute']) expect(text).toContain(w);
   });
 
-  it('Forkast / Bruk / Lukk at the bottom right: Bruk accepts the open proposal, saves and closes (user 2026-10-31)', async () => {
+  it('the action bar replaces Forkast / Bruk / Lukk: Route, then Keep writes the file and the view stays open', async () => {
     await open();
-    expect(btn('.rv-x')).toBeNull();
-    expect(btn('.rv-apply')?.disabled).toBe(true);
+    for (const sel of ['.rv-apply', '.rv-discard', '.rv-close', '.rv-keep', '.rv-all']) expect(btn(sel), sel).toBeNull();
     thumbs()[0].click();
     await settle();
     /** @type {HTMLButtonElement} */ (btn('.rv-route')).click();
     await settle();
-    /** @type {HTMLButtonElement} */ (btn('.rv-apply')).click();
+    /** @type {HTMLButtonElement} */ (btn('.rv-accept')).click();
     await settle();
     expect(session.accept).toHaveBeenCalledWith('A');
     expect(JSON.parse(await readText(fs, 'data/links/50.json')).links[K1].distanceM).toBe(1500);
-    expect(activeTool()).toBe('');
+    expect(activeTool()).toBe('route');
   });
 
   it('a link no trip uses is kept and counted; it goes only when the user removes it (user 2026-10-31)', async () => {
@@ -516,5 +463,171 @@ describe('the routing view', () => {
     press('s', { ctrlKey: true });
     await settle();
     expect(await readRoute(fs, '50')).toBe(before);
+  });
+});
+
+describe('the Routing page after the new workflow (backlog 165)', () => {
+  it('has no right panel: the info and the stops are in a left panel, Information at its bottom', async () => {
+    await open();
+    for (const sel of ['.rv-side', '.rv-actions', '.rv-foot']) expect(q(sel), sel).toBeNull();
+    const left = /** @type {HTMLElement} */ (q('.rv-left'));
+    expect([...left.children].map((c) => c.className.split(' ')[0])).toEqual(['rv-info', 'rv-stops', 'rv-legend']);
+    expect(q('.rv-body')?.firstElementChild).toBe(left);
+    expect(left.querySelector('.rv-legend summary')?.textContent).toBe('Informasjon');
+    // the tip text moved into Information, ahead of the legend rows
+    const legend = /** @type {HTMLElement} */ (q('.rv-legend'));
+    expect(legend.querySelector('.rv-hint')?.textContent).toContain('Klikk en strekning');
+    expect(legend.querySelector('.rv-hint')?.nextElementSibling?.tagName).toBe('UL');
+    expect(q('.rv-info')?.querySelector('.rv-hint')).toBeNull();
+    expect(q('.rv-mapwrap')?.querySelector('.rv-go')).not.toBeNull();
+  });
+
+  it('Information is built once: open or closed as the user left it, also after a redraw', async () => {
+    await open();
+    /** @type {HTMLDetailsElement} */ (q('.rv-legend')).open = true;
+    thumbs()[0].click();
+    await settle();
+    expect(/** @type {HTMLDetailsElement} */ (q('.rv-legend')).open).toBe(true);
+  });
+});
+
+describe('the action bar on the map (backlog 165)', () => {
+  const go = () => /** @type {HTMLElement} */ (q('.rv-go'));
+  const names = () => [...go().querySelectorAll('button')].map((b) => [b.className.replace('pop-btn ', ''), b.textContent]);
+
+  it('is empty with no pattern selected', async () => {
+    await open();
+    expect(go().innerHTML.trim()).toBe('');
+  });
+
+  it('a red or orange pattern: Route in the primary colour; a green one: Route, plain', async () => {
+    await open();
+    thumbs()[1].click();
+    await settle();
+    expect(go().querySelector('.rv-route')?.classList.contains('primary')).toBe(true); // orange
+    thumbs()[0].click();
+    await settle();
+    expect(go().querySelector('.rv-route')?.classList.contains('primary')).toBe(true); // red
+    /** @type {HTMLButtonElement} */ (btn('.rv-route')).click();
+    await settle();
+    /** @type {HTMLButtonElement} */ (btn('.rv-accept')).click();
+    await settle();
+    expect(thumbs()[0].classList.contains('rv-green')).toBe(true);
+    expect(go().querySelector('.rv-route')?.classList.contains('primary')).toBe(false); // green now: a re-route is allowed, not pushed
+  });
+
+  it('with a proposal: Keep (primary) and Reject, no Route; Keep writes and Route is back', async () => {
+    await open();
+    thumbs()[0].click();
+    await settle();
+    /** @type {HTMLButtonElement} */ (btn('.rv-route')).click();
+    await settle();
+    expect(names()).toEqual([['primary rv-accept', 'Behold'], ['rv-reject', 'Forkast']]);
+    expect(go().querySelector('.rv-route')).toBeNull();
+    /** @type {HTMLButtonElement} */ (btn('.rv-accept')).click();
+    await settle();
+    expect(JSON.parse(/** @type {string} */ (await readText(fs, 'data/links/50.json'))).links[K1].distanceM).toBe(1500);
+    expect(go().querySelector('.rv-route')).not.toBeNull();
+    expect(go().querySelector('.rv-accept')).toBeNull();
+  });
+
+  it('Reject drops the proposal and writes nothing, on a red and on an orange pattern; keep() is never called', async () => {
+    await open();
+    for (const [n, id] of [[0, 'A'], [1, 'B']]) {
+      thumbs()[n].click();
+      await settle();
+      /** @type {HTMLButtonElement} */ (btn('.rv-route')).click();
+      await settle();
+      /** @type {HTMLButtonElement} */ (btn('.rv-reject')).click();
+      await settle();
+      expect(session.discard).toHaveBeenLastCalledWith(id);
+      expect(go().querySelector('.rv-route')).not.toBeNull();
+    }
+    expect(session.keep).not.toHaveBeenCalled();
+    expect(await readText(fs, 'data/links/50.json')).toBeNull();
+    expect(thumbs()[1].classList.contains('rv-orange')).toBe(true);
+  });
+
+  it('while it routes the bar shows the progress and no button', async () => {
+    /** @type {(v?: any) => void} */
+    let finish = () => {};
+    await open();
+    thumbs()[0].click();
+    await settle();
+    session.route = vi.fn(() => { sessionCtx.onProgress(1, 4); return new Promise((r) => { finish = r; }); });
+    /** @type {HTMLButtonElement} */ (btn('.rv-route')).click();
+    await settle();
+    expect(go().querySelector('.rv-busy')?.textContent).toContain('Henter kartdata (1 / 4)');
+    expect(go().querySelectorAll('button')).toHaveLength(0);
+    expect(q('.rv-info .rv-busy')).toBeNull();
+    finish();
+    await settle();
+    expect(go().querySelector('.rv-busy')).toBeNull();
+  });
+});
+
+describe('automatic routing (backlog 165)', () => {
+  const go = () => /** @type {HTMLElement} */ (q('.rv-go'));
+  const changed = () => { const f = session.file(); return { ...f, links: { ...f.links, [K1]: link(K1), [K2]: link(K2) } }; };
+
+  it('opening with it on updates all and writes what it changed', async () => {
+    app.settings.autoRoute = true;
+    session.updateAll = vi.fn(async () => changed());
+    await open();
+    expect(session.updateAll).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(/** @type {string} */ (await readText(fs, 'data/links/50.json'))).links[K1]).toBeTruthy();
+  });
+
+  it('when nothing had to be routed the same file comes back and nothing is written', async () => {
+    app.settings.autoRoute = true;
+    await open();
+    expect(session.updateAll).toHaveBeenCalledTimes(1);
+    expect(await readText(fs, 'data/links/50.json')).toBeNull();
+  });
+
+  it('with it off, opening does not update all', async () => {
+    await open();
+    expect(session.updateAll).not.toHaveBeenCalled();
+  });
+
+  it('the bar has only Manual routing, also with a pattern selected; it turns the setting off and brings Route back', async () => {
+    app.settings.autoRoute = true;
+    await open();
+    expect([...go().querySelectorAll('button')].map((b) => [b.className, b.textContent, b.title])).toEqual([['pop-btn rv-manual', 'Manuell ruting', 'Slå av automatisk ruting']]);
+    thumbs()[0].click();
+    await settle();
+    expect(go().querySelectorAll('button')).toHaveLength(1);
+    expect(go().querySelector('.rv-route')).toBeNull();
+    /** @type {HTMLButtonElement} */ (btn('.rv-manual')).click();
+    await settle();
+    expect(app.settings.autoRoute).toBe(false);
+    expect(go().querySelector('.rv-manual')).toBeNull();
+    expect(go().querySelector('.rv-route')).not.toBeNull();
+  });
+
+  it('a waypoint changed in automatic mode is routed and kept at once', async () => {
+    app.settings.autoRoute = true;
+    await open();
+    thumbs()[0].click();
+    await settle();
+    drawn.linkClick.at(-1)?.(K1, [10.005, 59]);
+    await settle();
+    drawn.linkClick.at(-1)?.(K1, [10.005, 59.001]);
+    await settle();
+    expect(session.setWaypoints).toHaveBeenLastCalledWith('A', K1, [[10.005, 59.001]]);
+    expect(session.route).toHaveBeenCalledWith('A', K1);
+    expect(session.accept).toHaveBeenCalledWith('A');
+    expect(await readText(fs, 'data/links/50.json')).not.toBeNull();
+    expect(session.pending()).toEqual([]);
+  });
+
+  it('every pattern with legs to route has the automation badge while it is on, none after Manual routing', async () => {
+    app.settings.autoRoute = true;
+    await open();
+    expect(thumbs().map((el) => el.querySelector('.rv-auto')?.getAttribute('title'))).toEqual(['Rutes automatisk', 'Rutes automatisk']);
+    expect(thumbs()[0].querySelector('.rv-auto svg')).not.toBeNull();
+    /** @type {HTMLButtonElement} */ (btn('.rv-manual')).click();
+    await settle();
+    expect(rv().querySelectorAll('.rv-auto')).toHaveLength(0);
   });
 });

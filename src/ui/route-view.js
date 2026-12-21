@@ -1,16 +1,18 @@
-// Ruting (routing editor, 2026-10-31, the user's drawing): an editor of its own in place of the timetable. Top: the
-// line's table sets and ✕. Left: the selected journey pattern's stops. Centre: a map with its legs and stop names, the
-// table set's other patterns faint. Bottom: one thumbnail per pattern, framed red / orange / green. Right: the info,
-// layered by what is selected (table set → pattern → pattern + leg), and the actions. The user is in control: opening
-// routes nothing; Route makes a proposal, Accept or Keep writes data/links/<line>.json, Discard drops it. While the
-// view is open the rest of the app is locked (power tools); ✕ and Esc are the ways out. Vehicle groups (backlog 92, 93,
+// Ruting (routing editor, 2026-10-31, the user's drawing; the page rebuilt 2026-12-21, backlog 165): an editor of its own in
+// place of the timetable. Top: the line's table sets and the view switch. Left: the info, layered by what is selected (table
+// set → pattern → pattern + leg), the selected journey pattern's stops, and Information (the tip and the legend). Centre: a
+// map with its legs and stop names, the table set's other patterns faint, and the action bar at its bottom. Bottom: one
+// thumbnail per pattern, framed red / orange / green. The user is in control: opening routes nothing (unless automatic routing
+// is on); Route makes a proposal, Keep writes data/links/<line>.json, Reject drops it. While the view is open the rest of the
+// app is locked (power tools); the view switch and Esc are the ways out. Vehicle groups (backlog 92, 93,
 // 107; design 2026-11-03 §10): each thumbnail has its vehicles beside it; a leg says why it goes round or has no route
 // for the vehicle, with the way in OpenStreetMap; the route without limits is drawn red; U-turns are marked.
 import { app } from './state.js';
 import { itemChipHtml } from './components.js';
 import { fillViewSwitch } from './view-switch.js';
 import { t } from '../i18n/strings.js';
-import { onRefresh, refreshAll, runAction } from './shell.js';
+import { onRefresh, refreshAll, runAction, persistSettings } from './shell.js';
+import { AUTO_ICON } from './kind-icons.js';
 import { onToolChange, setTool, setLeaveGuard, setToolAvailable, setToolEsc, activeTool } from './power-tools.js';
 import { createMapView } from './map-view.js';
 import { quayInfo } from './quays.js';
@@ -26,7 +28,7 @@ import { DEFAULT_SETTINGS } from '../project/settings.js';
 import { styleUrlFor } from '../core/map-style.js';
 import { patternThumb } from '../core/pattern-thumb.js';
 import { pruneLineLinks } from '../core/route-patterns.js';
-import { hasRoute, IMPORTED } from '../core/link-state.js';
+import { hasRoute } from '../core/link-state.js';
 import { fit, KINDS } from '../core/vehicle-limits.js';
 
 /** @typedef {[number, number]} LonLat */
@@ -222,7 +224,14 @@ function selectSet(id) {
 function setVia(key, via) {
   const id = selPattern;
   if (!id) return;
-  enqueue((s) => s.setWaypoints(id, key, via));
+  enqueue(async (s) => {
+    await s.setWaypoints(id, key, via);
+    // automatic routing: the new waypoints are routed and kept at once, no proposal is left open
+    if (app.settings.autoRoute) {
+      if (!s.proposal(id)?.legs.has(key)) await s.route(id, key);
+      await write(s, await s.accept(id));
+    }
+  });
 }
 
 /** A click on a leg: select it; on the selected leg, add a waypoint. @param {string} key @param {LonLat} at */
@@ -322,7 +331,8 @@ function thumb(st) {
   const first = st.pattern.stops[0]?.name ?? '', last = st.pattern.stops.at(-1)?.name ?? '';
   const vehs = /** @type {string[]} */ (st.pattern.vehicles ?? []);
   const chips = vehs.length ? `<div class="rv-vehs">${vehs.slice(0, 4).map(vehicleChip).join('')}${vehs.length > 4 ? `<span class="rv-more" title="${esc(vehs.join(', '))}">+${vehs.length - 4}</span>` : ''}</div>` : '';
-  return `<div class="rv-tw"><button type="button" class="rv-thumb rv-${st.state}${st.pattern.id === selPattern ? ' on' : ''}${st.proposal ? ' rv-pending' : ''}" data-id="${esc(st.pattern.id)}" title="${esc(`${first} – ${last}`)}">`
+  const auto = app.settings.autoRoute && st.pattern.keys.some(Boolean) ? `<span class="rv-auto" title="${esc(t('rvAuto'))}">${AUTO_ICON}</span>` : '';
+  return `<div class="rv-tw"><button type="button" class="rv-thumb rv-${st.state}${st.pattern.id === selPattern ? ' on' : ''}${st.proposal ? ' rv-pending' : ''}" data-id="${esc(st.pattern.id)}" title="${esc(`${first} – ${last}`)}">${auto}`
     + `<svg viewBox="0 0 90 56" aria-hidden="true"><path d="${patternThumb(legs, 90, 56)}"/></svg><span>${esc(t('rvStops', st.pattern.stops.length))} · ${esc(t('rvRuns', st.pattern.runs ?? 0))}</span></button>${chips}</div>`;
 }
 
@@ -450,16 +460,18 @@ function legVehicleInfo(st, i, l) {
   return html;
 }
 
-function actions() {
+/**
+ * The action bar at the bottom centre of the map (backlog 165): the spinner and progress while it works; with automatic
+ * routing one button back to manual; else Route, or Keep and Reject once there is a proposal. Nothing without a pattern.
+ */
+function goBar() {
+  const b = (/** @type {string} */ cls, /** @type {string} */ key, primary = false) => `<button type="button" class="pop-btn${primary ? ' primary' : ''} ${cls}">${esc(t(key))}</button>`;
+  if (busy) return `<div class="rv-busy"><span class="rv-spin" aria-hidden="true"></span>${esc(progress || t('rvWorking'))}</div>`;
+  if (app.settings.autoRoute) return `<button type="button" class="pop-btn rv-manual" title="${esc(t('rvManualTip'))}">${esc(t('rvManual'))}</button>`;
   const st = current();
-  const b = (/** @type {string} */ cls, /** @type {string} */ key, primary = false) => `<button type="button" class="pop-btn${primary ? ' primary' : ''} ${cls}"${busy ? ' disabled' : ''}>${esc(t(key))}</button>`;
-  let html = '';
-  if (st && st.pattern.keys.some(Boolean)) html += b('rv-route', 'rvRoute', !st.proposal && st.state !== 'green');
-  if (st?.proposal?.legs.size) html += b('rv-accept', 'rvAccept', true);
-  // Keep: a stop that moved, a route to reconfirm for this vehicle, or an imported route; never one it is over or not yet checked against
-  if (st && !st.proposal && st.legs.some((l) => l.state === 'moved' || l.state === 'reconfirm' || l.state === 'imported')) html += b('rv-keep', 'rvKeep');
-  if (app.settings.autoRoute) html += b('rv-all', 'rvUpdateAll');
-  return html;
+  if (!st || !st.pattern.keys.some(Boolean)) return '';
+  if (st.proposal?.legs.size) return b('rv-accept', 'rvAccept', true) + b('rv-reject', 'rvReject');
+  return b('rv-route', 'rvRoute', st.state !== 'green');
 }
 
 /**
@@ -503,13 +515,6 @@ function stopList() {
   }).join('')}</ol>`;
 }
 
-/** The way out, at the bottom right (user 2026-10-31): Forkast drops the open proposal, Bruk accepts it, saves and closes, Lukk closes. */
-function footer() {
-  const open = !!session?.pending().length;
-  const b = (/** @type {string} */ cls, /** @type {string} */ key, on = true, primary = false) => `<button type="button" class="pop-btn${primary ? ' primary' : ''} ${cls}"${busy || !on ? ' disabled' : ''}>${esc(t(key))}</button>`;
-  return b('rv-discard', 'rvDiscard', open) + b('rv-apply', 'rvApply', open, true) + `<button type="button" class="pop-btn rv-close" title="Esc">${esc(t('rvClose'))}</button>`;
-}
-
 function render() {
   const root = document.getElementById('route-view');
   if (!root || !session) return;
@@ -517,11 +522,8 @@ function render() {
   /** @type {HTMLElement} */ (root.querySelector('.rv-sets')).innerHTML = sets;
   fillViewSwitch(/** @type {HTMLElement} */ (root.querySelector('.vs-host')));
   /** @type {HTMLElement} */ (root.querySelector('.rv-stops')).innerHTML = stopList();
-  const wait = busy ? `<div class="rv-busy"><span class="rv-spin" aria-hidden="true"></span>${esc(progress || t('rvWorking'))}</div>` : '';
-  /** @type {HTMLElement} */ (root.querySelector('.rv-info')).innerHTML = wait + info() + (error ? `<div class="rv-error">${esc(error)}</div>` : '')
-    + `<div class="rv-hint">${esc(t('rvHint'))}</div>`;
-  /** @type {HTMLElement} */ (root.querySelector('.rv-actions')).innerHTML = actions();
-  /** @type {HTMLElement} */ (root.querySelector('.rv-foot')).innerHTML = footer();
+  /** @type {HTMLElement} */ (root.querySelector('.rv-info')).innerHTML = info() + (error ? `<div class="rv-error">${esc(error)}</div>` : '');
+  /** @type {HTMLElement} */ (root.querySelector('.rv-go')).innerHTML = goBar();
   /** @type {HTMLElement} */ (root.querySelector('.rv-strip')).innerHTML = states().map(thumb).join('');
   drawMap();
 }
@@ -533,10 +535,10 @@ function build() {
   // The legend (user 2026-10-31): the map's colours and dashes, built once so it stays open or closed as the user left it
   const lg = /** @type {[string, string][]} */ ([['routed', 'rvLgRouted'], ['via', 'rvLgVia'], ['flagged', 'rvLgCheck'], ['failed', 'rvLgNone'],
     ['free', 'rvLgFree'], ['uturn', 'rvLgUturn'], ['old', 'rvLgOld'], ['selected', 'rvLgSelected'], ['faint', 'rvLgOther']]);
-  const legend = `<details class="rv-legend"><summary>${esc(t('rvLegend'))}</summary><ul>${lg.map(([c, k]) => `<li><i class="rv-lg rv-lg-${c}"></i>${esc(t(k))}</li>`).join('')}</ul></details>`;
+  const legend = `<details class="rv-legend"><summary>${esc(t('rvLegend'))}</summary><div class="rv-hint">${esc(t('rvHint'))}</div><ul>${lg.map(([c, k]) => `<li><i class="rv-lg rv-lg-${c}"></i>${esc(t(k))}</li>`).join('')}</ul></details>`;
   root.innerHTML = `<div class="rv-top"><span class="rv-title">${esc(t('rtTitle'))}</span><div class="rv-sets"></div><span class="vs-sep"></span><div class="vs-host"></div></div>`
-    + '<div class="rv-body"><div class="rv-stops"></div><div class="rv-mapwrap"><div id="rv-map"></div>'
-    + `<div class="rv-attr">${esc(t('rtAttribution'))}</div></div><div class="rv-side"><div class="rv-info"></div>${legend}<div class="rv-actions"></div><div class="rv-foot"></div></div></div>`
+    + `<div class="rv-body"><div class="rv-left"><div class="rv-info"></div><div class="rv-stops"></div>${legend}</div><div class="rv-mapwrap"><div id="rv-map"></div><div class="rv-go"></div>`
+    + `<div class="rv-attr">${esc(t('rtAttribution'))}</div></div></div>`
     + '<div class="rv-strip"></div>';
   root.addEventListener('click', (e) => {
     const el = /** @type {HTMLElement} */ (e.target);
@@ -545,30 +547,22 @@ function build() {
       // fit the map to what blocks the road (my call, design §10)
       const [lon, lat] = String(/** @type {HTMLElement} */ (el.closest('.rv-around')).dataset.at).split(',').map(Number);
       view?.fit([[lon, lat], [lon, lat]], { padding: 80, maxZoom: 16 });
-    } else if (el.closest('.rv-close')) setTool('');
+    }
     // While it routes or saves, the selection stays (final review 3: no switch from under a write, no hidden proposal)
-    else if (busy && el.closest('.rv-set, .rv-thumb, .rv-gap, .rv-check li, .rv-foot, .rv-unused')) return;
-    else if (el.closest('.rv-discard')) { for (const p of session?.pending() ?? []) session?.discard(p); render(); }
-    else if (el.closest('.rv-apply')) {
-      enqueue(async (s) => { for (const p of s.pending()) await s.accept(p); await write(s, s.file()); }).then(() => { if (!error) setTool(''); });
-    } else if (el.closest('.rv-unused')) {
+    else if (busy && el.closest('.rv-set, .rv-thumb, .rv-gap, .rv-check li, .rv-go, .rv-unused')) return;
+    else if (el.closest('.rv-manual')) { app.settings.autoRoute = false; runAction(persistSettings); render(); }
+    else if (el.closest('.rv-unused')) {
       if (confirm(t('rvRemoveUnusedQ', unused()))) enqueue(async (s) => write(s, s.removeUnused()));
     }
     else if (el.closest('.rv-set')) selectSet(Number(/** @type {HTMLElement} */ (el.closest('.rv-set')).dataset.set));
     else if (el.closest('.rv-thumb')) selectPattern(/** @type {HTMLElement} */ (el.closest('.rv-thumb')).dataset.id ?? null);
     else if (el.closest('.rv-gap[data-key]')) selectLeg(/** @type {HTMLElement} */ (el.closest('.rv-gap')).dataset.key ?? null);
     else if (el.closest('.rv-check li[data-key]')) selectLeg(/** @type {HTMLElement} */ (el.closest('li')).dataset.key || null);
-    else if (busy || !id) {
-      if (el.closest('.rv-all')) enqueue(async (s) => write(s, await s.updateAll()));
-    } else if (el.closest('.rv-route')) { const leg = selLeg ?? undefined; enqueue((s) => s.route(id, leg)); }
+    else if (busy || !id) return;
+    else if (el.closest('.rv-route')) { const leg = selLeg ?? undefined; enqueue((s) => s.route(id, leg)); }
     else if (el.closest('.rv-accept')) enqueue(async (s) => write(s, await s.accept(id)));
-    else if (el.closest('.rv-keep')) {
-      // a kept imported route has no limits yet: for a vehicle with sizes they are placed on the road data at once.
-      // Decided by the saved link, not the leg's state: an imported route whose stop has also moved shows as moved
-      const imported = !!current()?.legs.some((l) => l.key && session?.file().links[l.key]?.status === IMPORTED);
-      enqueue(async (s) => { await write(s, s.keep(id)); const f = imported ? await s.checkLimits?.() : null; if (f) await write(s, f); });
-    }
-    else if (el.closest('.rv-all')) enqueue(async (s) => write(s, await s.updateAll()));
+    // Reject: the proposal goes, nothing is written, the saved route stays as it was (user 2026-12-21)
+    else if (el.closest('.rv-reject')) { session?.discard(id); render(); }
   });
 }
 
@@ -587,7 +581,13 @@ async function start(id) {
   const s = session;
   render();
   // the automatic check (design §8): limits along saved routes, written at once when it found any
-  enqueue(async () => { await s.open(); const f = await s.checkLimits?.(); if (f) await write(s, f); });
+  // automatic routing (backlog 165): then every pattern that is not green is routed and kept, written only when something changed
+  enqueue(async () => {
+    await s.open();
+    const f = await s.checkLimits?.();
+    if (f) await write(s, f);
+    if (app.settings.autoRoute) { const before = s.file(), after = await s.updateAll(); if (after !== before) await write(s, after); }
+  });
 }
 
 let isOpen = false;

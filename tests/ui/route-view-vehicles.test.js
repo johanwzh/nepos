@@ -199,11 +199,10 @@ describe('Routing with vehicle groups', () => {
     expect(info()).toContain('Rutet på kartdata fra 2026-10-30');
   });
 
-  it('a route to reconfirm: orange, why, and Keep; a saved route that went round says so', async () => {
+  it('a route to reconfirm: orange, why; a saved route that went round says so', async () => {
     await pick('h3');
     expect(info()).toContain('Kan være kortere for dette kjøretøyet');
     expect(info()).toContain('Gikk rundt: fri høyde 3,7 m på Matrandvegen');
-    expect(q('.rv-keep')).not.toBeNull();
   });
 
   it('a route not yet checked against the vehicle: orange, why, no Keep', async () => {

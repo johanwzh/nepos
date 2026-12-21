@@ -306,21 +306,23 @@ Nederst i linjenavigatoren står **kraftverktøyene**. Å se dem endrer ingentin
   over en grense og ingen rute passer, **oransje** — må sjekkes (et stopp er flyttet i NSR, et annet stopp på en rad,
   eller strekninger som må bekreftes etter et bytte av kjøretøy, se under), **grønn** — rutet — og hvor
   mange turer som kjører mønsteret. Velg et mønster: alle radene i tabellen står til venstre, og stopp mønsteret
-  passerer, har en **|** foran seg; kartet viser strekningene med stoppenes nummer og navn (de andre mønstrene svakt),
-  og infofeltet til høyre viser mønsteret. **Forklaring** under infofeltet viser hva fargene og strekene betyr. Klikk en strekning på kartet eller mellom to stopp i listen for å se lengde,
-  tid, veiene og hvor langt stoppene ligger fra veien. **Esc** går ett steg tilbake: strekning, mønster, ut.
+  passerer, har en **|** foran seg; kartet viser strekningene med stoppenes nummer og navn (de andre mønstrene svakt).
+  Infofeltet øverst til venstre viser mønsteret, stoppene står under det, og **Informasjon** nederst til venstre har et
+  tips og forklarer hva fargene og strekene på kartet betyr. Klikk en strekning på kartet eller mellom to stopp i listen
+  for å se lengde, tid, veiene og hvor langt stoppene ligger fra veien. **Esc** går ett steg tilbake: strekning, mønster, ut.
 
-  Du har kontrollen: ingenting rutes og ingen lagret avstand endres uten deg. **Finn rute** lager et forslag for
-  mønsteret (eller den valgte strekningen); forslaget vises sammen med den gamle ruten (grå, stiplet), og infofeltet
-  viser hvordan km og minutter endres. Klikk den valgte strekningen for å legge til et punkt ruten skal gå gjennom, dra
-  punktet for å flytte det, høyreklikk eller **Delete** fjerner det. På en lang strekning kan du sette punktene før du
-  trykker **Finn rute**; første gang i et nytt område viser infofeltet at kartdata hentes. **Godta** lagrer forslaget i
-  `data/links/<linje>.json`. Nederst til høyre: **Forkast** dropper forslaget, **Bruk** godtar det, lagrer og lukker,
-  og **Lukk** går ut. Et oransje
-  mønster kan du **Behold**e som det er: ruten merkes som sjekket og blir grønn uten å endre en meter. Med
-  **Automatisk ruting** på (Visning-menyen) får visningen **Oppdater alle**, som ruter og godtar alle røde og oransje
-  mønstre i tabellsettet. Mens Ruting er åpen, er resten av Nepos låst; **Lukk** eller **Esc** går ut (Nepos spør først
-  om et forslag ikke er godtatt).
+  Du har kontrollen: ingenting rutes og ingen lagret avstand endres uten deg. **Finn rute** midt nederst på kartet lager
+  et forslag for mønsteret (eller den valgte strekningen); forslaget vises sammen med den gamle ruten (grå, stiplet), og
+  infofeltet viser hvordan km og minutter endres. Klikk den valgte strekningen for å legge til et punkt ruten skal gå
+  gjennom, dra punktet for å flytte det, høyreklikk eller **Delete** fjerner det. På en lang strekning kan du sette
+  punktene før du trykker **Finn rute**; første gang i et nytt område viser knappen at kartdata hentes. Når det finnes
+  et forslag, er det to knapper: **Behold** lagrer forslaget i `data/links/<linje>.json`, og **Forkast** dropper det, så
+  den lagrede ruten står som før. Mønstrene ligger midt under kartet.
+
+  **Automatisk ruting** (Visning-menyen): når Ruting åpnes, ruter og beholder Nepos alle røde og oransje mønstre i
+  tabellsettet selv, og et punkt du flytter, rutes og beholdes med en gang. Mønstrene har da et lite automatikk-merke, og
+  den eneste knappen er **Manuell ruting**, som slår automatikken av. Mens Ruting er åpen, er resten av Nepos låst; ut
+  kommer du med visningsvelgeren øverst til høyre eller **Esc** (Nepos spør først om et forslag ikke er beholdt).
 
   **Kjøretøy og grenser.** Høyde, bredde, lengde og vekt på kjøretøyene (se **Ressurser**) styrer ruten: en vei der
   OpenStreetMap har en grense kjøretøyet er over, brukes aldri. Høyde, bredde og lengde er harde grenser; opptil 5 %
@@ -328,20 +330,20 @@ Nederst i linjenavigatoren står **kraftverktøyene**. Å se dem endrer ingentin
   **kjøretøygruppe** får sitt eget lille bilde, med kjøretøyene ved siden av mønsteret. Turer uten kjøretøy, eller med et
   kjøretøy uten mål, rutes som før.
   - **Hvorfor ruten går rundt:** der grensene sender ruten en omvei, tegnes ruten uten grenser i rødt (**Rute uten
-    grenser (stengt)** i **Forklaring**), og infofeltet sier hvorfor, for eksempel «Går rundt: TB (4,0 m) er høyere enn
+    grenser (stengt)** i **Informasjon**), og infofeltet sier hvorfor, for eksempel «Går rundt: TB (4,0 m) er høyere enn
     fri høyde 3,7 m på Matrandvegen – +1,4 km, +2 min», med lenken **OpenStreetMap ↗** til veien, så en feil merking kan
     sjekkes og rettes der. Kommer ikke kjøretøyet fram til et stopp, står det «Ingen rute for dette kjøretøyet». Infofeltet
     viser også **Laveste grenser** langs strekningen.
   - **U-svinger:** et kjøretøy kan snu ved et stopp, et punkt ruten skal gjennom, eller i et kryss på en liten vei
     (residential, unclassified eller service i OpenStreetMap, høyst 50 km/t), og jo lengre kjøretøyet er, jo mer koster
     det: en minibuss snur ved stoppet sitt der en 12 m lang buss kjører videre for å snu. På større og raskere veier blir
-    det ingen U-svinger. Ruting merker hver U-sving på kartet (**U-sving** i Forklaring).
-  - **Godta** lagrer ruten som den vanlige strekningen, eller som kjøretøygruppens egen variant når den er en annen.
-    Står det «Deles med …» i infofeltet, bruker en annen gruppe den samme ruten. **Behold** virker også for én gruppe.
+    det ingen U-svinger. Ruting merker hver U-sving på kartet (**U-sving** i Informasjon).
+  - **Behold** lagrer ruten som den vanlige strekningen, eller som kjøretøygruppens egen variant når den er en annen.
+    Står det «Deles med …» i infofeltet, bruker en annen gruppe den samme ruten.
   - **Sjekk av lagrede ruter:** når Ruting åpnes, sjekker Nepos selv de lagrede rutene mot grensene (ruter lagret med en eldre
     versjon av Nepos får grensene fylt ut første gang), og en rute merkes bare når en grense betyr noe for kjøretøyet.
     Nyere kartdata alene merker ingen ruter. Byttes et kjøretøy, kan strekninger bli oransje: **Kan være kortere for dette
-    kjøretøyet** (**Behold** eller **Finn rute**) eller **Ikke sjekket mot kjøretøyets mål ennå** (**Finn rute**).
+    kjøretøyet** (**Finn rute**) eller **Ikke sjekket mot kjøretøyets mål ennå** (**Finn rute**).
 
   Kartdataene lastes ned første gang du ruter og ligger så i prosjektets `cache/`, så du kan rute uten nett der du har
   rutet før. En strekning ingen tur bruker lenger (du har byttet et stopp i rutetabellen), eksporteres ikke, men den

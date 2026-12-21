@@ -1541,8 +1541,12 @@ body.hub-on .hub-view { display: grid; flex: 1; min-width: 0; min-height: 0; gri
 .rv-set { border: 1px solid var(--border, #ccc); background: none; color: inherit; border-radius: 4px; padding: 2px 10px; cursor: pointer; font-size: 12px; }
 .rv-set.on { background: var(--accent, #d63384); color: #fff; border-color: transparent; }
 .rv-x { border: none; background: none; cursor: pointer; font-size: 16px; color: inherit; }
-.rv-body { display: grid; grid-template-columns: 180px minmax(0, 1fr) 260px; min-height: 0; }
-.rv-stops { overflow: auto; padding: 8px 6px 8px 8px; font-size: 12px; border-right: 1px solid var(--border, #ddd); }
+.rv-body { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 0; }
+/* the left panel (backlog 165): the info on top, the stops (they scroll), Information at the bottom */
+.rv-left { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--border, #ddd); }
+.rv-left .rv-info { flex: none; max-height: 50%; overflow: auto; border-bottom: 1px solid var(--border, #ddd); }
+.rv-left .rv-legend { flex: none; max-height: 40%; overflow: auto; }
+.rv-stops { flex: 1; min-height: 0; overflow: auto; padding: 8px 6px 8px 8px; font-size: 12px; }
 .rv-stops ol { list-style: none; margin: 0; padding: 0; }
 .rv-pick { opacity: .7; }
 /* Each stop numbered as on the map, in a circle on the leg line (user 2026-10-31); the line runs through x = 9 px */
@@ -1580,12 +1584,10 @@ body.hub-on .hub-view { display: grid; flex: 1; min-width: 0; min-height: 0; gri
 .pm.rv-uturn { display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: #6a3fc4; background: #fff; border: 2px solid #6a3fc4; border-radius: 50%; }
 .rv-around { cursor: pointer; color: #c62828; margin-top: 2px; }
 .rv-around a { margin-left: 4px; color: #0078d4; }
-.rv-foot { display: flex; justify-content: flex-end; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--border, #ddd); }
 .rv-mapwrap { position: relative; min-width: 0; min-height: 0; }
 #rv-map { position: absolute; inset: 0; }
 .rv-attr { position: absolute; left: 4px; bottom: 2px; font-size: 10px; background: rgba(255,255,255,.8); color: #333; padding: 0 4px; border-radius: 3px; pointer-events: none; }
-.rv-side { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--border, #ddd); }
-.rv-info { flex: 1; overflow: auto; padding: 8px 10px; font-size: 12px; }
+.rv-info { padding: 8px 10px; font-size: 12px; }
 .rv-head { font-weight: 600; margin-bottom: 4px; }
 .rv-sub { font-weight: 600; margin-top: 8px; }
 .rv-check { list-style: none; margin: 4px 0; padding: 0; }
@@ -1598,18 +1600,24 @@ body.hub-on .hub-view { display: grid; flex: 1; min-width: 0; min-height: 0; gri
 .rv-leg-info { margin-top: 8px; padding: 4px 6px; border-left: 3px solid #0078d4; }
 .rv-why, .rv-error { color: #c62828; }
 .rv-note, .rv-hint { font-size: 11px; opacity: .8; margin-top: 6px; }
-.rv-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--border, #ddd); }
-.rv-strip { display: flex; gap: 6px; overflow-x: auto; padding: 6px 8px; border-top: 1px solid var(--border, #ddd); min-height: 80px; }
+/* the action bar floats at the bottom centre of the map, above the attribution (backlog 165) */
+.rv-go { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); display: flex; gap: 8px; z-index: 2; pointer-events: none; }
+.rv-go > * { pointer-events: auto; }
+.rv-go .pop-btn { font-size: 15px; padding: 8px 28px; min-width: 140px; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
+.rv-go .rv-busy { margin: 0; padding: 8px 16px; border-radius: 6px; background: var(--bg-raised, #fff); box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
+.rv-strip { display: flex; gap: 6px; overflow-x: auto; padding: 6px 8px; border-top: 1px solid var(--border, #ddd); min-height: 80px; justify-content: safe center; }
 .rv-tw { flex: none; display: flex; align-items: flex-start; gap: 2px; }
 .rv-vehs { display: flex; flex-direction: column; gap: 2px; padding-top: 2px; }
 .rv-vehs .g-lb-chip { max-width: 40px; font-size: 10px; }
 .rv-more { font-size: 10px; opacity: .8; cursor: default; }
-.rv-thumb { flex: none; width: 98px; display: flex; flex-direction: column; align-items: center; padding: 2px; border: 3px solid; border-radius: 6px; background: var(--bg-raised, #fff); color: inherit; cursor: pointer; font-size: 10px; }
+.rv-thumb { position: relative; flex: none; width: 98px; display: flex; flex-direction: column; align-items: center; padding: 2px; border: 3px solid; border-radius: 6px; background: var(--bg-raised, #fff); color: inherit; cursor: pointer; font-size: 10px; }
 .rv-thumb svg { width: 90px; height: 56px; }
 .rv-thumb path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .rv-thumb.rv-red { border-color: #c62828; }
 .rv-thumb.rv-orange { border-color: #e08a00; }
 .rv-thumb.rv-green { border-color: #1b8a4a; }
+.rv-auto { position: absolute; top: -7px; right: -7px; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--bg-raised, #fff); border: 1px solid var(--border, #ddd); color: var(--accent); }
+.rv-auto .kind-icon { width: 12px; height: 12px; }
 .rv-thumb.on { box-shadow: 0 0 0 2px var(--bg, #fff), 0 0 0 4px #0078d4; }
 .rv-thumb.rv-pending span::after { content: ' •'; color: #6a3fc4; font-weight: 700; }
 .rv-stop { display: flex; align-items: center; gap: 4px; pointer-events: none; font-size: 11px; white-space: nowrap; }
