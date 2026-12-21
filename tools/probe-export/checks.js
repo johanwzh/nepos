@@ -516,6 +516,14 @@ function checkExternal(files, ext) {
       }
     }
   });
+  // The containers of every frame in the merged shared file are in the XSD's order (review of 163)
+  for (const f of findFrames(shared).frames) {
+    const order = CONTAINER_ORDER[f.local];
+    if (!order) continue;
+    const names = children(shared, f.innerStart, f.innerEnd).map((c) => c.local);
+    const idx = names.map((n) => order.indexOf(n));
+    if (idx.some((v, i) => v < 0 || (i > 0 && v < idx[i - 1]))) errors.push(`${sharedName}: ${f.local} ${f.attrs.get('id') ?? ''} has its containers out of XSD order (${names.join(', ')})`);
+  }
   // §3.1 between the files: an id in two files is an error unless Antu exempts the element, and a common file is one of them
   /** @type {Map<string, { file: string, el: string, line: boolean }[]>} */
   const seen = new Map();
@@ -539,7 +547,7 @@ function checkExternal(files, ext) {
   const ver = new Map([...shared.matchAll(/<[A-Za-z]+\s[^>]*?\bid="([^"]+)"[^>]*?\bversion="([^"]*)"|<[A-Za-z]+\s[^>]*?\bversion="([^"]*)"[^>]*?\bid="([^"]+)"/g)].map((m) => [m[1] ?? m[4], m[2] ?? m[3]]));
   for (const m of shared.matchAll(/<(\w+Ref) ref="([^"]+)" version="([^"]*)"/g)) {
     const v = ver.get(m[2]);
-    if (v !== undefined && v !== m[3]) errors.push(`${sharedName}: ${m[1]} ${m[2]} is version ${m[3]}, the item is version ${v}`);
+    if (v !== undefined && m[3] !== 'any' && v !== m[3]) errors.push(`${sharedName}: ${m[1]} ${m[2]} is version ${m[3]}, the item is version ${v}`);
   }
   /** @type {Map<string, Set<string>>} */
   const quays = new Map();

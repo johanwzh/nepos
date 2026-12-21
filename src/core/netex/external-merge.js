@@ -25,7 +25,7 @@ export const CONTAINER_ORDER = {
   ServiceCalendarFrame: ['ServiceCalendar', 'dayTypes', 'timebands', 'groupOfTimebands', 'operatingDays', 'operatingPeriods', 'dayTypeAssignments'],
   SiteFrame: ['countries', 'topographicPlaces', 'addresses', 'accesses', 'groupsOfStopPlaces', 'stopPlaces', 'flexibleStopPlaces', 'pointsOfInterest', 'parkings',
     'navigationPaths', 'pathLinks', 'pathJunctions', 'checkConstraints', 'checkConstraintDelays', 'checkConstraintThroughputs', 'pointOfInterestClassifications',
-    'pointOfInterestClassificationHierarchies', 'tariffZones', 'groupsOfTariffZones'],
+    'pointOfInterestClassificationHierarchies', 'tariffZones', 'groupsOfTariffZones', 'siteFacilitySets'],
 };
 
 /**
@@ -165,6 +165,27 @@ export function mergeShared({ shared, datasets }) {
       }
     }
   }
+  // Items are copied verbatim into Nepos's file, which declares only what its root declares: a prefix declared on the dataset's
+  // own root (xsi:, siri: …) would come out unbound (review of 163)
+  const rootTag = /<PublicationDelivery\b[^>]*>/.exec(shared)?.[0] ?? '';
+  const bound = new Set(['xml', 'xmlns', ...[...rootTag.matchAll(/\sxmlns:([\w.-]+)\s*=/g)].map((m) => m[1])]);
+  /** @param {string} text @param {string} file @param {string} dataset */
+  const checkPrefixes = (text, file, dataset) => {
+    /** @type {Set<string>} */
+    const own = new Set([...text.matchAll(/\sxmlns:([\w.-]+)\s*=/g)].map((m) => m[1]));
+    /** @type {Set<string>} */
+    const bad = new Set();
+    for (const tag of text.matchAll(/<\/?([A-Za-z_][\w.:-]*)((?:\s+[^<>]*?)?)\/?>/g)) {
+      const names = [tag[1], ...[...tag[2].replace(/"[^"]*"|'[^']*'/g, '""').matchAll(/\s([A-Za-z_][\w.-]*):[A-Za-z_][\w.-]*\s*=/g)].map((m) => `${m[1]}:`)];
+      for (const n of names) {
+        const p = n.endsWith(':') ? n.slice(0, -1) : n.includes(':') ? n.slice(0, n.indexOf(':')) : '';
+        if (p && !bound.has(p) && !own.has(p)) bad.add(p);
+      }
+    }
+    for (const p of bad) error('ext-unsupported', `the prefix ${p}: is not declared in the delivery (${file})`, dataset);
+  };
+  for (const it of guestItems) checkPrefixes(it.text, it.file, it.dataset);
+  for (const w of wholes) checkPrefixes(w.text, w.kind, w.dataset);
   if (issues.some((i) => i.level === 'error')) return { text: null, issues, merged: [] };
 
   // ── Duplicates among the datasets: the first copy stays ──
@@ -205,10 +226,10 @@ export function mergeShared({ shared, datasets }) {
   if (issues.some((i) => i.level === 'error')) return { text: null, issues, merged: [] };
 
   // ── Placing: edits on Nepos's text, applied from the back ──
-  /** @type {{ start: number, end: number, text: string }[]} */
+  /** @type {{ start: number, end: number, text: string, seq: number }[]} */
   const edits = [];
   /** @param {number} start @param {number} end @param {string} text */
-  const edit = (start, end, text) => edits.push({ start, end, text });
+  const edit = (start, end, text) => edits.push({ start, end, text, seq: edits.length });
   const frameIndentOf = (/** @type {import('./xml-slice.js').XmlChild} */ f) => indentAt(shared, f.start) ?? '    ';
   /** @param {string} indent @param {GuestItem[]} items */
   const itemsText = (indent, items) => items.map((i) => `\n${indent}${i.text}`).join('');
@@ -306,7 +327,8 @@ export function mergeShared({ shared, datasets }) {
     }
   }
 
-  edits.sort((a, b) => b.start - a.start || b.end - a.end);
+  // From the back; insertions at one offset land in the order they were made (the later one is applied first)
+  edits.sort((a, b) => b.start - a.start || b.end - a.end || b.seq - a.seq);
   let text = shared;
   for (const e of edits) text = text.slice(0, e.start) + e.text + text.slice(e.end);
 
@@ -322,7 +344,7 @@ export function mergeShared({ shared, datasets }) {
     versionOf.set(i.id, i.version);
   }
   for (const r of refsWithin(text, 0, text.length)) {
-    if (r.version === undefined || !versionOf.has(r.ref)) continue;
+    if (r.version === undefined || r.version === 'any' || !versionOf.has(r.ref)) continue;
     const v = versionOf.get(r.ref);
     if (v !== undefined && v !== r.version) error('ext-conflict', `${r.ref} version ${r.version}, the item is version ${v}`, lastDataset);
   }

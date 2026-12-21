@@ -2,7 +2,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createMemoryFs, readText } from '../../src/project/fs.js';
 import { loadExternal, readExternalSettings, setExternalExported, addExternal, removeExternal, backupExternal } from '../../src/project/external-store.js';
-import { nplanZip } from '../fixtures/external/nplan.js';
+import { nplanZip, nplanDataset } from '../fixtures/external/nplan.js';
+import { buildZip } from '../../src/core/zip.js';
 
 const enc = (/** @type {string} */ s) => new TextEncoder().encode(s);
 const spy = (/** @type {any} */ fs) => { const reads = /** @type {string[]} */ ([]); const orig = fs.readBytes; fs.readBytes = vi.fn(async (/** @type {string} */ p) => { reads.push(p); return orig(p); }); return reads; };
@@ -75,5 +76,20 @@ describe('adding and removing', () => {
     await backupExternal(fs, 'a.zip', new Date(2026, 11, 21, 12, 0, 0));
     expect(await fs.readBytes('data/backups/external/2026-12-21T120000-a.zip')).not.toBeNull();
     expect(await fs.readBytes('data/external/a.zip')).not.toBeNull();
+  });
+});
+
+describe('macOS junk in a zip (review of 163)', () => {
+  it('__MACOSX/ folders and ._ files are not entries of the dataset', async () => {
+    const d = nplanDataset();
+    const junk = new Uint8Array([0, 5, 22, 7, 0, 2, 0, 0, 77, 97, 99, 32, 79, 83, 32, 88, 0xff, 0xfe]);
+    const bytes = buildZip([
+      ...d.files.map((f) => ({ name: f.name, data: enc(f.text) })),
+      { name: `__MACOSX/${d.files[0].name}`, data: junk }, { name: `__MACOSX/._${d.files[1].name}`, data: junk }, { name: `._${d.files[1].name}`, data: junk }, { name: `sub/._${d.files[0].name}`, data: junk },
+    ]);
+    const fs = createMemoryFs({ 'data/external/mac.zip': bytes });
+    const [e] = await loadExternal(fs, 'TST', '2026-11-01');
+    expect(e.dataset?.issues.filter((i) => i.level === 'error')).toEqual([]);
+    expect(e.dataset?.files.map((f) => f.name).sort()).toEqual(d.files.map((f) => f.name).sort());
   });
 });

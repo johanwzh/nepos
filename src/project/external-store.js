@@ -85,7 +85,8 @@ async function readOne(fs, name, codespace, today) {
     const zip = openZip(bytes);
     /** @type {{ name: string, bytes: Uint8Array }[]} */
     const entries = [];
-    for (const n of zip.names) if (/\.xml$/i.test(n)) entries.push({ name: n, bytes: await zip.read(n) });
+    // macOS adds a __MACOSX/ folder and ._ files (binary) when it zips: not part of the dataset
+    for (const n of zip.names) if (/\.xml$/i.test(n) && !/(^|[\\/])(__MACOSX[\\/]|\._)/.test(n)) entries.push({ name: n, bytes: await zip.read(n) });
     return readExternal(name, entries, codespace, today);
   } catch (e) {
     return unreadable(e instanceof Error ? e.message : String(e));

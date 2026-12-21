@@ -63,6 +63,90 @@ describe('buildDelivery', () => {
     }
   });
 
+  it('several new containers in one frame come out in XSD order, whether they go before or after a container Nepos has (review of 163)', () => {
+    const d = ds({
+      serviceExtra: `
+          <routePoints>
+            <RoutePoint version="1" id="TST:RoutePoint:90">
+              <projections>
+                <PointProjection version="1" id="TST:PointProjection:90">
+                  <ProjectedPointRef ref="TST:ScheduledStopPoint:1"/>
+                </PointProjection>
+              </projections>
+            </RoutePoint>
+          </routePoints>
+          <lines>
+            <Line version="1" id="TST:Line:90">
+              <Name>Felles</Name>
+              <TransportMode>bus</TransportMode>
+            </Line>
+          </lines>`,
+      calendarExtra: `
+          <dayTypes>
+            <DayType version="1" id="TST:DayType:90"/>
+          </dayTypes>
+          <operatingPeriods>
+            <UicOperatingPeriod version="1" id="TST:UicOperatingPeriod:90">
+              <FromOperatingDayRef ref="TST:OperatingDay:2026-11-02"/>
+              <ToOperatingDayRef ref="TST:OperatingDay:2026-11-03"/>
+              <ValidDayBits>11</ValidDayBits>
+            </UicOperatingPeriod>
+          </operatingPeriods>
+          <dayTypeAssignments>
+            <DayTypeAssignment order="1" version="1" id="TST:DayTypeAssignment:90">
+              <OperatingDayRef ref="TST:OperatingDay:2026-11-02"/>
+              <DayTypeRef ref="TST:DayType:90"/>
+            </DayTypeAssignment>
+          </dayTypeAssignments>`,
+    });
+    expect(d.issues.filter((i) => i.level === 'error')).toEqual([]);
+    const r = build([d]);
+    expect(codes(r).filter((c) => c !== 'ext-upgraded')).toEqual([]);
+    const shared = sharedOf(r);
+    /** @type {Record<string, string[]>} */
+    const got = {};
+    for (const f of findFrames(shared).frames) {
+      const order = CONTAINER_ORDER[f.local];
+      const names = children(shared, f.innerStart, f.innerEnd).map((c) => c.local);
+      got[f.local] = names;
+      const idx = names.map((n) => order.indexOf(n));
+      expect(idx.every((v) => v >= 0), `${f.local}: ${names}`).toBe(true);
+      expect([...idx].sort((a, b) => a - b), `${f.local}: ${names}`).toEqual(idx);
+    }
+    expect(got.ServiceFrame).toEqual(expect.arrayContaining(['additionalNetworks', 'routePoints', 'lines']));
+    expect(got.ServiceCalendarFrame).toEqual(['dayTypes', 'operatingDays', 'operatingPeriods', 'dayTypeAssignments']);
+    // and nothing was lost on the way
+    for (const id of ['TST:RoutePoint:90', 'TST:Line:90', 'TST:DayType:90', 'TST:UicOperatingPeriod:90', 'TST:DayTypeAssignment:90']) expect(shared).toContain(`id="${id}"`);
+  });
+
+  it("an item using a namespace prefix Nepos's file does not declare is ext-unsupported, one that declares it itself or uses gml is fine (review of 163)", () => {
+    const withPrefix = (/** @type {string} */ item, /** @type {string} */ root) => {
+      const d = nplanDataset();
+      d.files[0].text = d.files[0].text.replace('<PublicationDelivery ', `<PublicationDelivery ${root} `).replace('<FrontText>Sentrum</FrontText>', item);
+      return readExternal('p.zip', d.files, 'TST', '2026-11-01');
+    };
+    const bad = build([withPrefix('<FrontText xsi:type="x">Sentrum</FrontText>', 'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"')]);
+    expect(codes(bad)).toContain('ext-unsupported');
+    expect(bad.issues.find((i) => i.code === 'ext-unsupported')?.detail).toContain('xsi');
+    expect(bad.files).toEqual([]);
+    const el = build([withPrefix('<FrontText>Sentrum<siri:Extra/></FrontText>', 'xmlns:siri="http://www.siri.org.uk/siri"')]);
+    expect(el.issues.find((i) => i.code === 'ext-unsupported')?.detail).toContain('siri');
+    const own = build([withPrefix('<FrontText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="x">Sentrum</FrontText>', '')]);
+    expect(codes(own)).not.toContain('ext-unsupported');
+    const gml = build([withPrefix('<FrontText gml:id="g1">Sentrum</FrontText>', '')]);
+    expect(codes(gml)).not.toContain('ext-unsupported');
+    const none = build([withPrefix('<FrontText>Sentrum: nord</FrontText>', '')]);
+    expect(codes(none)).not.toContain('ext-unsupported');
+  });
+
+  it('a reference with version="any" is not a version conflict (review of 163)', () => {
+    const d = nplanDataset();
+    d.files[0].text = d.files[0].text.replace('<AuthorityRef ref="TST:Authority:1" version="1"/>', '<AuthorityRef ref="TST:Authority:1" version="any"/>');
+    const r = build([readExternal('any.zip', d.files, 'TST', '2026-11-01')]);
+    expect(codes(r)).not.toContain('ext-conflict');
+    expect(sharedOf(r)).toContain('<AuthorityRef ref="TST:Authority:1" version="any"/>');
+  });
+
   it('the same Authority with the same data is one copy and Nepos keeps its reference', () => {
     // Nepos writes NOG:Authority:aaaaaaaaaa1 only with orgs of its own; make the dataset carry the same (name and type equal)
     const input = { ...probeInput() };
@@ -120,6 +204,14 @@ describe('buildDelivery', () => {
     expect(shared).toContain('<SiteFrame version="1" id="TST:SiteFrame:1">');
     expect(shared).toContain('<FlexibleStopPlace version="1" id="TST:FlexibleStopPlace:1">');
     expect(shared.indexOf('<SiteFrame')).toBeGreaterThan(shared.indexOf('<ServiceCalendarFrame'));
+  });
+
+  it('a SiteFrame with the last container of the XSD order (siteFacilitySets) is known (review of 163)', () => {
+    const d = ds({ siteFrame: true, siteExtra: '\n          <siteFacilitySets>\n            <SiteFacilitySet version="1" id="TST:SiteFacilitySet:1"/>\n          </siteFacilitySets>' });
+    expect(d.issues.filter((i) => i.level === 'error')).toEqual([]);
+    const r = build([d]);
+    expect(codes(r)).not.toContain('ext-unsupported');
+    expect(sharedOf(r)).toContain('id="TST:SiteFacilitySet:1"');
   });
 
   it("the CompositeFrame gets the dataset's codespaces and a widened validity", () => {

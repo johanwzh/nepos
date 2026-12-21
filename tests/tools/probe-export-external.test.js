@@ -69,6 +69,16 @@ describe('the probe with an external dataset', () => {
     expect(probeExport({ files, project }).errors.some((e) => e.includes('TST:Network:1'))).toBe(true);
   });
 
+  it('containers of the merged shared file out of XSD order are an error (review of 163)', () => {
+    const { files, project } = setup();
+    expect(probeExport({ files, project }).errors).toEqual([]);
+    const sh = /** @type {string} */ (files.get('_TST-shared.xml'));
+    const block = /<additionalNetworks>[\s\S]*?<\/additionalNetworks>/.exec(sh)?.[0] ?? '';
+    expect(block).not.toBe('');
+    files.set('_TST-shared.xml', sh.replace(block, '').replace('</stopAssignments>', `</stopAssignments>${block}`));
+    expect(probeExport({ files, project }).errors.some((e) => e.includes('XSD order') && e.includes('ServiceFrame'))).toBe(true);
+  });
+
   it('a DatedServiceJourneyRef left in a line file is an error', () => {
     const { files, project } = setup();
     const name = /** @type {string} */ ([...files.keys()].find((n) => n.includes('Ekstern')));
@@ -91,5 +101,14 @@ describe('the probe with an external dataset', () => {
     expect(a.errors).toEqual([]);
     expect(b).toEqual({ ...a, stats: { ...a.stats } });
     expect(a.stats.external).toEqual([]);
+  });
+});
+
+describe('the probe and version="any" (review of 163)', () => {
+  it('a merged delivery with a version="any" reference probes clean', () => {
+    const { files, project } = setup({});
+    const sh = /** @type {string} */ (files.get('_TST-shared.xml'));
+    files.set('_TST-shared.xml', sh.replace('<AuthorityRef ref="TST:Authority:1" version="1"/>', '<AuthorityRef ref="TST:Authority:1" version="any"/>'));
+    expect(probeExport({ files, project }).errors.filter((e) => e.includes('is version'))).toEqual([]);
   });
 });

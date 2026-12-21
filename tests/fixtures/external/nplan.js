@@ -6,7 +6,7 @@ import { buildZip } from '../../../src/core/zip.js';
 /**
  * @typedef {{ version?: string, codespace?: string, lineId?: string, publicCode?: string, extraCommon?: string,
  *   operatingDayDate?: string, frameDefaults?: string, siteFrame?: boolean, frameExtra?: string, authorityId?: string, operatorId?: string,
- *   commonName?: string, lineName?: string, lineExtra?: string }} NplanOpts
+ *   commonName?: string, lineName?: string, lineExtra?: string, serviceExtra?: string, calendarExtra?: string, siteExtra?: string }} NplanOpts
  */
 
 /** @param {NplanOpts} [o] */
@@ -64,7 +64,7 @@ export function nplanDataset(o = {}) {
             <FlexibleStopPlace version="1" id="${cs}:FlexibleStopPlace:1">
               <Name>Sone 1</Name>
             </FlexibleStopPlace>
-          </flexibleStopPlaces>
+          </flexibleStopPlaces>${o.siteExtra ?? ''}
         </SiteFrame>` : '';
   const common = `${head(version)}${composite('1', `
         <ResourceFrame version="1" id="${cs}:ResourceFrame:1">${o.frameExtra ?? ''}
@@ -83,7 +83,7 @@ export function nplanDataset(o = {}) {
           <Network version="1" id="${cs}:Network:1">
             <Name>Ekstern nett</Name>
             <AuthorityRef ref="${authority}" version="1"/>
-          </Network>
+          </Network>${o.serviceExtra ?? ''}
           <destinationDisplays>
             <DestinationDisplay version="1" id="${cs}:DestinationDisplay:1">
               <FrontText>Sentrum</FrontText>
@@ -102,7 +102,7 @@ export function nplanDataset(o = {}) {
             <OperatingDay version="0" id="${cs}:OperatingDay:2026-11-03">
               <CalendarDate>2026-11-03</CalendarDate>
             </OperatingDay>
-          </operatingDays>
+          </operatingDays>${o.calendarExtra ?? ''}
         </ServiceCalendarFrame>${site}`)}${tail}`;
   const lineXml = `${head(version)}${composite('7', `
         <ServiceFrame version="1" id="${cs}:ServiceFrame:7">
