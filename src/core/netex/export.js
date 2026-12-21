@@ -2,6 +2,8 @@ import { collectNeTExData } from './collect.js';
 import { genSharedXml } from './shared.js';
 import { genLineXml } from './line.js';
 import { genFaresXml } from './fares.js';
+import { upgradeTo116 } from './external.js';
+import { planFiles, mergeShared, lineFileNames } from './external-merge.js';
 
 /**
  * Build all NeTEx files for a project: the shared file first, then one file per line.
@@ -25,4 +27,32 @@ export function buildNeTExFiles({ codespace, deliveryName, routes, orgs, orgMode
   const faresXml = fares ? genFaresXml({ fares, data, calendars, timestamp, stopPlaceOf }) : null;
   if (faresXml) files.push({ name: '_fares.xml', xml: faresXml });
   return files;
+}
+
+/**
+ * The delivery with external datasets (backlog 163): Nepos's files exactly as buildNeTExFiles writes them, the datasets'
+ * shared data merged into the shared file and their line files added (upgraded to 1.16). With no dataset this is
+ * buildNeTExFiles and nothing else runs (spec §0). Any error gives no files, only the issues.
+ * @param {Parameters<typeof buildNeTExFiles>[0]} input
+ * @param {import('./external.js').ExternalDataset[]} datasets the exported datasets
+ * @param {{ orgs?: import('../orgs.js').Company[], today?: string }} [opts]
+ * @returns {{ files: { name: string, xml: string }[], issues: import('./external.js').ExternalIssue[] }}
+ */
+export function buildDelivery(input, datasets, { orgs = input.orgs, today = '' } = {}) {
+  const files = buildNeTExFiles(input);
+  if (!datasets.length) return { files, issues: [] };
+  const own = datasets.flatMap((d) => d.issues.filter((i) => i.level === 'error'));
+  if (own.length) return { files: [], issues: own };
+  const plan = planFiles({ own: files, datasets, orgs, orgMode: input.orgMode, codespace: input.codespace });
+  if (plan.issues.some((i) => i.level === 'error')) return { files: [], issues: plan.issues };
+  const merge = mergeShared({ shared: files[0].xml, today, datasets: datasets.map((d) => ({ name: d.name, commons: d.files.filter((f) => f.common).map((f) => ({ name: f.name, text: f.text })), period: d.period })) });
+  const issues = [...plan.issues, ...merge.issues];
+  if (merge.text === null || issues.some((i) => i.level === 'error')) return { files: [], issues };
+  const names = lineFileNames(files.map((f) => f.name), datasets.map((d) => ({ name: d.name, lineFiles: d.files.filter((f) => !f.common).map((f) => f.name) })));
+  const out = [{ name: files[0].name, xml: merge.text }, ...files.slice(1)];
+  for (const n of names) {
+    const f = /** @type {import('./external.js').ExternalFile} */ (datasets.find((d) => d.name === n.dataset)?.files.find((x) => x.name === n.file));
+    out.push({ name: n.name, xml: upgradeTo116(f.text) });
+  }
+  return { files: out, issues };
 }

@@ -3,7 +3,7 @@
 // so a version bump does not break them. These snapshots are never edited by hand.
 import { describe, it, expect } from 'vitest';
 import { createHash } from 'node:crypto';
-import { buildNeTExFiles } from '../../../src/core/netex/export.js';
+import { buildNeTExFiles, buildDelivery } from '../../../src/core/netex/export.js';
 import { goldenInputs } from '../../fixtures/export-inputs.js';
 
 /** @param {{ name: string, xml: string }[]} files */
@@ -17,6 +17,11 @@ describe("today's export, fixed", () => {
   for (const [name, input] of Object.entries(goldenInputs())) {
     it(`${name}: the same files, names and bytes`, () => {
       expect(fingerprint(buildNeTExFiles(input))).toMatchSnapshot();
+    });
+    it(`${name}: buildDelivery with no dataset is the same delivery`, () => {
+      const r = buildDelivery(input, []);
+      expect(r.issues).toEqual([]);
+      expect(r.files).toEqual(buildNeTExFiles(input));
     });
   }
 });

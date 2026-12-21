@@ -7,7 +7,7 @@ import { NETEX_PROFILE } from './xml.js';
  * @typedef {{ name: string, text: string, common: boolean, version: string }} ExternalFile
  * @typedef {{ id: string, publicCode: string, name: string, file: string }} ExternalLine
  * @typedef {{ name: string, files: ExternalFile[], version: string, lines: ExternalLine[], period: { from: string, to: string } | null,
- *   ids: Map<string, { el: string, file: string, common: boolean }>, issues: ExternalIssue[] }} ExternalDataset
+ *   ids: Map<string, { el: string, file: string, common: boolean }>, fileIds: Map<string, { id: string, el: string }[]>, issues: ExternalIssue[] }} ExternalDataset
  */
 
 /** Every code the external checks can give; each has a text 'chk:<code>' in both languages. */
@@ -93,7 +93,7 @@ const childText = (inner, tag) => { const m = new RegExp(`<${tag}>([^<]*)</${tag
  * @param {string} file
  * @returns {ExternalLine[]}
  */
-function scanLines(xml, file) {
+export function scanLines(xml, file) {
   /** @type {ExternalLine[]} */
   const out = [];
   for (const m of xml.matchAll(TAG)) {
@@ -109,7 +109,7 @@ function scanLines(xml, file) {
 }
 
 /** The dates of a file: every OperatingDay's CalendarDate, and the From/To dates of its AvailabilityConditions and OperatingPeriods. @param {string} xml @returns {string[]} */
-function datesOf(xml) {
+export function datesOf(xml) {
   /** @type {string[]} */
   const out = [];
   for (const m of xml.matchAll(/<CalendarDate>\s*(\d{4}-\d\d-\d\d)/g)) out.push(m[1]);
@@ -205,7 +205,7 @@ export function readExternal(name, entries, codespace, today) {
   const order = new Map(EXTERNAL_CODES.map((c, i) => [c, i]));
   issues.sort((a, b) => (a.level === b.level ? 0 : a.level === 'error' ? -1 : 1) || (order.get(a.code) ?? 0) - (order.get(b.code) ?? 0));
   const version = files.find((f) => f.version.startsWith('1.15'))?.version ?? files[0]?.version ?? '';
-  return { name, files, version, lines, period, ids, issues };
+  return { name, files, version, lines, period, ids, fileIds: perFile, issues };
 }
 
 /**

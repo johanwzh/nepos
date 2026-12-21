@@ -14,6 +14,7 @@ export const probeErn = [
   '#TRL;2;NSR:Quay:3;C;34;0;-1;-1;34;-1', '#TRC;0;0010;1;0;0;0;0', '#TRC;1;0720;0;0;0;0;0',
   '#FOT;0;1;Stops on signal;nob', '#DSK;0;0;;1',
 ].join('\r\n') + '\r\n';
+/** @type {import('../../src/core/calendars.js').Calendar[]} */
 export const probeCalendars = [{ id: 'cal-1', name: 'November', ranges: [['20261102', '20261115']] }];
 
 /** A TST project of one line, as the probe test builds it (the dataset fixture of backlog 163 shares its codespace and days). */
