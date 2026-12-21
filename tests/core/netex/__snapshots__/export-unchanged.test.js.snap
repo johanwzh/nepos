@@ -1,0 +1,86 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`today's export, fixed > codespaceOrgs: the same files, names and bytes 1`] = `
+[
+  {
+    "bytes": 5758,
+    "name": "_TST-shared.xml",
+    "sha256": "71ea7a0f78a90565b236f2dc60b5a7cb357fdc40872601a53bc177aaf86af70d",
+  },
+  {
+    "bytes": 31364,
+    "name": "TST-Line-50.xml",
+    "sha256": "e85dcb150979b14d019813e70c6ac66a32c5d2d9f95fef8bd93e698546c16690",
+  },
+]
+`;
+
+exports[`today's export, fixed > fares: the same files, names and bytes 1`] = `
+[
+  {
+    "bytes": 19454,
+    "name": "_TST-shared.xml",
+    "sha256": "772ea6ef5cf75f865754c70e4ed11c78be05fe401a0116c72e735bc7d3d3c454",
+  },
+  {
+    "bytes": 41150,
+    "name": "TST-Line-r1.xml",
+    "sha256": "956abbe4b64fd20c3b95339f3527ffa090283566759f44805f025ee0441f99ab",
+  },
+  {
+    "bytes": 6775,
+    "name": "_fares.xml",
+    "sha256": "ef7e5da85f9d631b4d34a5cc1ed2bc139ac501f0a4710260f647712984895589",
+  },
+]
+`;
+
+exports[`today's export, fixed > nog: the same files, names and bytes 1`] = `
+[
+  {
+    "bytes": 4854,
+    "name": "_TST-shared.xml",
+    "sha256": "3fa46be6531d2e86b750dade5560560344d7b5256a57f1b9d6bad5a612f48c49",
+  },
+  {
+    "bytes": 31364,
+    "name": "TST-Line-50.xml",
+    "sha256": "54ba3f1a750b61ce868329186ad6d407abb24b918ca4de98633a845870cbbcb0",
+  },
+]
+`;
+
+exports[`today's export, fixed > probe: the same files, names and bytes 1`] = `
+[
+  {
+    "bytes": 5273,
+    "name": "_TST-shared.xml",
+    "sha256": "5b2971610746bb4f3a20895efcbbdda9681d55c2aef3765f36faebe160dbd8b7",
+  },
+  {
+    "bytes": 31364,
+    "name": "TST-Line-50.xml",
+    "sha256": "54ba3f1a750b61ce868329186ad6d407abb24b918ca4de98633a845870cbbcb0",
+  },
+]
+`;
+
+exports[`today's export, fixed > sample: the same files, names and bytes 1`] = `
+[
+  {
+    "bytes": 31817,
+    "name": "_TST-shared.xml",
+    "sha256": "6c788b4e2fa4888d13cd03458004b9b4c0928aeb28231e4cdb09fd4b4cf9f63e",
+  },
+  {
+    "bytes": 89358,
+    "name": "TST-Line-10.xml",
+    "sha256": "854a6e01fe7cd21460b8e064364f20b1677e5dad5134c21225cc55635e37ce12",
+  },
+  {
+    "bytes": 41545,
+    "name": "TST-Line-20.xml",
+    "sha256": "cffa84395db52ef783ed76b79828509c23a5492a29e651a81b86ddf72a8cf67b",
+  },
+]
+`;
