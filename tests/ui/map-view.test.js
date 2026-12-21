@@ -20,6 +20,8 @@ vi.mock('maplibre-gl', () => {
     getSource(/** @type {string} */ id) { return this.sources[id]; }
     addLayer(/** @type {any} */ l) { this.layers.push(l); }
     getCanvas() { return { style: {} }; }
+    hasImage() { return !!this.image; }
+    addImage(/** @type {string} */ id, /** @type {any} */ img, /** @type {any} */ o) { this.image = { id, img, o }; }
   }
   class FakeMarker {
     constructor(/** @type {any} */ opts) { this.opts = opts; /** @type {Record<string, Function>} */ this.handlers = {}; this.at = [0, 0]; markers.push(this); }
@@ -59,6 +61,53 @@ describe('routing on the map', () => {
     map.sources = {};
     map.fire('style.load');
     expect(map.sources.links.data.features).toHaveLength(1);
+  });
+
+  it('adds the arrow image with pixelRatio 2 on every style load', () => {
+    const { map } = view();
+    expect(map.image.id).toBe('nepos-arrow');
+    expect(map.image.o).toEqual({ pixelRatio: 2 });
+    expect(map.image.img.width).toBe(20);
+    map.image = null; // a style change drops the images
+    map.fire('style.load');
+    expect(map.image.id).toBe('nepos-arrow');
+  });
+
+  it('setTurnMarks and setArrows fill their sources with the properties the layers read', () => {
+    const { v, map } = view();
+    v.setTurnMarks([{ coords: [[10, 59], [10.001, 59]], kind: 'uturn', side: -1 }, { coords: [[10.1, 59], [10.101, 59]], kind: 'sharp', side: 1 }]);
+    v.setArrows([{ at: [10, 59], bearing: 90, z: 12 }]);
+    expect(map.sources.turns.data.features.map((/** @type {any} */ f) => [f.geometry.type, f.properties])).toEqual([['LineString', { kind: 'uturn', side: -1 }], ['LineString', { kind: 'sharp', side: 1 }]]);
+    expect(map.sources.arrows.data.features.map((/** @type {any} */ f) => [f.geometry.type, f.geometry.coordinates, f.properties])).toEqual([['Point', [10, 59], { bearing: 90, z: 12 }]]);
+    v.setTurnMarks([]);
+    v.setArrows([]);
+    expect(map.sources.turns.data.features).toEqual([]);
+    expect(map.sources.arrows.data.features).toEqual([]);
+  });
+
+  it('draws the turn marks and the arrows above the legs and under the hit layer, the arrows last', () => {
+    const { map } = view();
+    const ids = map.layers.map((/** @type {any} */ l) => l.id);
+    expect(ids.indexOf('turns')).toBeGreaterThan(ids.indexOf('links-selected'));
+    expect(ids.indexOf('arrows')).toBeGreaterThan(ids.indexOf('turns'));
+    expect(ids.indexOf('links-hit')).toBeGreaterThan(ids.indexOf('arrows'));
+    const turns = map.layers.find((/** @type {any} */ l) => l.id === 'turns');
+    expect(turns.paint['line-offset']).toEqual(['*', ['get', 'side'], 9]);
+    const arrows = map.layers.find((/** @type {any} */ l) => l.id === 'arrows');
+    expect(arrows.minzoom).toBe(10);
+    expect(arrows.filter).toEqual(['>=', ['zoom'], ['get', 'z']]);
+    expect(arrows.layout['icon-image']).toBe('nepos-arrow');
+    expect(arrows.layout['icon-rotate']).toEqual(['get', 'bearing']);
+  });
+
+  it('keeps the turn marks and the arrows across a style change', () => {
+    const { v, map } = view();
+    v.setTurnMarks([{ coords: [[10, 59], [10.001, 59]], kind: 'uturn', side: 1 }]);
+    v.setArrows([{ at: [10, 59], bearing: 0, z: 10 }]);
+    map.sources = {};
+    map.fire('style.load');
+    expect(map.sources.turns.data.features).toHaveLength(1);
+    expect(map.sources.arrows.data.features).toHaveLength(1);
   });
 
   it('a click on a leg reports its key and the point', () => {

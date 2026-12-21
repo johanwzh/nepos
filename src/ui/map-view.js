@@ -3,6 +3,7 @@
 // change (light/dark): every source is filled again when the new style has loaded.
 import maplibregl from 'maplibre-gl';
 import { t } from '../i18n/strings.js';
+import { arrowImage } from './map-arrow.js';
 
 /** @typedef {[number, number]} LonLat */
 /**
@@ -13,6 +14,8 @@ import { t } from '../i18n/strings.js';
  * @typedef {{ key: string, coords: LonLat[], state: 'routed' | 'flagged' | 'failed' | 'selected' | 'via' | 'old' | 'faint' | 'stale' | 'free' }} MapLink
  *   via: a leg through waypoints; old: the saved route under a proposal; faint: the table set's other patterns; stale: a
  *   saved route out of date (the timetable's map) — routing editor, 2026-10-31
+ * @typedef {{ coords: LonLat[], kind: 'uturn' | 'sharp', side: 1 | -1 }} MapTurn   a stretch to outline; side: the outside of the turn
+ * @typedef {{ at: LonLat, bearing: number, z: number }} MapArrow   z: the zoom level it shows from
  * @typedef {{ lon: number, lat: number, r: number, tooltip: string, c?: string }} MapDot   c: the dot's colour (default blue)
  */
 
@@ -48,7 +51,7 @@ export function createMapView(el, { style, dark = false }) {
   map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: true }), 'top-left');
 
   /** What each source holds, so a new style can be filled again. @type {Record<string, any>} */
-  const data = { network: collection([]), netstops: collection([]), links: collection([]), 'trip-line': collection([]), dashed: collection([]), dots: collection([]), ring: collection([]), mtrips: collection([]) };
+  const data = { network: collection([]), netstops: collection([]), links: collection([]), 'trip-line': collection([]), dashed: collection([]), dots: collection([]), ring: collection([]), mtrips: collection([]), turns: collection([]), arrows: collection([]) };
   let isDark = dark;
   const size = { w: el.clientWidth, h: el.clientHeight };
   let ready = false;
@@ -59,6 +62,8 @@ export function createMapView(el, { style, dark = false }) {
   const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 10 });
 
   function addLayers() {
+    // the direction arrow (backlog 164): a style change drops images, so it is added with the layers each time
+    if (!map.hasImage('nepos-arrow')) map.addImage('nepos-arrow', arrowImage(), { pixelRatio: 2 });
     for (const [id, value] of Object.entries(data)) map.addSource(id, { type: 'geojson', data: value });
     // The network (Oversikt): stretches with their own width and colour, and the stops
     map.addLayer({ id: 'network', type: 'line', source: 'network', layout: { 'line-join': 'round', 'line-cap': 'round' },
@@ -79,6 +84,13 @@ export function createMapView(el, { style, dark = false }) {
     link('flagged', { 'line-color': '#e08a00', 'line-width': 4, 'line-opacity': 0.95 });
     link('failed', { 'line-color': '#c62828', 'line-width': 3, 'line-dasharray': [2, 2] });
     link('selected', { 'line-color': BLUE, 'line-width': 6 });
+    // Turn marks (backlog 164): an outline just outside a turn, red where the route runs back on itself, orange for a sharp
+    // turn; the offset is to the outside, so a fold gets a bracket. Then the direction arrows on the right edge of the line.
+    map.addLayer({ id: 'turns', type: 'line', source: 'turns', layout: { 'line-join': 'round', 'line-cap': 'butt' },
+      paint: { 'line-color': ['match', ['get', 'kind'], 'uturn', '#d32f2f', '#e08a00'], 'line-width': 2.5, 'line-offset': ['*', ['get', 'side'], 9] } });
+    map.addLayer({ id: 'arrows', type: 'symbol', source: 'arrows', minzoom: 10, filter: ['>=', ['zoom'], ['get', 'z']],
+      layout: { 'icon-image': 'nepos-arrow', 'icon-rotate': ['get', 'bearing'], 'icon-rotation-alignment': 'map', 'icon-offset': [2.5, 0],
+        'icon-allow-overlap': true, 'icon-ignore-placement': true } });
     // An invisible wide line over the legs: easy to point at
     map.addLayer({ id: 'links-hit', type: 'line', source: 'links', paint: { 'line-color': '#000', 'line-width': 14, 'line-opacity': 0 } });
     map.addLayer({ id: 'trip-line', type: 'line', source: 'trip-line', paint: { 'line-color': BLUE, 'line-width': 3, 'line-opacity': 0.85 } });
@@ -153,6 +165,10 @@ export function createMapView(el, { style, dark = false }) {
     setTrips(trips) { put('mtrips', collection(trips.map((p) => pointFeature([p.lon, p.lat], { c: p.c, waiting: p.waiting, tooltip: p.tooltip ?? '' })))); },
     /** A routing session's legs. @param {MapLink[]} links */
     setLinks(links) { put('links', collection(links.map((l) => lineFeature(l.coords, { key: l.key, state: l.state })))); },
+    /** The turn marks of a routing pattern. @param {MapTurn[]} marks */
+    setTurnMarks(marks) { put('turns', collection(marks.map((m) => lineFeature(m.coords, { kind: m.kind, side: m.side })))); },
+    /** The direction arrows of a routing pattern. @param {MapArrow[]} arrows */
+    setArrows(arrows) { put('arrows', collection(arrows.map((a) => pointFeature(a.at, { bearing: a.bearing, z: a.z })))); },
     /** @param {(key: string, lngLat: LonLat) => void} fn */
     onLinkClick(fn) { linkClick.push(fn); },
     /**
