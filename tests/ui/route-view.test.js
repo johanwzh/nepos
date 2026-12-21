@@ -631,3 +631,98 @@ describe('automatic routing (backlog 165)', () => {
     expect(rv().querySelectorAll('.rv-auto')).toHaveLength(0);
   });
 });
+
+describe('review fixes for the new workflow (2026-12-21)', () => {
+  const go = () => /** @type {HTMLElement} */ (q('.rv-go'));
+  const names = () => [...go().querySelectorAll('button')].map((b) => b.className.replace('pop-btn ', ''));
+  /** Select leg K1 of pattern A on the map, then add a waypoint to it. */
+  async function addWaypoint() {
+    thumbs()[0].click();
+    await settle();
+    drawn.linkClick.at(-1)?.(K1, [10.005, 59]);
+    await settle();
+    drawn.linkClick.at(-1)?.(K1, [10.005, 59.001]);
+    await settle();
+  }
+
+  it('a failed automatic update still writes what it had kept before it failed, and says why', async () => {
+    app.settings.autoRoute = true;
+    session.updateAll = vi.fn(async () => { await session.route('A'); await session.accept('A'); throw new Error('boom'); });
+    await open();
+    expect(JSON.parse(/** @type {string} */ (await readText(fs, 'data/links/50.json'))).links[K1]).toBeTruthy();
+    expect(q('.rv-error')?.textContent).toContain('boom');
+  });
+
+  it('an automatic update that only stamped a new accept time writes nothing', async () => {
+    const f = /** @type {any} */ (session.file());
+    f.patterns = { A: { stops: ['s'], keys: [K1], trips: [], acceptedAt: '2026-01-01T00:00:00.000Z' } };
+    app.settings.autoRoute = true;
+    session.updateAll = vi.fn(async () => ({ ...f, patterns: { A: { ...f.patterns.A, acceptedAt: '2026-12-21T10:00:00.000Z' } } }));
+    await open();
+    expect(session.updateAll).toHaveBeenCalled();
+    expect(await readText(fs, 'data/links/50.json')).toBeNull();
+  });
+
+  it('automatic mode: a waypoint on a leg with no route is not kept; the proposal is dropped and the page says why', async () => {
+    app.settings.autoRoute = true;
+    /** @type {any} */ (session).route = vi.fn(async (/** @type {string} */ id, /** @type {string} */ key) => { /** @type {any} */ (session.proposal(id)).legs.set(key, { status: 'No route' }); });
+    await open();
+    await addWaypoint();
+    expect(session.accept).not.toHaveBeenCalled();
+    expect(session.discard).toHaveBeenCalledWith('A');
+    expect(session.pending()).toEqual([]);
+    expect(q('.rv-error')?.textContent).toContain('Ingen rute');
+    expect(await readText(fs, 'data/links/50.json')).toBeNull();
+  });
+
+  it('automatic mode: routing the waypoint throws; nothing is left pending and the page says why', async () => {
+    app.settings.autoRoute = true;
+    session.route = vi.fn(async () => { throw new Error('routing-offline'); });
+    await open();
+    await addWaypoint();
+    expect(session.discard).toHaveBeenCalledWith('A');
+    expect(session.pending()).toEqual([]);
+    expect(q('.rv-error')).not.toBeNull();
+    expect(go().querySelector('.rv-manual')).not.toBeNull();
+    expect(await readText(fs, 'data/links/50.json')).toBeNull();
+  });
+
+  it('waypoints placed before Route (a proposal with no legs yet): the bar offers Route and Reject, and Reject drops them', async () => {
+    await open();
+    await addWaypoint();
+    expect(session.pending()).toEqual(['A']);
+    expect(names()).toEqual(['primary rv-route', 'rv-reject']);
+    /** @type {HTMLButtonElement} */ (btn('.rv-reject')).click();
+    await settle();
+    expect(session.discard).toHaveBeenCalledWith('A');
+    expect(session.pending()).toEqual([]);
+    expect(names()).toEqual(['primary rv-route']);
+    expect(await readText(fs, 'data/links/50.json')).toBeNull();
+  });
+
+  it('two changes queued behind each other keep the page busy until the last one is done', async () => {
+    await open();
+    await addWaypoint();
+    /** @type {(() => void)[]} */
+    const gates = [];
+    session.setWaypoints = vi.fn(() => new Promise((r) => { gates.push(() => r(undefined)); }));
+    const wp = drawn.markers.find((m) => m.draggable);
+    wp.onDragEnd([10.006, 59.002]);
+    wp.onDragEnd([10.007, 59.002]);
+    await settle();
+    expect(go().querySelector('.rv-busy')).not.toBeNull();
+    gates[0]();
+    await settle();
+    expect(gates).toHaveLength(2); // the second change is running now
+    expect(go().querySelector('.rv-busy')).not.toBeNull();
+    expect(go().querySelectorAll('button')).toHaveLength(0);
+    gates[1]();
+    await settle();
+    expect(go().querySelector('.rv-busy')).toBeNull();
+  });
+
+  it('the old header close button is gone too', async () => {
+    await open();
+    expect(btn('.rv-x')).toBeNull();
+  });
+});

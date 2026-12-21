@@ -62,12 +62,16 @@ let selLeg = null;
 /** @type {number | null} the selected waypoint of the selected leg */
 let selWp = null;
 let busy = false;
+/** How many queued changes of this session are not done yet: the page is busy until the last one is. */
+let tasks = 0;
 /** What a busy view is waiting for: the map data downloaded so far ('' while it routes). */
 let progress = '';
 let error = '';
 let fitFor = '';
 /** The pattern's turn marks and arrows, computed again only when its geometry changes (backlog 164). @type {{ key: string, turns: import('../routing/route-marks.js').TurnMark[], arrows: import('../routing/route-marks.js').ArrowPoint[] }} */
 let marks = { key: '', turns: [], arrows: [] };
+/** What the map was last given (setData re-tiles thousands of points): the map and the turn marks array it holds. @type {{ v: any, marks: any }} */
+let pushed = { v: null, marks: null };
 /** Changes run one after the other; each session has its own queue (a closed one may never settle: plan-3 final I1). */
 let queue = Promise.resolve();
 /** @type {import('./map-view.js').MapView | null} */
@@ -179,11 +183,15 @@ function enqueue(fn) {
   const s = session;
   if (!s) return Promise.resolve();
   busy = true;
+  tasks++;
   render();
   queue = queue.then(() => (session === s ? fn(s) : undefined)).catch((e) => { if (session === s) error = message(e); })
-    .then(() => { if (session === s) { busy = false; progress = ''; render(); } });
+    .then(() => { if (session === s) { if (--tasks <= 0) { tasks = 0; busy = false; progress = ''; } render(); } });
   return queue;
 }
+
+/** What a links file says, without the accept times. @param {any} f */
+const contentOf = (f) => JSON.stringify([f.links, f.snaps, Object.entries(f.patterns ?? {}).map(([k, p]) => [k, { .../** @type {any} */ (p), acceptedAt: 0 }])]);
 
 /** The last write of the links file: a new session waits for it, so it starts from what was saved (final review 3). */
 let writing = Promise.resolve();
@@ -229,11 +237,13 @@ function setVia(key, via) {
   if (!id) return;
   enqueue(async (s) => {
     await s.setWaypoints(id, key, via);
-    // automatic routing: the new waypoints are routed and kept at once, no proposal is left open
-    if (app.settings.autoRoute) {
+    // automatic routing: the new waypoints are routed and kept at once; no proposal is left open, whatever happens
+    if (!app.settings.autoRoute) return;
+    try {
       if (!s.proposal(id)?.legs.has(key)) await s.route(id, key);
+      if (!isLink(s.proposal(id)?.legs.get(key))) { s.discard(id); error = t('rtNoRoute'); return; }
       await write(s, await s.accept(id));
-    }
+    } catch (e) { s.discard(id); throw e; }
   });
 }
 
@@ -315,8 +325,7 @@ function drawMap() {
     const path = pathOf(legLines);
     marks = st ? { key: markKey, turns: turnMarks(path), arrows: arrowPoints(path) } : { key: '', turns: [], arrows: [] };
   }
-  v.setTurnMarks(marks.turns);
-  v.setArrows(marks.arrows);
+  if (pushed.v !== v || pushed.marks !== marks.turns) { v.setTurnMarks(marks.turns); v.setArrows(marks.arrows); pushed = { v, marks: marks.turns }; }
   v.setStopLabels((st?.pattern.stops ?? []).flatMap((s, i) => (s.quay ? [{ lon: s.quay.lon, lat: s.quay.lat, name: s.name, n: i + 1 }] : [])));
   const via = st && selLeg ? viaOf(st, selLeg) : [];
   /** @type {{ at: LonLat, road: string, where: string }[]} the U-turns of the pattern's legs (107) */
@@ -486,7 +495,8 @@ function goBar() {
   const st = current();
   if (!st || !st.pattern.keys.some(Boolean)) return '';
   if (st.proposal?.legs.size) return b('rv-accept', 'rvAccept', true) + b('rv-reject', 'rvReject');
-  return b('rv-route', 'rvRoute', st.state !== 'green');
+  // waypoints placed before Route make a proposal with no legs yet: Reject drops them
+  return b('rv-route', 'rvRoute', st.state !== 'green') + (st.proposal ? b('rv-reject', 'rvReject') : '');
 }
 
 /**
@@ -590,7 +600,7 @@ async function start(id) {
   await writing;
   if (n !== starts || !isOpen) return;
   setId = id;
-  selPattern = null; selLeg = null; selWp = null; error = ''; busy = false; fitFor = '';
+  selPattern = null; selLeg = null; selWp = null; error = ''; busy = false; tasks = 0; fitFor = '';
   marks = { key: '', turns: [], arrows: [] };
   queue = Promise.resolve();
   session = makeSession({ code, rs, setId, onProgress: (done, total) => { progress = done < total ? t('rvFetching', done, total) : t('rvRoutingNow'); render(); } });
@@ -602,7 +612,13 @@ async function start(id) {
     await s.open();
     const f = await s.checkLimits?.();
     if (f) await write(s, f);
-    if (app.settings.autoRoute) { const before = s.file(), after = await s.updateAll(); if (after !== before) await write(s, after); }
+    if (app.settings.autoRoute) {
+      // what a failed update had kept before it failed is written too; the same result routed again (a new accept time) is no change
+      const before = contentOf(s.file());
+      /** @type {import('../project/links-store.js').LineLinks | null} */
+      let after = null;
+      try { after = await s.updateAll(); } finally { after = after ?? s.file(); if (contentOf(after) !== before) await write(s, after); }
+    }
   });
 }
 

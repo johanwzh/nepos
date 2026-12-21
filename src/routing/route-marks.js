@@ -46,26 +46,31 @@ export function pathOf(legs) {
   /** @type {LonLat[]} */
   const coords = [];
   /** @type {number[]} */
-  const joins = [];
-  let along = 0;
+  /** the coordinate each join sits at */
+  const at = [];
   for (const leg of legs) {
     if (!leg.length) continue;
     let from = 0;
     const last = coords[coords.length - 1];
     if (last && Math.abs(last[0] - leg[0][0]) < 1e-9 && Math.abs(last[1] - leg[0][1]) < 1e-9) from = 1;
-    if (coords.length) joins.push(along);
-    for (let i = from; i < leg.length; i++) {
-      const prev = coords[coords.length - 1];
-      if (prev) along += flatM(prev, leg[i]);
-      coords.push(leg[i]);
-    }
+    if (coords.length) at.push(coords.length - 1);
+    for (let i = from; i < leg.length; i++) coords.push(leg[i]);
   }
-  return { coords, joins };
+  // measured like `resample` measures, on one projection for the whole path, so joins and samples agree on a long path too
+  const { cum } = flatten(coords);
+  return { coords, joins: at.map((i) => cum[i]) };
 }
 
-/** Flat distance in metres between two close points (the same projection `resample` uses). @param {LonLat} a @param {LonLat} b */
-function flatM(a, b) {
-  return Math.hypot((b[0] - a[0]) * M_LON * Math.cos(((a[1] + b[1]) / 2) * RAD), (b[1] - a[1]) * M_LAT);
+/** The coordinates on a flat projection at their mean latitude, from the first one, and the metres along them. @param {LonLat[]} coords */
+function flatten(coords) {
+  const meanLat = coords.reduce((sum, c) => sum + c[1], 0) / (coords.length || 1);
+  const kx = M_LON * Math.cos(meanLat * RAD);
+  const [lon0, lat0] = coords[0] ?? [0, 0];
+  /** @type {[number, number][]} */
+  const pts = coords.map((c) => [(c[0] - lon0) * kx, (c[1] - lat0) * M_LAT]);
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  return { pts, cum };
 }
 
 /** Metres on the ground per screen pixel of a 512 px tile map at this latitude and zoom. @param {number} lat @param {number} z */
@@ -87,14 +92,7 @@ export function resample(coords, step) {
   /** @type {number[]} */
   const along = [];
   if (!coords.length) return { xy, ll, along };
-  const meanLat = coords.reduce((s, c) => s + c[1], 0) / coords.length;
-  const kx = M_LON * Math.cos(meanLat * RAD);
-  const [lon0, lat0] = coords[0];
-  /** @param {LonLat} c @returns {[number, number]} */
-  const flat = (c) => [(c[0] - lon0) * kx, (c[1] - lat0) * M_LAT];
-  const pts = coords.map(flat);
-  const cum = [0];
-  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const { pts, cum } = flatten(coords);
   const total = cum[cum.length - 1];
   const put = (/** @type {number} */ d, /** @type {number} */ seg, /** @type {number} */ f) => {
     const a = coords[seg], b = coords[seg + 1] ?? a;
@@ -153,10 +151,12 @@ export function turnMarks(path) {
   /** @type {{ i: number, kind: 'uturn' | 'sharp', side: 1 | -1, score: number }[]} */
   const cands = [];
   for (let a = 0; a < n; a++) {
-    if (a - kl >= 0 && a + kl <= n - 1) {
-      if (turnsBy(r.xy[a - kl], r.xy[a - kw], r.xy[a + kw], r.xy[a + kl], BACK_DEG)) {
+    // near the start or end of the path the arms are as long as there is path (at least a little more than BACK_W_M)
+    const kk = Math.min(kl, a, n - 1 - a);
+    if (kk >= kw + 2) {
+      if (turnsBy(r.xy[a - kk], r.xy[a - kw], r.xy[a + kw], r.xy[a + kk], BACK_DEG)) {
         let gaps = 0, back = true;
-        for (let s = 2; s <= kl && back; s += 2) {
+        for (let s = 2; s <= kk && back; s += 2) {
           const g = Math.hypot(r.xy[a + s][0] - r.xy[a - s][0], r.xy[a + s][1] - r.xy[a - s][1]);
           if (g > BACK_GAP_M) back = false; else gaps += g;
         }

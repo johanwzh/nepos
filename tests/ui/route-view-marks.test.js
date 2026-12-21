@@ -210,7 +210,7 @@ describe('turn marks and arrows on the Routing map (backlog 164)', () => {
     const calls = drawn.turnCalls;
     sessionCtx.onProgress(1, 2); // any redraw
     await settle();
-    expect(drawn.turnCalls).toBeGreaterThan(calls);
+    expect(drawn.turnCalls).toBe(calls); // the same arrays are not handed to the map again
     expect(drawn.turns).toBe(turns);
     expect(drawn.arrows).toBe(arrows);
     thumbs()[1].click();

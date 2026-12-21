@@ -184,3 +184,20 @@ describe('direction arrows', () => {
     expect(arrowPoints(pathOf([leg([[0, 0]])]))).toEqual([]);
   });
 });
+
+describe('review fixes (2026-12-21)', () => {
+  it('a corner 20 m before a join is "at a stop" however long and far from its first point the path is', () => {
+    // 40 km north, 30 km east, then a 140 degree corner and 20 m more: the leg ends there and the next goes straight on
+    const dir = [Math.sin((310 * Math.PI) / 180), Math.cos((310 * Math.PI) / 180)];
+    const end = /** @type {[number, number]} */ ([29980 + 20 * dir[0], 40000 + 20 * dir[1]]);
+    const far = /** @type {[number, number]} */ ([end[0] + 200 * dir[0], end[1] + 200 * dir[1]]);
+    const a = leg(poly([[0, 0], [0, 40000], [29980, 40000], end]));
+    const b = leg(poly([end, far]));
+    expect(turnMarks(pathOf([a, b]))).toEqual([]);
+  });
+
+  it('a fold within 60 m of the start of the path is still a U-turn (the window shrinks)', () => {
+    const marks = turnMarks(pathOfCorners([[0, 0], [40, 0], [40, -10], [-200, -10]]));
+    expect(marks.map((m) => m.kind)).toEqual(['uturn']);
+  });
+});
