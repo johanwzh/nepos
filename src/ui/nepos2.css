@@ -1195,6 +1195,7 @@ details.n2-group > div.n2-issue { margin-left: 22px; opacity: .9; }
 .imp-facts dt { color: var(--text-m); }
 .imp-facts dd { margin: 0; }
 .imp-facts small { color: var(--text-m); font-size: 11px; margin-left: 4px; }
+.imp-facts .imp-submode-btn { white-space: nowrap; margin: 2px 0 0 4px; padding: 2px 8px; font-size: 12px; }
 .imp-sets { width: 100%; border-collapse: collapse; }
 .imp-sets th { text-align: left; font-size: 11px; font-weight: 600; color: var(--text-m); padding: 4px 8px; border-bottom: 1px solid var(--border); }
 .imp-sets td { padding: 5px 8px; border-bottom: 1px solid var(--border-lt); }
