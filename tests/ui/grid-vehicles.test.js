@@ -77,7 +77,7 @@ describe('the vehicle row', () => {
     app.vehicles = [];
     down(vh(1));
     press('Enter');
-    expect(document.querySelector('.lb-pick .lb-hint')?.textContent).toMatch(/Ressurser/);
+    expect(document.querySelector('.lb-pick .lb-hint')?.textContent).toMatch(/Lister → Kjøretøy/); // was "Ressurser": that page is gone (2026-12-22)
   });
 
   it('copies a vehicle to another column, and Delete clears it; labels are left alone', () => {
