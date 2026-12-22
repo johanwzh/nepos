@@ -1,6 +1,6 @@
 // A table set's own submode and operator in the export: each ServiceJourney of such a set carries its own
 // TransportMode + TransportSubmode and/or OperatorRef, in the order the NeTEx XSD gives (PrivateCode, TransportMode,
-// TransportSubmode, … JourneyPatternRef, VehicleTypeRef, OperatorRef, trainNumbers, passingTimes).
+// TransportSubmode, … JourneyPatternRef, VehicleTypeRef, OperatorRef, passingTimes).
 import { describe, it, expect } from 'vitest';
 import { parseERN } from '../../../src/core/ern/parse.js';
 import { buildNeTExFiles } from '../../../src/core/netex/export.js';
@@ -90,12 +90,13 @@ describe("a table set's own operator in the export", () => {
 });
 
 describe('both together, with the other trip elements', () => {
-  it('keeps the XSD order: PrivateCode, TransportMode, TransportSubmode, JourneyPatternRef, VehicleTypeRef, OperatorRef, trainNumbers, passingTimes', () => {
+  it('keeps the XSD order: PrivateCode, TransportMode, TransportSubmode, JourneyPatternRef, VehicleTypeRef, OperatorRef, passingTimes', () => {
     const { line } = build(ern(['#TRA;Rute', `#TRA;Natt;;;;;;;;nightRail;${OP2}`], { mode: 'rail', submode: 'regionalRail', tripNo: true }), { vehicle: 'V1' });
     const sj = journey(line, 1);
-    const order = ['<PrivateCode>', '<TransportMode>', '<TransportSubmode>', '<JourneyPatternRef ', '<VehicleTypeRef ', '<OperatorRef ', '<trainNumbers>', '<passingTimes>'].map((tag) => sj.indexOf(tag));
+    const order = ['<PrivateCode>', '<TransportMode>', '<TransportSubmode>', '<JourneyPatternRef ', '<VehicleTypeRef ', '<OperatorRef ', '<passingTimes>'].map((tag) => sj.indexOf(tag));
     expect(order.every((at) => at > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(sj).not.toContain('trainNumbers');
   });
 });
 

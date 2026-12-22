@@ -68,7 +68,6 @@ export function genLineXml(routeCode, rs, data, { timestamp } = {}) {
     const routePointsMap = new Map(); // stopId → used as RoutePoint
     const routesXml = [], jpsXml = [], noticeSvcXml = [];
     const sjs = []; // ServiceJourney XML for the TimetableFrame
-    /** @type {string[]} */ const trainNumbers = []; // TrainNumbers (rail trip numbers) for the TimetableFrame
     const sjIds = new Set(); // the ServiceJourneys actually written
     const ixs = []; // interchanges: written only when both journeys exist
     const dsjs = []; // DatedServiceJourneys, one per trip per operating day
@@ -175,13 +174,9 @@ export function genLineXml(routeCode, rs, data, { timestamp } = {}) {
                         const tpt = `${cs}:TimetabledPassingTime:${sjId.split(':').pop()}-${idx+1}`;
                         for (const c of [s.arrCell, s.depCell]) if (c?.note?.trim()) assign(ttAssigns, c.note.trim(), tpt);
                     });
-                    // The trip number (the grid's trip-number row): for rail a TrainNumber (NeTEx's own element,
-                    // in the TimetableFrame, referred to here); and every mode also the ServiceJourney's PrivateCode (rail too, user 2026-11-06)
-                    const isTrain = !!col.tripNo && lineMode === 'rail';
+                    // The trip number (the grid's trip-number row) is the ServiceJourney's PrivateCode, for every mode. No TrainNumber for rail
+                    // (user 2026-12-22): Entur's filter removes them and leaves an empty trainNumbers, which fails the validation (ashur issue 165)
                     const sjPriv = col.tripNo ? `\n        <PrivateCode>${xe(col.tripNo)}</PrivateCode>` : '';
-                    const tnId = `${cs}:TrainNumber:${uuid5(`${sjId}|train`)}`;
-                    if (isTrain) trainNumbers.push(`      <TrainNumber id="${tnId}" version="1">\n        <ForAdvertisement>${xe(col.tripNo)}</ForAdvertisement>\n      </TrainNumber>`);
-                    const sjTrain = isTrain ? `\n        <trainNumbers>\n          <TrainNumberRef ref="${tnId}" version="1"/>\n        </trainNumbers>` : '';
                     const vr = col.vehicle ? data.vehicleRefFor?.(String(col.vehicle)) : null;
                     const sjVeh = vr ? `\n        <${vr.el} ref="${xe(vr.ref)}"/>` : '';
                     // The trip's booking, else the line's (booking spec 2026-10-22). Provisional until Entur answers how a
@@ -189,7 +184,7 @@ export function genLineXml(routeCode, rs, data, { timestamp } = {}) {
                     const fspEls = bookingElements(col.booking ?? rs.booking, '          ');
                     const fsp = fspEls ? `\n        <FlexibleServiceProperties id="${cs}:FlexibleServiceProperties:${uuid5(`${sjId}|booking`)}" version="1">\n${fspEls}\n        </FlexibleServiceProperties>` : '';
                     sjs.push(`      <ServiceJourney id="${sjId}" version="1"${pubAttr}>${sjPriv}${setModeEl}
-        <JourneyPatternRef ref="${jpId}" version="1"/>${sjVeh}${setOperEl}${sjTrain}
+        <JourneyPatternRef ref="${jpId}" version="1"/>${sjVeh}${setOperEl}
         <passingTimes>${ptXml}
         </passingTimes>${fsp}
       </ServiceJourney>`);
@@ -317,7 +312,7 @@ ${jpsXml.join('\n')}
     const ttFrame = `    <TimetableFrame id="${cs}:TimetableFrame:Line_${routeCode}" version="1">
       <vehicleJourneys>
 ${[...sjOnly, ...dsjs].join('\n')}
-      </vehicleJourneys>${trainNumbers.length ? `\n      <trainNumbers>\n${trainNumbers.join('\n')}\n      </trainNumbers>` : ''}${ttAssignXml}${ixOnly.length?`\n      <journeyInterchanges>\n${ixOnly.join('\n')}\n      </journeyInterchanges>`:''}
+      </vehicleJourneys>${ttAssignXml}${ixOnly.length?`\n      <journeyInterchanges>\n${ixOnly.join('\n')}\n      </journeyInterchanges>`:''}
     </TimetableFrame>`;
 
     const cf = compositeFrame(cs,`Line_${routeCode}`,lineFrom,lineTo,false,svcFrame,ttFrame);

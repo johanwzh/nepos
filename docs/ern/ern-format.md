@@ -567,7 +567,7 @@ Nepos 2 keeps three text rows, each at `-1` (above the first stop), and writes t
 | Labels | `#TTL;-1;0;;10;Etikett;1` | `#TTC;<column>;;10;<label>;256` |
 | Vehicles | `#TTL;-1;0;;10;Kjøretøy;2` | `#TTC;<column>;;10;<vehicle>;512` |
 
-One `#TTC` for each trip that has a value. NeTEx: the trip number is the ServiceJourney's `PrivateCode` (on a rail line also a `TrainNumber`); the vehicle is the trip's vehicle reference; the label is for the planner and is not exported. On reading, Nepos goes by field 5 of the `#TTL` alone (`1` labels, `2` vehicles, anything else trip numbers): it ignores the text and font of the row and cells, the flags and the language of a cell. The row text is Norwegian whatever the language of the program.
+One `#TTC` for each trip that has a value. NeTEx: the trip number is the ServiceJourney's `PrivateCode`, on every mode (no `TrainNumber` since 2.8.3: Entur's filter removes them and the delivery then fails validation); the vehicle is the trip's vehicle reference; the label is for the planner and is not exported. On reading, Nepos goes by field 5 of the `#TTL` alone (`1` labels, `2` vehicles, anything else trip numbers): it ignores the text and font of the row and cells, the flags and the language of a cell. The row text is Norwegian whatever the language of the program.
 
 Each cell of the table is either a time cell (`#TRC`) or a text cell (`#TTC`), described next.
 

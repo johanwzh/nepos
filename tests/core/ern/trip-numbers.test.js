@@ -52,19 +52,24 @@ describe('trip numbers', () => {
   });
 });
 
-describe('train numbers (rail): the NeTEx TrainNumber, and the same value in PrivateCode (user 2026-11-06)', () => {
-  it('writes a TrainNumber in the TimetableFrame and a TrainNumberRef on the ServiceJourney', () => {
+describe('train numbers (rail): the number is the trip\'s PrivateCode, no TrainNumber (user 2026-12-22)', () => {
+  // Entur's filter (Ashur, issue 165) removes the trainNumbers and leaves an empty element in the ServiceJourney, which fails the validation
+  it('writes the number as PrivateCode on a rail trip and no trainNumbers, TrainNumber or TrainNumberRef anywhere', () => {
     const rs = parseERN(ERN('rail', ['#TTL;-1;0;;10;Tognummer;0', '#TTC;0;;10;4401;64']));
     const line = buildNeTExFiles({ codespace: 'TST', deliveryName: 'T', routes: [{ code: 'r1', rs }], orgs: [], brandings: [],
       calendars: [{ id: 'h1', name: 'Vår', ranges: [['20260101', '20260630']] }], timestamp: '2026-10-14T00:00:00' })[1].xml;
     const sj = line.slice(line.indexOf(`<ServiceJourney id="TST:ServiceJourney:${U[0]}"`));
     const body = sj.slice(0, sj.indexOf('</ServiceJourney>'));
     expect(body).toContain('<PrivateCode>4401</PrivateCode>');
-    const ref = /<TrainNumberRef ref="([^"]+)"/.exec(body)?.[1];
-    expect(ref).toMatch(/^TST:TrainNumber:/);
-    expect(body.indexOf('<trainNumbers>')).toBeLessThan(body.indexOf('<passingTimes>'));
-    expect(line).toMatch(new RegExp(`<TrainNumber id="${ref}" version="1">\\s*<ForAdvertisement>4401</ForAdvertisement>`));
-    expect(line.indexOf('<trainNumbers>', line.indexOf('</vehicleJourneys>'))).toBeGreaterThan(0); // in the TimetableFrame, after the journeys
+    expect(line).not.toMatch(/trainNumbers|TrainNumber/i);
+  });
+
+  it('writes a bus trip number the same way', () => {
+    const rs = parseERN(ERN('bus', ['#TTL;-1;0;;10;Turnummer;0', '#TTC;0;;10;101;128']));
+    const line = buildNeTExFiles({ codespace: 'TST', deliveryName: 'T', routes: [{ code: 'r1', rs }], orgs: [], brandings: [],
+      calendars: [{ id: 'h1', name: 'Vår', ranges: [['20260101', '20260630']] }], timestamp: '2026-10-14T00:00:00' })[1].xml;
+    expect(line).toContain('<PrivateCode>101</PrivateCode>');
+    expect(line).not.toMatch(/trainNumbers|TrainNumber/i);
   });
 });
 

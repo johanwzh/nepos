@@ -566,7 +566,7 @@ ruten til kjøretøygruppen sin; kjører to grupper med de samme stoppene ulike 
 (Antu melder det bare som informasjon).
 
 Hver tur blir en NeTEx ServiceJourney med én DatedServiceJourney for hver dag den kjører (kalender +
-dagkode + turens egne datoer). Tognummer eksporteres som TrainNumber, andre turnummer som PrivateCode.
+dagkode + turens egne datoer). Turnummer, også tognummer, eksporteres som PrivateCode (ikke som TrainNumber: Entur fjerner dem og leveransen feiler i valideringen).
 
 
 ---
