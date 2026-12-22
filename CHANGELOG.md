@@ -2,6 +2,29 @@
 
 Newest first. Version rule: fixes and tweaks x.x.+1, new features x.+1.0, major or breaking changes +1.0.0.
 
+## 2.8.3 — 2026-12-22
+
+**New features**
+
+A rough CO₂ estimate in Analysis: Nepos now estimates the tailpipe emissions of your trips from distance, vehicle, fuel and size, and shows them per fuel and in the text and Excel exports. It is an estimate based on typical consumption figures, not a measurement. Trips without enough information (for example no vehicle) say why they have no figure.
+
+**Improvements**
+Routing tool redesigned with a simpler workflow. The routed traces now show directional arrows to make it easier to spot incorrect directions and understand the routing result. Sharp turns have orange and red indicators to make it easier to see potential issues.
+
+Nepos is now able to include existing NeTEx zips in its export. Only to be used in very special cases. Add datasets under Project settings → Incorporate external datasets. Nepos makes sure that there are no ID conflicts, but makes no other changes to the dataset. Any data errors in the added dataset are kept.
+
+Trip numbers on rail lines are now exported as the trip's private code only. TrainNumber is no longer written by the exporter since Entur currently is unable to import it.
+
+**Bug fixes**
+
+Import asks for a missing submode: a line that comes in with a transport mode but no submode, or a submode that doesn't belong to its mode, is now marked "Must be fixed" on Import.
+
+Incorrect text in validation report fixed.
+
+**Your project files**
+
+If you add an external dataset, Nepos keeps its zip in your project folder under data/external and your choices in data/external-datasets.json. Nothing in your existing files changes, and there is nothing you need to do.
+
 ## 2.8.2 — 2026-12-16
 
 **Improvements**
