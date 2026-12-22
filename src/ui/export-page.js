@@ -2,7 +2,7 @@
 // exports/<time>/ in the project folder. Errors block the export; warnings never do.
 import { app } from './state.js';
 import { $, onRefresh, refreshAll, runAction, beforeLeave, persistSettings, showMessage, failureText, currentPage } from './shell.js';
-import { projectIssues, lineLabel } from './line-info.js';
+import { projectIssues, lineLabel, lineState } from './line-info.js';
 import { t } from '../i18n/strings.js';
 import { parseERN } from '../core/ern/parse.js';
 import { orgExportMode, writeOrgExportMode } from '../project/meta.js';
@@ -19,7 +19,7 @@ import { recordExports, writeExports } from '../project/exports-store.js';
 import { lineErn } from './line-text.js';
 import { GROUPS_EXPORT, EXTERNAL } from './features.js';
 import { loadExternal } from '../project/external-store.js';
-import { refreshExternal, renderExternal, initExternalSection, todayLocal } from './external-section.js';
+import { refreshExternal, renderExternal, initExternalSection, onExternalChanged, todayLocal } from './external-section.js';
 
 /** @param {string} s */
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -97,6 +97,54 @@ async function runCheck() {
   return { routes: exported.map(({ code, rs }) => ({ code, rs })), issues };
 }
 
+/**
+ * What the delivery is built from: the project as it is now and the lines given (export and check build it the same way).
+ * @param {{ code: string, rs: any }[]} routes
+ */
+function deliveryInput(routes) {
+  const meta = /** @type {NonNullable<typeof app.meta>} */ (app.meta);
+  return { codespace: meta.codespace, deliveryName: meta.name, routes, orgs: app.orgs, orgMode: orgExportMode(meta), brandings: app.brandings, calendars: app.calendars,
+    links: routedLinks(app.lineLinks), quayInfo, vehicles: app.vehicles ?? [], groups: GROUPS_EXPORT ? app.groups : [],
+    fares: app.settings.exportFares ? app.fares : null, stopPlaceOf };
+}
+
+let checkSeq = 0;
+/** Let the browser draw what was just set, before something slow runs. */
+const painted = () => new Promise((resolve) => { if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(resolve, 0)); else setTimeout(resolve, 0); });
+
+/**
+ * The exported datasets checked together with the project's lines (backlog 163 part 2, spec §6.2): the delivery is built in memory and
+ * thrown away, nothing is written. The lines are as they are now, unsaved changes included, like the live check. Not when a dataset has
+ * errors of its own (they are shown as they are) or when the lines have errors (the delivery cannot be built from them).
+ */
+export async function checkDatasets() {
+  const fs = app.fs, meta = app.meta;
+  const seq = ++checkSeq;
+  const list = app.externalFs === fs ? app.external : [];
+  const used = list.flatMap((e) => (e.exported && e.dataset ? [e.dataset] : []));
+  if (!EXTERNAL || !fs || !meta || !used.length) { app.externalCheck = null; renderExternal(); return; }
+  app.externalCheck = { fs, state: 'checking', issues: [], inBoth: [] };
+  renderExternal();
+  await painted();
+  if (seq !== checkSeq || app.fs !== fs) return;
+  /** @type {NonNullable<typeof app.externalCheck>} */
+  let next;
+  try {
+    if (used.some((d) => d.issues.some((i) => i.level === 'error'))) next = { fs, state: 'own-errors', issues: [], inBoth: [] };
+    else if (projectIssues().some((i) => i.level === 'error')) next = { fs, state: 'lines-first', issues: [], inBoth: [] };
+    else {
+      const routes = app.routes.map((r) => ({ code: r.code, rs: lineState(r.code) })).filter((r) => r.rs && r.rs.exported !== false);
+      const built = buildDelivery(deliveryInput(routes), used, { orgs: app.orgs, today: todayLocal() });
+      next = { fs, state: 'done', issues: built.issues, inBoth: built.inBoth ?? [] };
+    }
+  } catch (e) {
+    next = { fs, state: 'failed', issues: [], inBoth: [], message: e instanceof Error ? e.message : String(e) };
+  }
+  if (seq !== checkSeq || app.fs !== fs) return;
+  app.externalCheck = next;
+  renderExternal();
+}
+
 async function runExport() {
   const fs = app.fs, meta = app.meta;
   const checked = await runCheck();
@@ -116,9 +164,8 @@ async function runExport() {
     setStatus(t('exportBlocked'), true);
     return;
   }
-  const built = buildDelivery({ codespace: meta.codespace, deliveryName: meta.name, routes: checked.routes, orgs: app.orgs, orgMode: orgExportMode(app.meta), brandings: app.brandings, calendars: app.calendars,
-    links: routedLinks(app.lineLinks), quayInfo, vehicles: app.vehicles ?? [], groups: GROUPS_EXPORT ? app.groups : [],
-    fares: app.settings.exportFares ? app.fares : null, stopPlaceOf }, datasets, { orgs: app.orgs, today: todayLocal() });
+  const built = buildDelivery(deliveryInput(checked.routes), datasets, { orgs: app.orgs, today: todayLocal() });
+  if (datasets.length) { app.externalCheck = { fs, state: 'done', issues: built.issues, inBoth: built.inBoth ?? [] }; renderExternal(); }
   if (built.issues.length) {
     result = { fs, issues: [...(result?.issues ?? checked.issues), .../** @type {any[]} */ (built.issues)] };
     renderResults();
@@ -199,8 +246,13 @@ function onPageEnter() {
   result = null;
   const fs = app.fs;
   if (!fs) return;
-  void refreshExternal();
-  void loadProjectQuays().then(() => { if (app.fs === fs && currentPage() === 'export') renderResults(); }, () => {});
+  void (async () => {
+    await refreshExternal();
+    await loadProjectQuays().catch(() => {});
+    if (app.fs !== fs || currentPage() !== 'export') return;
+    renderResults();
+    await checkDatasets();
+  })();
 }
 
 function renderExportPage() {
@@ -226,6 +278,7 @@ function renderExportPage() {
 export function initExportPage() {
   onRefresh(renderExportPage);
   initExternalSection();
+  onExternalChanged(() => { if (currentPage() === 'export') void checkDatasets(); });
   $('btn-netex').addEventListener('click', () => exclusive(runExport));
   $('chk-zip').addEventListener('change', () => {
     app.settings.exportAsZip = $('chk-zip').checked;
@@ -240,7 +293,7 @@ export function initExportPage() {
       const fs = app.fs, meta = app.meta;
       if (!fs || !meta || !$(id).checked) return;
       const mode = /** @type {'codespace' | 'nog'} */ ($(id).value);
-      void runAction(async () => { app.meta = await writeOrgExportMode(fs, meta, mode); });
+      void runAction(async () => { app.meta = await writeOrgExportMode(fs, meta, mode); }).then((ok) => { if (ok && currentPage() === 'export') void checkDatasets(); });
     });
   }
   renderExportPage();

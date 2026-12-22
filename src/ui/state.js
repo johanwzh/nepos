@@ -38,6 +38,8 @@ export const app = {
   externalFs: null,
   /** @type {boolean} data/external-datasets.json could not be read */
   externalSettingsProblem: false,
+  /** @type {null | { fs: any, state: 'checking' | 'own-errors' | 'lines-first' | 'done' | 'failed', issues: import('../core/netex/external.js').ExternalIssue[], inBoth: import('../core/netex/external-merge.js').InBoth[], message?: string }} the Export page's check of the exported datasets together with the project's lines (backlog 163 part 2); nothing is written */
+  externalCheck: null,
   /** @type {import('../core/fares.js').Fares} the project's fare products and rider categories (backlog 125) */
   fares: { categories: [], products: [] },
   /** @type {null | 'unreadable'} */

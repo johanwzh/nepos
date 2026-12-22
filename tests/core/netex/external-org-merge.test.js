@@ -40,6 +40,8 @@ describe('the organisations both sides have', () => {
   it('nothing merged yet: one ext-merge per organisation, no files, and the rows say what the merge would do', () => {
     const r = /** @type {any} */ (build([orgDs()]));
     expect(r.files).toEqual([]);
+    // waiting for the merge is the only thing it says: no second error for the same two records (found with the UI test)
+    expect(codes(r).filter((c) => c !== 'ext-upgraded')).toEqual(['ext-merge', 'ext-merge']);
     expect(r.issues.filter((i) => i.code === 'ext-merge').map((i) => i.detail)).toEqual([`Eksempel fylkeskommune (${AUTH})`, `Eksempel Buss AS (${OPER})`]);
     expect(r.issues.find((i) => i.code === 'ext-merge')).toMatchObject({ level: 'error', dataset: 'nplan.zip' });
     expect(r.inBoth.map((/** @type {any} */ x) => [x.dataset, x.id, x.el, x.name, x.merged])).toEqual([['nplan.zip', AUTH, 'Authority', 'Eksempel fylkeskommune', false], ['nplan.zip', OPER, 'Operator', 'Eksempel Buss AS', false]]);
@@ -130,6 +132,7 @@ describe('the organisations both sides have', () => {
     expect(c?.detail).toContain('Zebra');
     expect(c?.detail).toContain(AUTH);
     expect(codes(r)).not.toContain('ext-merge');
+    expect(codes(r).filter((x) => x === 'ext-conflict')).toEqual(['ext-conflict']);
   });
 
   it('other elements are never merged: an OperatingDay with another date stays an ext-conflict, and the text names the field', () => {

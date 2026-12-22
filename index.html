@@ -176,7 +176,6 @@
             <div class="exp-title" data-lk="extTitle"></div>
             <p class="exp-desc" data-lk="extHelp"></p>
             <div id="ext-list" class="ext-list"></div>
-            <label class="pop-btn ext-add"><input type="file" id="ext-file" accept=".zip,application/zip" hidden><span data-lk="extAdd"></span></label>
           </div>
           <div class="exp-section">
             <div class="exp-title" data-lk="validateTitle"></div>
@@ -235,6 +234,12 @@
       </div>
       <div class="set-section" id="settings-speed"></div>
       <div class="set-section" id="settings-entur"></div>
+      <details class="set-section" id="settings-external" hidden>
+        <summary class="set-h" data-lk="extIncorporate"></summary>
+        <p class="ext-settings-help" id="ext-settings-help"></p>
+        <div id="ext-manage" class="ext-list"></div>
+        <label class="pop-btn ext-add"><input type="file" id="ext-file" accept=".zip,application/zip" hidden><span data-lk="extAdd"></span></label>
+      </details>
       <div class="pop-actions">
         <button class="pop-btn" id="pop-cancel" data-lk="cancel"></button>
         <button class="pop-btn primary" id="pop-save" data-lk="save"></button>

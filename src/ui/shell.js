@@ -9,6 +9,8 @@ import { t, setLang } from '../i18n/strings.js';
 import { writeSettings } from '../project/settings.js';
 import { isFileLockError } from '../project/fs.js';
 import { renderEnturSettings } from './entur-settings.js';
+import { renderExternalSettings, refreshExternal } from './external-section.js';
+import { EXTERNAL } from './features.js';
 import { writeProjectName, writeSpeedLimits } from '../project/meta.js';
 import { SPEED_LIMITS } from '../core/speed-profile.js';
 import { modeLabel } from '../i18n/modes.js';
@@ -178,6 +180,11 @@ export function openProjectSettings() {
   $('pop-codespace').textContent = app.meta.codespace ?? '';
   renderSpeedSettings();
   renderEnturSettings();
+  // Incorporate external datasets (backlog 163): behind the flag, and closed each time the dialog opens
+  const ext = /** @type {HTMLDetailsElement | null} */ (document.getElementById('settings-external'));
+  if (ext) { ext.hidden = !EXTERNAL; ext.open = false; }
+  renderExternalSettings();
+  if (EXTERNAL && app.externalFs !== app.fs) void refreshExternal();
   $('settings-dlg').showModal();
   $('pop-name').focus();
 }

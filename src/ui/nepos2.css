@@ -1493,16 +1493,37 @@ button.ic:hover { border-color: var(--accent); }
 .rh-side .rh-orgs { flex-direction: row; flex-wrap: nowrap; justify-content: flex-end; }
 .rh-side .rh-pickrow { flex-wrap: nowrap; justify-content: flex-end; }
 
-/* External datasets on the Export page (backlog 163) */
+/* External datasets (backlog 163): the group in Project settings, and the Export page's section with the merge (part 2) */
 .ext-list { margin-bottom: 10px; }
 .ext-row { margin-bottom: 10px; }
 .ext-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; }
-.ext-state { min-width: 92px; color: var(--text); }
-.ext-status.ok { color: var(--text); }
-.ext-status.warn { color: var(--text); }
+.ext-state { flex: none; color: var(--text); }
+.ext-status.ok, .ext-status.warn { color: var(--text); }
 .ext-status.bad { color: var(--text); font-weight: 600; }
 .ext-meta { color: var(--text); white-space: pre; }
-.ext-remove { margin-left: auto; }
-.ext-lines { margin: 4px 0 0 40px; font-size: 12px; }
+.ext-lines { margin: 4px 0 0 16px; font-size: 12px; }
 .ext-line { padding: 1px 0; }
-.ext-row .n2-issue { margin-left: 40px; }
+/* Project settings: the switch, its text, then the name with the status under it; Remove stays on the first line */
+#ext-manage .ext-head { flex-wrap: nowrap; align-items: flex-start; }
+#ext-manage .lv-switch { flex: none; margin-top: 1px; }
+#ext-manage .ext-title { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; display: flex; flex-direction: column; }
+#ext-manage .ext-status { display: block; }
+#ext-manage .ext-remove { flex: none; margin-left: auto; }
+#ext-manage .ext-row .n2-issue { margin-left: 40px; }
+#settings-dlg .ext-name, #settings-dlg .ext-state, #settings-dlg .ext-status { color: var(--text); }
+#settings-dlg .set-section > summary { cursor: pointer; }
+.ext-settings-help { margin: 6px 0 8px; font-size: 12px; color: var(--text-m); }
+#settings-dlg .ext-add { display: inline-block; margin-top: 4px; }
+/* The merge of an organisation both sides have (spec §6.2) */
+.ext-merge { margin: 8px 0; padding: 6px 12px; border: 1px solid var(--border-lt); font-size: 12px; color: var(--text); }
+.ext-merge > summary { cursor: pointer; }
+.ext-org { margin: 12px 0 0; }
+.ext-table { border-collapse: collapse; width: 100%; table-layout: fixed; margin: 6px 0; }
+.ext-table th, .ext-table td { text-align: left; padding: 3px 10px 3px 0; border-bottom: 1px solid var(--border-lt); font-weight: 400; overflow-wrap: anywhere; vertical-align: top; }
+.ext-table th { font-weight: 600; }
+.ext-table td.ext-new { background: var(--accent-bg); padding-left: 6px; }
+.ext-table td.ext-pick { font-weight: 600; padding-left: 6px; }
+.ext-table label { cursor: pointer; display: flex; gap: 6px; align-items: baseline; }
+.ext-merge-actions { margin-top: 8px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.ext-pickfirst { font-weight: 600; }
+.ext-ok, .ext-bad { font-weight: 600; }
