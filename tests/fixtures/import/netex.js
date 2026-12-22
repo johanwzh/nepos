@@ -74,9 +74,9 @@ ${cal.length ? `<ServiceCalendarFrame id="TST:ServiceCalendarFrame:1" version="1
  */
 export function lineXml(o) {
   const l = o.line, tag = l.flexible ? 'FlexibleLine' : 'Line';
-  const mode = l.mode ?? 'bus', sub = l.submode ?? 'localBus';
+  const mode = l.mode ?? 'bus', sub = l.submode ?? 'localBus'; // submode '' leaves the element out: a line with a mode and no submode
   const subEl = (/** @type {string} */ m, /** @type {string} */ s) => `<TransportSubmode><${m === 'rail' ? 'Rail' : m === 'water' ? 'Water' : 'Bus'}Submode>${s}</${m === 'rail' ? 'Rail' : m === 'water' ? 'Water' : 'Bus'}Submode></TransportSubmode>`;
-  const line = `<${tag} id="${l.id}" version="1"><Name>${esc(l.name ?? l.id)}</Name><TransportMode>${mode}</TransportMode>${subEl(mode, sub)}${l.publicCode != null ? `<PublicCode>${esc(l.publicCode)}</PublicCode>` : ''}${l.privateCode ? `<PrivateCode>${esc(l.privateCode)}</PrivateCode>` : ''}${l.operator ? `<OperatorRef ref="${l.operator}"/>` : ''}${l.network ? `<RepresentedByGroupRef ref="${l.network}"/>` : ''}</${tag}>`;
+  const line = `<${tag} id="${l.id}" version="1"><Name>${esc(l.name ?? l.id)}</Name><TransportMode>${mode}</TransportMode>${sub ? subEl(mode, sub) : ''}${l.publicCode != null ? `<PublicCode>${esc(l.publicCode)}</PublicCode>` : ''}${l.privateCode ? `<PrivateCode>${esc(l.privateCode)}</PrivateCode>` : ''}${l.operator ? `<OperatorRef ref="${l.operator}"/>` : ''}${l.network ? `<RepresentedByGroupRef ref="${l.network}"/>` : ''}</${tag}>`;
   const routes = o.routes.map((r) => `<Route id="${r.id}" version="1"><Name>${r.id}</Name><LineRef ref="${l.id}"/>${r.direction ? `<DirectionType>${r.direction}</DirectionType>` : ''}</Route>`);
   const sp = (/** @type {string} */ jp, /** @type {number} */ i) => `${jp.replace(':JourneyPattern:', ':StopPointInJourneyPattern:')}-${i + 1}`;
   const jps = o.patterns.map((p) => `<JourneyPattern id="${p.id}" version="1"><RouteRef ref="${p.route}"/><pointsInSequence>${p.points.map((pt, i) => {

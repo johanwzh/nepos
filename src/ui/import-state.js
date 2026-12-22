@@ -28,7 +28,7 @@ import { allNetworks } from './networks.js';
  *   leftOut: Set<string>, transform: import('../core/import/lines.js').Transform, transforms: Map<string, import('../core/import/lines.js').Transform>,
  *   ignoreTripNo: boolean, ignores: Map<string, boolean>, calendarMode: import('../core/import/lines.js').CalendarMode, modeSaved: string[], via: boolean,
  *   view: BatchView, calendar: string | null, drafts: Map<string, { key: string, labels: import('../core/import/lines.js').SetLabels, draft: LineDraft }>,
- *   arranged: Set<string>, rebuilt: Set<string>, written: Set<string> }} Batch
+ *   arranged: Set<string>, rebuilt: Set<string>, written: Set<string>, picked: Set<string> }} Batch
  *   tripDates: per line, its trips' dates (for the calendar step); newCals: the batch's own calendars (suggested or made
  *   here); savedCals: project calendars picked for the batch (the dataset mode); transform and ignoreTripNo: the batch's Optimise
  *   table default, transforms and ignores: a line's own choice (made in its transformer); calendarMode: what the batch does with
@@ -36,7 +36,8 @@ import { allNetworks } from './networks.js';
  *   via: write "Xxxx via Yyyy" signs as a text and via stops; calendar: the new calendar open in the step's editor;
  *   arranged: lines whose table sets the user has changed (a change of calendars rebuilds them, so it asks first);
  *   rebuilt: arranged lines built again because a saved calendar changed elsewhere (their transformer says so);
- *   written: lines an Import has written already (it failed later on): done, never written again
+ *   written: lines an Import has written already (it failed later on): done, never written again;
+ *   picked: lines the user chose a submode for (backlog 155), so the choice stays changeable in the line's view
  */
 
 export const imp = {
@@ -119,7 +120,7 @@ export async function startBatch() {
       if (same) { if (!savedCals.includes(same.id)) savedCals.push(same.id); } else newCals.push(s);
     }
     imp.batch = { shared, lines, tripDates, newCals, savedCals, attach: [], leftOut: new Set(), transform: 'merge', transforms: new Map(), ignoreTripNo: false, ignores: new Map(), calendarMode: 'discard', modeSaved: [], via: true,
-      view: { kind: 'list' }, calendar: null, drafts: new Map(), arranged: new Set(), rebuilt: new Set(), written: new Set() };
+      view: { kind: 'list' }, calendar: null, drafts: new Map(), arranged: new Set(), rebuilt: new Set(), written: new Set(), picked: new Set() };
     imp.batch.calendar = imp.batch.newCals[0]?.id ?? null;
     imp.stage = 'batch';
     // Nepos's stop data names the rows and places the links; the batch's own stops are looked up in the background
@@ -273,6 +274,23 @@ export function markArranged(id) {
   forgetCheck(id);
   imp.batch?.arranged.add(id);
   imp.batch?.rebuilt.delete(id);
+}
+
+/**
+ * The user's choice of submode for lines of the batch (backlog 155). Only the batch's copy of the line changes (nothing is written
+ * before Import), and the draft stays as it is: the user's arranging of its table sets is kept. Lines Import has written are left alone.
+ * @param {string[]} ids the incoming line IDs @param {string} submode '' is no submode: the line stays red
+ */
+export function setLineSubmode(ids, submode) {
+  const b = imp.batch;
+  if (!b) return;
+  for (const id of ids) {
+    const ld = b.lines.find((x) => x.line.id === id);
+    if (!ld || b.written.has(id)) continue;
+    ld.line.submode = submode;
+    b.picked.add(id);
+    forgetCheck(id);
+  }
 }
 
 /** The Nepos organisation of an incoming one: the batch's choice, else what the project knows (read live). @param {string} incomingId */

@@ -3,11 +3,13 @@
 import { setRows, hasFork, hasWarnBlock } from './tree.js';
 import { hasViaWord } from '../destinations.js';
 import { NSR_QUAY_PATTERN } from '../quays.js';
+import { TRANSMODEL_MODES } from '../modes.js';
 
 /**
  * @typedef {{ level: 'red' | 'amber', code: string, [k: string]: any }} Issue
  * codes, red: fork {set}, stop-order {set, trips}, org-unmapped {org, role}, trip-no-calendar {trips}, trip-other-mode {trips},
- *   broken-data {trips: {trip, code, at}[]}, no-trips;
+ *   broken-data {trips: {trip, code, at}[]}, no-trips, no-submode {mode} (a mode that has submodes, and the line has none),
+ *   bad-submode {mode, submode} (the line's submode is not one of its mode's: another mode's, or one Nepos does not know);
  * amber: stop-unplaced {stops: {ssp, name, quay}[]}, via-in-sign {signs}, code-shared {field, value, lines}, dates-outside {trips, dates},
  *   notice-unplaced {notices: {notice, object, text}[]}, branding-unmatched {branding}, seconds-dropped {trips}, dated-skipped {cancelled, replaced}, trip-no-days {trips} (it runs on no day: not imported),
  *   order-check {set} (a set whose stop order Nepos had to guess), already-in-project {lines} (a project line has the same line number
@@ -30,6 +32,13 @@ export function lineIssues(draft, ctx = {}) {
   const amber = (/** @type {string} */ code, /** @type {any} */ more = {}) => out.push({ level: 'amber', code, ...more });
   const { tree } = draft;
   if (!draft.trips.length) red('no-trips');
+  // A mode with submodes needs one, and it must be one of that mode's (backlog 155). Nepos never picks it: the user does.
+  const { mode, submode } = draft.line;
+  const known = TRANSMODEL_MODES.find((m) => m.mode === mode);
+  if (known?.submodes.length) {
+    if (!submode) red('no-submode', { mode });
+    else if (!known.submodes.includes(submode)) red('bad-submode', { mode, submode });
+  }
   for (const set of tree.sets) {
     if (hasFork(set.layout)) red('fork', { set: set.id });
     else {

@@ -9,7 +9,7 @@ import { t } from '../i18n/strings.js';
 import { IMPORT } from './features.js';
 import { imp, resetImport, batchOpen, openDataset, startBatch, discardBatch, chosenCalendars, importedLines, calendarStep, changeCalendars,
   calendarsChangeAsks, lineCheck, newRound, orgStep, orgFor, attachOrg, canImport, importPlan, tripDays, filesUnreadable, transformOf, setTransform,
-  markArranged, changeSettings, ignoreOf, setIgnore, offersJoin } from './import-state.js';
+  markArranged, changeSettings, ignoreOf, setIgnore, offersJoin, setLineSubmode } from './import-state.js';
 import { setName as setNameOf } from '../core/import/plan.js';
 import { renderImportLine } from './import-line.js';
 import { lineNetwork } from '../core/import/orgs.js';
@@ -17,6 +17,9 @@ import { createListView } from './list-view.js';
 import { createOrgPicker } from './org-picker.js';
 import { renderMonthsView } from './year-view.js';
 import { modeIconSvg } from './mode-icons.js';
+import { openModeMenu } from './mode-menu.js';
+import { modeLabel } from '../i18n/modes.js';
+import { submodeChoices } from '../core/modes.js';
 import { onQuaysLoaded } from './quays.js';
 import { calendarDays, setDays, normalizeRanges, weekdayOf } from '../core/calendars.js';
 import { newCalendar, writeCalendars } from '../project/calendars-store.js';
@@ -63,6 +66,8 @@ export function issueText(i, draft = null) {
     case 'trip-other-mode': return t('impIss_trip-other-mode', i.trips.length);
     case 'broken-data': return t('impIss_broken-data', new Set(i.trips.map((/** @type {any} */ x) => x.trip)).size, list(i.trips.map((/** @type {any} */ x) => `${x.code}${x.at ? ` (${x.at})` : ''}`), 3));
     case 'no-trips': return t('impIss_no-trips');
+    case 'no-submode': return t('impIss_no-submode', modeLabel(i.mode, langOf()));
+    case 'bad-submode': return t('impIss_bad-submode', modeLabel(i.mode, langOf()), i.submode);
     case 'stop-unplaced': return t('impIss_stop-unplaced', i.stops.length, list(i.stops.map((/** @type {any} */ s) => s.name || s.ssp)));
     case 'via-in-sign': return t('impIss_via-in-sign', i.signs.length, list(i.signs.map((/** @type {string} */ s) => `«${s}»`)));
     case 'already-in-project': return t('impIss_already-in-project');
@@ -80,6 +85,19 @@ export function issueText(i, draft = null) {
     case 'no-calendars': return t(imp.batch?.calendarMode === 'saved' ? 'impIss_no-saved' : 'impIss_no-calendars');
     default: return i.code;
   }
+}
+
+/** @returns {'no' | 'en'} */
+const langOf = () => (app.settings.lang === 'en' ? 'en' : 'no');
+
+/**
+ * The choice of submode for these lines of one mode, from the mode's own submodes only (never the mode: that is the dataset's).
+ * What is picked goes on the batch's copy of the lines; nothing is written before Import (backlog 155).
+ * @param {HTMLElement} anchor @param {string[]} ids @param {string} mode @param {string} current the submode they all have now, or ''
+ */
+function pickSubmode(anchor, ids, mode, current) {
+  openModeMenu(anchor, { mode, submode: current, lang: langOf(), submodes: submodeChoices(mode),
+    onPick: (_mode, sub) => { setLineSubmode(ids, sub); render(); } });
 }
 
 /** The step an issue is fixed in, when it is not the line's own. @param {Issue} i */
@@ -320,7 +338,8 @@ function renderBatch(body) {
     if (check) {
       renderImportLine(view, {
         id, check, issueText: (i) => issueText(i, check.draft), orgFor, leftOut: b.leftOut.has(id), rebuilt: b.rebuilt.has(id), transform: transformOf(id),
-        ignoreTripNo: ignoreOf(id), offersJoin: offersJoin(check.draft),
+        ignoreTripNo: ignoreOf(id), offersJoin: offersJoin(check.draft), submodePicked: b.picked.has(id),
+        pickSubmode: b.written.has(id) || !submodeChoices(check.draft.line.mode).length ? undefined : (anchor) => pickSubmode(anchor, [id], check.draft.line.mode, check.draft.line.submode),
         setTransform: (tf) => { setTransform(id, tf); render(); },
         setIgnoreTripNo: (on) => { setIgnore(id, on); render(); },
         changed: () => { markArranged(id); render(); },
@@ -451,10 +470,27 @@ function makeBatchView(host) {
       return !s || [r.ld.line.publicCode, r.ld.line.name, r.ld.line.privateCode, r.id].some((v) => String(v).toLowerCase().includes(s));
     },
     tools: [{ id: 'imp-open', label: () => t('impOpenLine'), enabled: (sel) => sel.length === 1, run: (sel) => openImportLine(sel[0]) }],
+    renderExtraTools: renderSubmodeTool,
     onEdit: (id) => openImportLine(id),
     empty: () => t('noMatches'),
   });
   return view;
+}
+
+/**
+ * Set the submode of the selected lines together (backlog 155): the same menu as the line's own view, for lines of one mode.
+ * @param {HTMLElement} box @param {string[]} sel
+ */
+function renderSubmodeTool(box, sel) {
+  const lines = (imp.batch?.lines ?? []).filter((ld) => sel.includes(ld.line.id) && !imp.batch?.written.has(ld.line.id));
+  const modes = [...new Set(lines.map((ld) => ld.line.mode))];
+  const mode = modes.length === 1 ? modes[0] : '';
+  const choices = mode ? submodeChoices(mode) : [];
+  const hint = !lines.length ? '' : modes.length > 1 ? t('impSubmodeOneMode') : choices.length ? '' : t('impSubmodeNone');
+  box.innerHTML = `<div class="lv-h lv-h-sub">${esc(t('lvBatch'))}</div>`
+    + `<button class="lv-tool" id="imp-set-submode"${choices.length ? '' : ' disabled'}${hint ? ` title="${esc(hint)}"` : ''}>${esc(t('impPickSubmode'))}</button>`;
+  const subs = new Set(lines.map((ld) => ld.line.submode));
+  box.querySelector('#imp-set-submode')?.addEventListener('click', (e) => pickSubmode(/** @type {HTMLElement} */ (e.currentTarget), lines.map((ld) => ld.line.id), mode, subs.size === 1 ? [...subs][0] : ''));
 }
 
 /** The line's incoming authority: its network's. @param {BatchRow} r */

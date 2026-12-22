@@ -49,6 +49,15 @@ const NORDIC = /** @type {Record<string, string[]>} */ ({
 export const NORDIC_MODES = TRANSMODEL_MODES.filter((m) => NORDIC[m.mode]).map((m) => ({ mode: m.mode, submodes: m.submodes.filter((s) => NORDIC[m.mode].includes(s)) }));
 
 /**
+ * The submodes a line of this mode may be given when the user picks one (Import, backlog 155): the Nordic profile's, or all of the
+ * mode's Transmodel submodes when the mode is outside the profile. [] for a mode with none (lift, trolleyBus, ferry, other).
+ * @param {string} mode
+ */
+export function submodeChoices(mode) {
+  return (NORDIC_MODES.find((m) => m.mode === mode) ?? TRANSMODEL_MODES.find((m) => m.mode === mode))?.submodes ?? [];
+}
+
+/**
  * The modes the user is offered: the Nordic profile, plus a line's own mode and submode when it is set to one outside it
  * (an older line), so its setting is still shown. @param {string} [mode] @param {string} [submode]
  */

@@ -27,10 +27,11 @@ const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').
  * @typedef {{ id: string, check: { draft: LineDraft, issues: Issue[], status: string },
  *   issueText: (i: Issue) => string, orgFor: (incomingId: string) => { name: string } | null, leftOut: boolean, rebuilt: boolean,
  *   transform: Transform, setTransform: (transform: Transform) => void, ignoreTripNo: boolean, setIgnoreTripNo: (on: boolean) => void,
- *   offersJoin: boolean, changed: () => void, redraw: () => void }} LineViewContext
+ *   offersJoin: boolean, changed: () => void, redraw: () => void, pickSubmode?: (anchor: HTMLElement) => void, submodePicked?: boolean }} LineViewContext
  *   rebuilt: the user's arranging was lost (a saved calendar changed elsewhere); transform and ignoreTripNo: the line's choice
  *   (Optimise table; the batch's setting unless the line has its own); offersJoin: the trips have day codes to join; changed: the
- *   user arranged its table sets; redraw: only the view changed
+ *   user arranged its table sets; redraw: only the view changed; pickSubmode: opens the choice of the line's submode (its mode's own),
+ *   offered when the line needs one or the user picked one (submodePicked), so a pick can be changed
  */
 
 /** @type {readonly Transform[]} */
@@ -40,7 +41,7 @@ const TRANSFORMS = ['as-is', 'merge', 'join'];
 const callsByKey = new WeakMap();
 /** Per draft: each set's column counts, and the layout they were counted for. @type {WeakMap<LineDraft, Map<number, { sig: string, counts: ReturnType<typeof columnCounts> }>>} */
 const countMemo = new WeakMap();
-/** @type {WeakMap<LineDraft, import('../core/import/facts.js').LineFacts>} */
+/** The submode is in the key: a taxi line's links depend on it (a water taxi is a ferry). @type {WeakMap<LineDraft, { key: string, facts: import('../core/import/facts.js').LineFacts }>} */
 const factsMemo = new WeakMap();
 
 /** A stop key's name: Nepos's stop data, else the dataset's. @param {LineDraft} draft @param {string} key */
@@ -71,9 +72,10 @@ function countsOf(draft, set, ignoreTripNo) {
 
 /** @param {LineDraft} draft */
 function factsOf(draft) {
-  let f = factsMemo.get(draft);
-  if (!f) factsMemo.set(draft, (f = lineFacts(draft)));
-  return f;
+  const key = `${draft.line.mode}|${draft.line.submode}`;
+  let hit = factsMemo.get(draft);
+  if (hit?.key !== key) factsMemo.set(draft, (hit = { key, facts: lineFacts(draft) }));
+  return hit.facts;
 }
 
 /** @param {HTMLElement} host @param {LineViewContext} ctx */
@@ -117,6 +119,7 @@ export function renderImportLine(host, ctx) {
     const v = /** @type {HTMLInputElement} */ (e.target).value;
     if (TRANSFORMS.includes(/** @type {Transform} */ (v))) ctx.setTransform(/** @type {Transform} */ (v));
   });
+  host.querySelector('.imp-submode-btn')?.addEventListener('click', (e) => ctx.pickSubmode?.(/** @type {HTMLElement} */ (e.currentTarget)));
   host.querySelector('.imp-tf-ignore')?.addEventListener('change', (e) => ctx.setIgnoreTripNo(/** @type {HTMLInputElement} */ (e.target).checked));
   host.scrollTop = keep.top;
   host.scrollLeft = keep.left;
@@ -136,13 +139,21 @@ function lineSection(ctx) {
     [t('impName'), esc(line.name)],
     [t('impPublicCode'), esc(line.publicCode) || '—'],
     [t('impPrivateCode'), esc(line.privateCode) || '—'],
-    [t('impMode'), esc([modeLabel(line.mode, lang), line.submode ? submodeLabel(line.submode, lang) : ''].filter(Boolean).join(' · '))],
+    [t('impMode'), esc([modeLabel(line.mode, lang), line.submode ? submodeLabel(line.submode, lang) : ''].filter(Boolean).join(' · ')) + submodeButton(ctx)],
     [t('roleAuthority'), org(incomingNet?.authority ?? '')],
     [t('roleOperator'), org(line.operator)],
     [t('impNetwork'), incomingNet ? `${esc(incomingNet.name)} → ${esc(net?.match ? t('impNetworkMatch', net.match.name) : t('impNetworkNew'))}` : '—'],
     ...(line.branding ? /** @type {[string, string][]} */ ([[t('brandingLabel'), brand ? esc(brand.name) : `<span class="imp-missing">⚠ ${esc(line.branding)}</span>`]]) : []),
   ]);
   return `<dl class="imp-facts">${facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>`;
+}
+
+/** The button that picks the line's submode: red while the line has none (or a wrong one), a plain change once the user picked one. @param {LineViewContext} ctx */
+function submodeButton(ctx) {
+  if (!ctx.pickSubmode) return '';
+  const needs = ctx.check.issues.some((i) => i.code === 'no-submode' || i.code === 'bad-submode');
+  if (!needs && !ctx.submodePicked) return '';
+  return ` <button class="pop-btn imp-submode-btn${needs ? ' imp-missing' : ''}">${needs ? '⚠ ' : ''}${esc(t(needs ? 'impPickSubmode' : 'impChangeSubmode'))}</button>`;
 }
 
 /** The choice of Optimise table and the columns it gives per table set. @param {LineViewContext} ctx */

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { TRANSMODEL_MODES, isValidMode, modeFromErn, ernCodeFor, submodeElement, NORDIC_MODES } from '../../src/core/modes.js';
+import { TRANSMODEL_MODES, isValidMode, modeFromErn, ernCodeFor, submodeElement, NORDIC_MODES, submodeChoices } from '../../src/core/modes.js';
 import { modeLabel, submodeLabel } from '../../src/i18n/modes.js';
 
 describe('Transmodel modes', () => {
@@ -39,6 +39,15 @@ describe('Transmodel modes', () => {
         for (const s of submodes) expect(submodeLabel(s, lang), `${lang} ${s}`).not.toBe(s);
       }
     }
+  });
+});
+
+describe('the submodes a pick offers (Import, backlog 155)', () => {
+  it('are the Nordic profile\'s for the mode, and none for a mode that has none', () => {
+    expect(submodeChoices('bus')).toEqual(NORDIC_MODES.find((m) => m.mode === 'bus')?.submodes);
+    expect(submodeChoices('bus')).toContain('localBus');
+    expect(submodeChoices('bus')).not.toContain('regionalRail');
+    for (const mode of ['lift', 'trolleyBus', 'ferry', 'other', '', 'fantasy']) expect(submodeChoices(mode), mode).toEqual([]);
   });
 });
 
