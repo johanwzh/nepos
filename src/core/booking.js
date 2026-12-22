@@ -1,5 +1,5 @@
 // Booking (booking spec 2026-10-22): how a line, a trip or a stop on a trip can or must be booked. The fields follow
-// ERN #BOD/#BOF (docs/ern/ern-standard.md), which follow NeTEx's BookingArrangements. The contact person (#BOD field 2)
+// ERN #BOD/#BOF (docs/ern/ern-format.md), which follow NeTEx's BookingArrangements. The contact person (#BOD field 2)
 // is read and kept as `contact`, never shown or edited (user: nobody uses it).
 
 /**

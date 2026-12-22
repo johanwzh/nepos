@@ -17,10 +17,10 @@ describe('ERN documentation', () => {
   it('documents the Nepos conventions and the glossary', () => {
     const text = readFileSync(DOC, 'utf8');
     for (const heading of [
-      '## Nepos Conventions and Deviations',
-      '## Norwegian Record Names',
+      '## Nepos conventions',
+      '## Record names',
       '### #LEV',
-      '### #CUR',
+      '### #VAL',
       '### #SEK',
     ]) {
       expect(text).toContain(heading);

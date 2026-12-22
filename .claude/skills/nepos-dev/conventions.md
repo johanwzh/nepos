@@ -45,8 +45,8 @@ For anything the app writes (NeTEx XML, ERN text, JSON), compare the output with
 
 ## ERN line files
 
-- Documents: `docs/ern/ern-standard.md` (the ERN 2.0 standard) and `docs/ern/ern-format.md` (the format as Nepos uses it, with "Nepos Conventions and Deviations").
-- Format: Windows-1252 (not UTF-8), CRLF line ends, fields separated by `;`, each line `#RECORD;field0;field1;…`. A field never contains `;` or a line break. Records are written in the order the standard describes them. Decode with `decodeWin1252`; never read or print a line file as UTF-8, and never edit one through a shell heredoc (it mangles `\r\n`). To look at one, from the repo root:
+- Document: `docs/ern/ern-format.md` is the one description of the format: every record with its fields, what Nepos keeps and refuses, the NeTEx mapping, and where each record comes from.
+- Format: Windows-1252 (not UTF-8), CRLF line ends, fields separated by `;`, each line `#RECORD;field0;field1;…`. A field never contains `;` or a line break. Records are written in the order set out in *Order of the records* in the format document. Decode with `decodeWin1252`; never read or print a line file as UTF-8, and never edit one through a shell heredoc (it mangles `\r\n`). To look at one, from the repo root:
   ```bash
   node -e "import('./src/core/ern/win1252.js').then(m => process.stdout.write(m.decodeWin1252(new Uint8Array(require('fs').readFileSync(process.argv[1])))))" path/to/line.txt
   ```

@@ -43,7 +43,7 @@ again. At release only the date goes into the changelog heading — check the ve
 
 ## 4. The formats
 
-- [ ] ERN format changed? `docs/ern/ern-standard.md` updated, the parser and writer agree with it, and the project
+- [ ] ERN format changed? `docs/ern/ern-format.md` updated, the parser and writer agree with it, and the project
       check (`src/core/integrity/`) knows the new records or fields (round trip clean, older files "can be updated").
       A new "outdated" rule needs a line in the old convention in a new frozen project (next item).
 - [ ] **A JSON project file changed shape (backlog 29)?** (`data/nepos-project.json` and the stores in `src/project/`:

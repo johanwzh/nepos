@@ -1,4 +1,4 @@
-// ERN 2.0 (docs/ern/ern-standard.md, decided 2026-10-17): Nepos writes the standard and reads both
+// ERN 2.0 (docs/ern/ern-format.md, decided 2026-10-17): Nepos writes the standard and reads both
 // the standard and its own older files; the project check offers to update the older ones.
 import { describe, it, expect } from 'vitest';
 import { parseERN } from '../../../src/core/ern/parse.js';
