@@ -8,6 +8,11 @@ describe('ERN documentation', () => {
     expect(existsSync(DOC)).toBe(true);
   });
 
+  it('keeps the deprecated records in their own file, which the main document links to', () => {
+    expect(existsSync('docs/ern/ern-format-deprecated.md')).toBe(true);
+    expect(readFileSync(DOC, 'utf8')).toContain('(ern-format-deprecated.md)');
+  });
+
   it('contains no email addresses or author credits', () => {
     const text = readFileSync(DOC, 'utf8');
     expect(text).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.-]+/);
