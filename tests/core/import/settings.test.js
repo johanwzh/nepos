@@ -162,6 +162,50 @@ describe('| on passed stops', () => {
     for (const col of rows) expect(col.includes('|')).toBe(false);
     expect(rows.flat().filter((x) => x === null)).toHaveLength(2);
   });
+
+  // 168 (2026-12-22, the user's MOR data): a `|` is written only where another trip's stops prove the trip passes the stop.
+  // Where nothing proves it (another trip starts or ends inside the gap) the cells stay empty: the order of the rows alone
+  // cannot tell a stop on the same road from a branch, and a guessed `|` would be wrong on a leg the bus does not drive.
+  it('leaves empty the stops of a trip that starts inside the gap (nothing proves they are passed)', () => {
+    const { draft, set } = build(
+      [{ id: 'JP:long', route: 'R:out', points: ['S:1', 'S:4'] }, { id: 'JP:short', route: 'R:out', points: ['S:2', 'S:3', 'S:4'] }],
+      [{ id: 'T:l', pattern: 'JP:long', dayTypes: ['D:wd'], times: ['07:00:00', '07:20:00'] },
+        { id: 'T:s', pattern: 'JP:short', dayTypes: ['D:wd'], times: ['08:00:00', '08:05:00', '08:10:00'] }]);
+    const rows = cellsOf(setGrid(draft, set, 'as-is'));
+    expect(rows.flat().includes('|')).toBe(false);
+    expect(rows.map((/** @type {any[]} */ c) => c.filter((x) => x !== null).length).sort()).toEqual([2, 3]);
+  });
+
+  it('leaves empty the stops of a trip that ends inside the gap', () => {
+    const { draft, set } = build(
+      [{ id: 'JP:long', route: 'R:out', points: ['S:1', 'S:4'] }, { id: 'JP:short', route: 'R:out', points: ['S:1', 'S:2', 'S:3'] }],
+      [{ id: 'T:l', pattern: 'JP:long', dayTypes: ['D:wd'], times: ['07:00:00', '07:20:00'] },
+        { id: 'T:s', pattern: 'JP:short', dayTypes: ['D:wd'], times: ['08:00:00', '08:05:00', '08:10:00'] }]);
+    const rows = cellsOf(setGrid(draft, set, 'as-is'));
+    expect(rows.flat().includes('|')).toBe(false);
+  });
+
+  it('writes no `|` before a trip\'s first stop or after its last, even where it passes stops in between', () => {
+    const { draft, set } = build(
+      [{ id: 'JP:loc', route: 'R:out', points: ['S:1', 'S:2', 'S:3', 'S:4'] }, { id: 'JP:exp', route: 'R:out', points: ['S:2', 'S:4'] }],
+      [{ id: 'T:l', pattern: 'JP:loc', dayTypes: ['D:wd'], times: ['07:00:00', '07:05:00', '07:10:00', '07:15:00'] },
+        { id: 'T:e', pattern: 'JP:exp', dayTypes: ['D:wd'], times: ['08:00:00', '08:08:00'] }]);
+    expect(cellsOf(setGrid(draft, set, 'as-is'))).toEqual([['0700', '0705', '0710', '0715'], [null, '0800', '|', '0808']]);
+  });
+
+  it('a `|` and an empty cell give the same exported trip (a pipe is only for the table)', async () => {
+    const { journeyStops } = await import('../../../src/core/netex/journeys.js');
+    const { draft, set } = build(
+      [{ id: 'JP:loc', route: 'R:out', points: ['S:1', 'S:2', 'S:3', 'S:4'] }, { id: 'JP:exp', route: 'R:out', points: ['S:1', 'S:3', 'S:4'] }],
+      [{ id: 'T:l', pattern: 'JP:loc', dayTypes: ['D:wd'], times: ['07:00:00', '07:05:00', '07:10:00', '07:15:00'] },
+        { id: 'T:e', pattern: 'JP:exp', dayTypes: ['D:wd'], times: ['08:00:00', '08:08:00', '08:12:00'] }]);
+    const { grid } = setGrid(draft, set, 'as-is');
+    const withPipe = grid.cols.find((/** @type {any} */ c) => c.cells.some((/** @type {any} */ x) => x?.time === '|'));
+    expect(withPipe).toBeTruthy();
+    const blank = { ...withPipe, cells: withPipe.cells.map((/** @type {any} */ x) => (x?.time === '|' ? null : x)) };
+    expect(journeyStops(grid, blank)).toEqual(journeyStops(grid, withPipe));
+    expect(journeyStops(grid, withPipe).map((/** @type {any} */ c) => c.stopId)).toEqual(['NSR:Quay:1', 'NSR:Quay:3', 'NSR:Quay:4']);
+  });
 });
 
 describe('a holiday-aware day code (dataset mode)', () => {
