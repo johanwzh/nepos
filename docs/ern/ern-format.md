@@ -157,7 +157,7 @@ Transport mode record. The route's mode as Transmodel (NeTEx) values. One per ro
 | 0 | text | Transport mode (`bus`, `coach`, `rail`, `water`, …). |
 | 1 | text | Transport submode (`expressBus`, `regionalRail`, …). Empty if none. |
 
-A file without `#TRM` takes the mode from `#RUT` field 4. A mode and submode that are not a Transmodel pair Nepos knows make the file damaged (opened read-only).
+A file without `#TRM` takes the mode from `#RUT` field 4. A file with neither (field 4 empty or `0`) is a line **with no mode**: Nepos leaves the mode empty and never guesses one. The file opens and can be edited as usual; the line header shows an empty mode tile, and the export check gives the error *The line has no transport mode* until you choose one (a save writes `0` in field 4, as for a new line). A mode and submode that are not a Transmodel pair Nepos knows make the file damaged (opened read-only).
 
 NeTEx: `TransportMode` and `TransportSubmode` on the Line, with the values Entur accepts (`#TRM;bus;expressBus`).
 
@@ -441,7 +441,7 @@ feeding trip, at most. One per guaranteed interchange; it belongs to the time ce
 |---|---|---|
 | 0 | int | X position (its column). |
 | 1 | int | Y position (its row). |
-| 2 | int | Minutes, 0–60. `0` = no waiting time given (the export check warns). |
+| 2 | int | Minutes. The editor allows 0–60; `0` = no waiting time given (the export check warns). A larger value in a file is kept and written as it is, never changed, and the export check warns that it is more than 60. |
 
 ### #KNP
 
@@ -531,7 +531,7 @@ In files from the original programs, field 1 is a short number that is not the s
 What Nepos does with `#TRL`:
 
 - It writes `#TRL;<row>;<stop ID>;<name>;<typography>;-1;-1;<price>;0;-1`. The price has six decimals (`12.500000`) or is `-1`. Nepos 2 does not show prices, but keeps them.
-- It keeps two typography bits: bold (bit 1) and underline (bit 3, drawn as a separator line under the row). Italic and a line above are dropped when it saves, without a warning.
+- It keeps two typography bits: bold (bit 1) and underline (bit 3, drawn as a separator line under the row). Italic (bit 0) and a line above (bit 2) are dropped when the file is updated or saved: the check marks a file that has them outdated, with one message per file, and the line stays editable.
 - Kilometres, zone, flags and platform are not kept: a value other than `-1`, `-1`, `0`, `-1` (empty counts as that) makes the file read-only.
 - The stop ID is text. Empty, `0` and a negative number mean no stop, and are written `-1`. A positive number from an older file is kept as the text it is.
 - Nepos's own files before ERN 2.0 had another layout: field 3 always `34`, the typography in field 4 (bit 0 bold, bit 1 separator), the price in field 5. Nepos reads that layout too, tells the two apart by the `34`, and marks the file outdated.
@@ -661,9 +661,9 @@ Cancelled (*innstilt*) record. A trip that is published but does not run on a da
 | 0 | int | X position of the trip (its column). |
 | 1 | int | Y position. `-1` = the trip (`#TUR`). A row of 0 or more is reserved and is ignored when read (Nepos then opens the file read-only, since saving would drop the record). |
 | 2 | text | From date, as YYYYMMDD. |
-| 3 | text | To date, as YYYYMMDD. The range includes both dates. |
+| 3 | text | To date, as YYYYMMDD. The range includes both dates. Empty (or `0`) means the same day as the from date: one day. |
 
-Unlike a `#UNT` that removes a day, a cancelled day is still part of the plan. In NeTEx it is written as that day's `DatedServiceJourney` with `ServiceAlteration` `cancellation`. A cancelled date on which the trip does not run is ignored. A date that is not a real date makes the file read-only. Nepos writes both dates (a single day has the same date twice). Nepos before 2.7.1 does not know the record and opens a file that has it read-only.
+Unlike a `#UNT` that removes a day, a cancelled day is still part of the plan. In NeTEx it is written as that day's `DatedServiceJourney` with `ServiceAlteration` `cancellation`. A cancelled date on which the trip does not run is ignored. A date that is not a real date makes the file read-only. Nepos writes both dates (a single day has the same date twice) and reads a record with no to date as that one day, with nothing lost on save. Nepos before 2.7.1 does not know the record and opens a file that has it read-only.
 
 ### #UNT
 
@@ -1027,7 +1027,7 @@ NeTEx: each trip is a `ServiceJourney` without day types, plus one `DatedService
 Every line file is checked when a project is opened (and again before an export). The check reads the file the way Nepos would, saves it in memory, and compares the result with the file, record by record. It gives one of three results:
 
 - **ok.** Reading and saving loses nothing.
-- **outdated.** The file is valid but written with an older Nepos convention (see *Older conventions that are still read* below). Nepos reads it, and saving rewrites it in the current form.
+- **outdated.** The file is valid but written with an older Nepos convention (see *Older conventions that are still read* below), or has italic or line-above text on a stop row, which Nepos does not keep (see *What Nepos does not keep*). Nepos reads it, and saving rewrites it in the current form.
 - **damaged.** Nepos would misread the file or lose data by saving it: an unknown record, a record in the wrong place, a value Nepos cannot hold, or a record it does not keep. The line opens **read-only** until the file is fixed.
 
 The check also gives notes, which change nothing: a sign (`#DSS`) or a destination in another language that Nepos does not keep, a destination whose vias loop, a file with no period.
@@ -1045,7 +1045,7 @@ Nepos is not a general ERN reader. A file from another tool, or from the origina
 - Comment lines (`//`) and a UTF-8 byte order mark. Blank lines are skipped and need no care.
 - A second `#RUT`, two notes or two bookings at one position, and anything that a save would write differently from the file for another reason.
 
-Two things are dropped without any warning, because the check does not compare them: the italic and the line-above bits of the `#TRL` typography.
+Two things are dropped when a file is updated or saved, and the check says so (it marks the file outdated, not damaged, so it stays editable): the italic and the line-above bits of the `#TRL` typography.
 
 Nepos drops these on purpose, without calling the file damaged: `#VAL` (the currency), `#DSS` and the destinations in other languages (noted by the check), `#DSJ` (written by 2.4 test builds), a sixth field of `#NTV` (an emoji, written by 2.6.4 test builds) and the personal data in `#LEV`.
 

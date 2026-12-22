@@ -69,6 +69,26 @@ describe('interchanges: the maximum wait time (INTERCHANGE_2, INTERCHANGE_3)', (
     expect(gridOf(text).grid.cols[0].cells[2].interchange.maxWait).toBe(0);
   });
 
+  // 167.4: the editor allows 0 to 60; a file may say more. The value is kept and written, never changed; the check warns.
+  it('a wait of more than 60 minutes is kept, written and warned about (167)', () => {
+    const rs = withIx(99);
+    expect(codes(check(rs))).toContain('warning:ix-wait-long');
+    expect(buildLine(rs).line).toContain('<MaximumWaitTime>PT99M</MaximumWaitTime>');
+    const text = serializeERN(rs, 'r', OPTS);
+    expect(text).toContain('#MVT;0;2;99');
+    expect(gridOf(text).grid.cols[0].cells[2].interchange.maxWait).toBe(99);
+  });
+
+  it('60 minutes and less are not warned about', () => {
+    for (const w of [1, 5, 60]) expect(codes(check(withIx(w)))).not.toContain('warning:ix-wait-long');
+  });
+
+  it('only a guaranteed interchange is asked for a wait time', () => {
+    const rs = withIx(99);
+    /** @type {any} */ (Object.values(rs.grids)[0]).cols[0].cells[2].interchange.type = 'stay-seated';
+    expect(codes(check(rs))).not.toContain('warning:ix-wait-long');
+  });
+
   it('warns about a guaranteed interchange without one', () => {
     expect(codes(check(withIx(undefined)))).toContain('warning:ix-no-wait');
     expect(codes(check(withIx(5)))).not.toContain('warning:ix-no-wait');

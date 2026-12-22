@@ -22,6 +22,12 @@ function normalize(line, dst) {
       const flags = parseInt(f[6] ?? '', 10) || 0;
       return `#TTL;${f[1]}${flags & 1 ? ';label' : flags & 2 ? ';vehicle' : ''}`;
     }
+    case '#RUT': // no mode code: empty and 0 are the same (a line with no mode is written with 0; 167)
+      if ((f[5] ?? '').trim() === '0') f[5] = '';
+      return f.join(';');
+    case '#INS': // a cancelled date with no end date is one day, written with both dates (167)
+      if (!(f[4] ?? '').trim() || f[4].trim() === '0') f[4] = f[3] ?? '';
+      return f.join(';');
     case '#NTV': // a sixth field (an emoji, written by 2.6.4 test builds) is dropped on purpose
       return f.slice(0, 6).join(';');
     case '#TTC': // a column's trip number: only the column and the number count

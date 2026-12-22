@@ -18,7 +18,7 @@ import { networkFromFields } from '../networks.js';
  */
 export function parseERN(text, { lang: _lang = 'en' } = {}) {
     const rs = {
-        routeName:'', publicCode:'', privateCode:'', mode:'', submode:'', brandingId:'', exported:true, isPublic:true, transportMode:6, kom:'', komOther:[], sek:[], network:null,
+        routeName:'', publicCode:'', privateCode:'', mode:'', submode:'', brandingId:'', exported:true, isPublic:true, transportMode:0, kom:'', komOther:[], sek:[], network:null,
         // Table sets (#TRA) with their periods (#PER + #KAL), one grid per period (timetable
         // structure spec §1–§4). Grids are keyed `${periodId}:${tableSetId}`.
         tableSets:[], periods:[], activeSet:null, activePer:null,
@@ -107,7 +107,8 @@ export function parseERN(text, { lang: _lang = 'en' } = {}) {
                 rs.privateCode   = (f[1]||'').trim() === '-1' ? '' : (f[1]||'').trim();
                 rs.publicCode    = f[2]||'';
                 rs.routeName     = f[3]||'';
-                rs.transportMode = f[5] === undefined || f[5].trim() === '' ? 6 : (parseInt(f[5]) || 0);
+                // No mode code (and no #TRM below) is a line with no mode: it is never guessed (167). Code 0 means the same.
+                rs.transportMode = parseInt(f[5]) || 0;
                 break;
             case '#SEK': {
                 // Nepos 2: the org ID is text, normally a full NeTEx ID whose role wins over the flags.
@@ -329,7 +330,8 @@ export function parseERN(text, { lang: _lang = 'en' } = {}) {
             }
             case '#INS': {
                 // Cancelled (innstilt) dates on a trip (row -1); a row >= 0 is reserved and ignored
-                const from=f[3]||'', to=f[4]||'';
+                // No end date (empty, or 0 as the date check allows) is one day (167)
+                const from=f[3]||'', to=f[4]==='0' ? '' : f[4]||'';
                 if ((!from && !to) || parseInt(f[2]) !== -1) break;
                 _pendingNotes.push({ ci: buildXtoIdx()[parseInt(f[1])] ?? parseInt(f[1]), ri: -1, cancel: { from, to: to || from } });
                 break;

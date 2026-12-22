@@ -28,7 +28,8 @@ export function genLineXml(routeCode, rs, data, { timestamp } = {}) {
     const lineFrom = myDays[0] ?? '', lineTo = myDays[myDays.length - 1] ?? '';
 
     // Transmodel mode from #TRM (#MOD in older files; line header spec §3); files without it fall back to the ERN code.
-    const fromErn = ernModeNeTEx(rs.transportMode||6);
+    // No code either is no mode (never a guess: the export check stops such a line, 167).
+    const fromErn = ernModeNeTEx(rs.transportMode);
     const lineMode = rs.mode || fromErn.mode;
     const lineSub = rs.mode ? rs.submode : fromErn.sub;
     const subEl = lineSub ? `\n      <TransportSubmode>\n        <${submodeElement(lineMode)}>${xe(lineSub)}</${submodeElement(lineMode)}>\n      </TransportSubmode>` : '';

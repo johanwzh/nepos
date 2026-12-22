@@ -43,6 +43,8 @@ export function checkRouteFile(text) {
   let per = -1, tab = -1;
   /** @type {Set<string>} notes already given once */ const noted = new Set();
   /** @param {string} code @param {number} line */
+  const outdatedOnce = (code, line) => { if (!noted.has(code)) outdated(code, line); noted.add(code); };
+  /** @param {string} code @param {number} line */
   const noteOnce = (code, line) => { if (!noted.has(code)) issues.push({ code, severity: 'note', line }); noted.add(code); };
   /** @type {Map<string, string[]>} #DST ID → its via IDs (all languages) */ const dstVias = new Map();
   /** @type {{ id: string, line: number }[]} */ const dstLines = [];
@@ -105,6 +107,7 @@ export function checkRouteFile(text) {
         if (!inTAB) damaged('out-of-order', n, rec);
         haveTRL = true;
         if ((f[4] ?? '').trim() === '34') outdated('old-row-layout', n); // Nepos's older row layout
+        else if ((parseInt(f[4] ?? '', 10) || 0) & 5) outdatedOnce('typography-not-kept', n); // italic (1) and a line above (4) are not kept (167); the file stays editable
         break;
       case '#TRC':
         if (!haveTRL) damaged('out-of-order', n, rec);

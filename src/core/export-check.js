@@ -35,7 +35,7 @@ export const CHECK_CODES = [
   'route-changed-on-disk', 'org-alias-missing', 'no-submode', 'speed-over', 'speed-limit-high', 'dest-missing', 'vehicle-train-empty', 'vehicle-compound-empty', 'vehicle-ref-missing', 'dest-last-dropped', 'dest-via-text', 'dest-unserved', 'dest-not-on-route', 'vehicle-mode',
   'link-missing', 'link-imported', 'hub-lost', 'hub-stale', 'hub-missing-feeder', 'vehicle-limit', 'vehicle-limit-close', 'vehicle-route-check', 'tripno-overflow', 'tripno-parity', 'tripno-duplicate',
   'network-authority-mismatch', 'network-code-duplicate', 'network-copies-differ', 'set-submode', 'set-operator',
-  'fares-unreadable', 'fare-price-missing', 'fare-not-accepted', 'fare-product-missing', 'fare-zones-empty', 'fare-no-base-price',
+  'fares-unreadable', 'fare-price-missing', 'fare-not-accepted', 'fare-product-missing', 'fare-zones-empty', 'fare-no-base-price', 'ix-wait-long',
 ];
 
 /**
@@ -255,6 +255,8 @@ function checkRoute(code, rs, { orgs, copy, brandings, calendars, quayInfo, add,
         }
         // A guarantee says little without how long the trip waits (user 2026-10-24; Antu INTERCHANGE_2/3)
         if (col.cells.some((/** @type {any} */ c) => c?.interchange?.type === 'guaranteed' && !c.interchange.maxWait)) addIssue('warning', 'ix-no-wait' /* none, or 0 minutes (user 2026-10-26) */, { ...r, where: at });
+        // The editor allows 0 to 60 minutes; a file may say more. The value is kept and written as it is, and said here (167)
+        if (col.cells.some((/** @type {any} */ c) => c?.interchange?.type === 'guaranteed' && c.interchange.maxWait > 60)) addIssue('warning', 'ix-wait-long', { ...r, where: at });
         // A block's trips share their parent's problems: each is said once
         const add = (/** @type {'error' | 'warning'} */ level, /** @type {string} */ c, /** @type {any} */ extra) => {
           const key = `${level}|${c}|${JSON.stringify(extra)}`;
