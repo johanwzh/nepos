@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Analyse (backlog 110, spec 2026-12-21): the CO₂ estimate on the page, with a small FILLED factor table swapped in
-// (the shipped one is still to fill, so production shows nothing: tests/ui/analysis-page.test.js). The block, its
+// (the shipped consumption figures were filled 2026-12-22; the last tests below use them). The block, its
 // Not calculated rows, the children column and the two exports.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { loadAppMarkup, flush } from './dom-setup.js';
@@ -50,17 +50,18 @@ const quayNo = (/** @type {string} */ id) => Number(id.split(':').pop());
 /** A routed link A–B of 10 km, at the positions the quay lookup below gives the two Quays. */
 const link10 = { polyline: '', precision: 6, distanceM: 10000, seconds: 600, ferryM: 0, roads: [], flags: [], via: [], status: 'OK', from: [10, 60.01], to: [10, 60.02] };
 
-/** Lines: 50 has a diesel bus (D1), 60 has no vehicle; both routed. */
-async function open() {
+/** Lines: 50 has a diesel bus (D1), 60 has no vehicle; both routed. With `coach`, line 70 has a diesel coach (C1) too. @param {boolean} [coach] */
+async function open(coach = false) {
   setQuayLookup(async (ids) => new Map(ids.map((id) => [id, { quayId: id, publicCode: '', stopPlaceId: `NSR:StopPlace:${quayNo(id)}`, stopPlaceName: id, mode: 'bus', lat: 60 + quayNo(id) * 0.01, lon: 10 }])));
   fs = createMemoryFs();
   await createProject(fs, { name: 'Test', codespace: 'TST' });
   await writeCalendars(fs, [{ id: 'cal-1', name: 'Høst', ranges: [[day(-5), day(4)]] }]);
   await writeOrgs(fs, projectCopy().map((c, n) => ({ ...c, authority: c.authority && { ...c.authority, alias: `TST:Authority:${n + 1}` }, operator: c.operator && { ...c.operator, alias: `TST:Operator:${n + 1}` } })));
-  await writeVehicles(fs, [vehicle()]);
+  await writeVehicles(fs, [vehicle(), ...(coach ? [vehicle({ id: 'c', name: 'C1', transportMode: 'coach' })] : [])]);
   await writeRoute(fs, '50', route('50', 'D1'));
   await writeRoute(fs, '60', route('60'));
-  for (const code of ['50', '60']) await writeLineLinks(fs, code, { version: 1, line: code, links: { 'NSR:Quay:1|NSR:Quay:2|bus': /** @type {any} */ (link10) }, snaps: {} });
+  if (coach) await writeRoute(fs, '70', route('70', 'C1'));
+  for (const code of coach ? ['50', '60', '70'] : ['50', '60']) await writeLineLinks(fs, code, { version: 1, line: code, links: { 'NSR:Quay:1|NSR:Quay:2|bus': /** @type {any} */ (link10) }, snaps: {} });
   await openFs(fs, { landing: true });
   app.orgRegister = { companies: registerCompanies(), fetchedAt: new Date().toISOString() };
   setPage('lists'); setPage('home');
@@ -149,12 +150,30 @@ describe('Analyse: the CO₂ estimate', () => {
     expect(raw).toContain('tur uten kjøretøy');
   });
 
-  it('with the shipped table (still to fill) there is no block and no column', async () => {
+  // premise changed 2026-12-22: the shipped consumption numbers are filled, so "hidden" is now tested with an empty table
+  it('with no consumption row filled there is no block and no column', async () => {
+    setCo2TablesForTest({ fuel: FILLED.fuel, consumption: [] });
     await open();
     await toAnalyse();
     expect(blockOf('CO₂')).toBeUndefined();
     expect(rowsOf(/** @type {HTMLElement} */ (blockOf('Under')))[0]).toEqual(['', 'Avganger', 'km', 'Timer']);
     expect(page().textContent).not.toContain('t CO₂');
+  });
+
+  it('with the shipped tables: the block shows a standard diesel bus at 1 011 g/km, and Other sources lists each source once on one line', async () => {
+    await open(true);
+    await toAnalyse();
+    const b = /** @type {HTMLElement} */ (blockOf('CO₂ fra eksosen'));
+    expect(b).toBeDefined();
+    const rows = rowsOf(b);
+    expect(rows[1]).toEqual(['Buss · Diesel · standard, 25–55 seter', '100', '1 011', '0,1']); // 38 l × 2,66 kg/l
+    expect(rows[2][0]).toBe('Langdistansebuss · Diesel · standard, 25–55 seter'); // 28 l × 2,66 kg/l = 745 g/km
+    expect(rows[2].slice(2)).toEqual(['745', '0,1']);
+    const notes = [...b.querySelectorAll('.an-note')].map((n) => n.textContent ?? '');
+    const sources = notes.filter((n) => n.includes('Andre kilder'));
+    expect(sources).toHaveLength(1);
+    expect(sources[0]).toContain('Kilde: Miljødirektoratet.');
+    expect(sources[0]).toContain('Andre kilder: SSB, Energibruk i transport (HBEFA 4.2) · Spritmonitor.de (MAN Lion\'s Coach)');
   });
 
   it('English texts exist for every CO₂ string', async () => {

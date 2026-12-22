@@ -131,8 +131,15 @@ describe('CO₂ per trip (backlog 110)', () => {
   it('a battery vehicle is 0 g, whatever the tables hold', () => {
     expect(withCo2(run(), [veh({ fuelType: 'battery', seats: null })], { fuel: [], consumption: [] })[0].co2).toEqual({ g: 0, gPerKm: 0, factor: 'zero|battery', missing: null });
   });
-  it('with the shipped tables a diesel bus trip is "factor": the consumption figures are still to fill', () => {
-    const [f] = lineFacts('L1', run(), { calendars: CAL, quayInfo: QUAYS, links: Object.fromEntries([link(1, 2, 1000), link(2, 3, 2500)]), vehicles: [veh()] });
+  // premise changed 2026-12-22 (consumption numbers filled): "factor" now needs a table without the row, the shipped ones calculate
+  it('with no consumption row a diesel bus trip is "factor"', () => {
+    const [f] = withCo2(run(), [veh()], { fuel: co2Tables.fuel, consumption: [] });
     expect(f.co2).toEqual({ g: null, gPerKm: null, factor: '', missing: 'factor' });
+  });
+  it('with the shipped tables a diesel bus trip is calculated: 38 l/100 km × 2.66 kg/l = 1010.8 g/km', () => {
+    const [f] = lineFacts('L1', run(), { calendars: CAL, quayInfo: QUAYS, links: Object.fromEntries([link(1, 2, 1000), link(2, 3, 2500)]), vehicles: [veh()] });
+    expect(f.co2.factor).toBe('bus|diesel|standard');
+    expect(f.co2.gPerKm).toBeCloseTo(1010.8, 6);
+    expect(f.co2.missing).toBeNull();
   });
 });

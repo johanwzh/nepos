@@ -40,16 +40,34 @@ export const FUEL_CO2 = [
 
 /** @param {string} mode @param {string} fuel @param {SizeClass | null} size @param {'l'|'kg'|'Sm3'} unit @returns {ConsumptionRow} */
 const toFill = (mode, fuel, size, unit) => ({ mode, fuel, size, per100km: null, unit, source: '', url: '', year: null, retrieved: '' });
-/** Consumption per 100 km (per train-km for rail) — to fill: Miljødirektoratet's page has no per-km figures, so each number
- *  needs another public source, named on its row. Until then null, and never used. @type {ConsumptionRow[]} */
+/** @param {string} mode @param {string} fuel @param {SizeClass | null} size @param {number} per100km @param {'l'|'kg'|'Sm3'} unit @param {string} source @param {string} url @returns {ConsumptionRow} */
+const row = (mode, fuel, size, per100km, unit, source, url) => ({ mode, fuel, size, per100km, unit, source, url, year: null, retrieved: '2026-12-22' });
+const SPRITMONITOR_SPRINTER = /** @type {const} */ (['Spritmonitor.de (Mercedes Sprinter)', 'https://www.spritmonitor.de/en/detail/1022425.html']);
+const GIS_RZESZOW = 'https://yadda.icm.edu.pl/baztech/element/bwmeta1.element.baztech-fbd22da8-5d8a-4056-86bc-7e7f0bc856a8/c/Operation_of_Urban_Buses_Powered_Biomethane.pdf';
+const SSB_INDICATORS = 'https://www.ssb.no/transport-og-reiseliv/landtransport/artikler/gronnere-transport--steg-for-steg/tabell-2.energiindikatorer-for-ulike-transportformer.2005-2024.prosent';
+/**
+ * Consumption per 100 km (per train-km for rail), filled 2026-12-22 from public sources (spec 2026-12-21, table B, where the
+ * basis of each number is written). Miljødirektoratet's page has no per-km figures, so each row names its own source. Rounded
+ * on purpose: the spread between sources is larger than the rounding. Indicators only; several rows rest on one weak source.
+ * `water|diesel` stays unfilled on purpose (a boat's fuel per km varies by a factor of 10 or more and Nepos has no boat size
+ * class), so boat trips show "not calculated: no factor".
+ * @type {ConsumptionRow[]}
+ */
 export const CONSUMPTION = [
-  toFill('bus', 'diesel', 'small', 'l'), toFill('bus', 'diesel', 'standard', 'l'), toFill('bus', 'diesel', 'large', 'l'),
-  toFill('bus', 'dieselBatteryHybrid', 'standard', 'l'),
-  toFill('bus', 'naturalGas', 'standard', 'Sm3'),
-  toFill('coach', 'diesel', 'small', 'l'), toFill('coach', 'diesel', 'standard', 'l'), toFill('coach', 'diesel', 'large', 'l'),
-  toFill('taxi', 'petrol', null, 'l'), toFill('taxi', 'diesel', null, 'l'), toFill('taxi', 'petrolBatteryHybrid', null, 'l'),
+  row('bus', 'diesel', 'small', 13, 'l', ...SPRITMONITOR_SPRINTER),
+  row('bus', 'diesel', 'standard', 38, 'l', 'SSB, Energibruk i transport (HBEFA 4.2)', 'https://www.ssb.no/transport-og-reiseliv/landtransport/artikler/energibruk-i-transport-malsetninger-utvikling-og-ladebehov'),
+  row('bus', 'diesel', 'large', 55, 'l', 'Misanović et al. 2016 (Solaris Urbino 18)', 'http://www.mvm.fink.rs/Journal/Archive/2016/2016V42N4/Misanovic/Misanovic_Paper.pdf'),
+  row('bus', 'dieselBatteryHybrid', 'standard', 26, 'l', 'Volvo Buses 2012', 'https://www.volvobuses.com/en/news/2012/may/news-124765.html'),
+  row('bus', 'naturalGas', 'standard', 40, 'Sm3', 'Gis et al., city buses in Rzeszów', GIS_RZESZOW),
+  row('bus', 'methane', 'standard', 29, 'kg', 'Gis et al., Rzeszów (× 0.714 kg/m³)', GIS_RZESZOW),
+  row('coach', 'diesel', 'small', 13, 'l', ...SPRITMONITOR_SPRINTER),
+  row('coach', 'diesel', 'standard', 28, 'l', "Spritmonitor.de (MAN Lion's Coach)", 'https://www.spritmonitor.de/en/detail/1703534.html'),
+  row('coach', 'diesel', 'large', 35, 'l', 'Upper end of 25–35 l for 3-axle coaches', 'https://www.itna.tugraz.at/assets/files/vecto/CIF2PDF/completedbus.rslt-customer.pdf'),
+  row('taxi', 'petrol', null, 7.7, 'l', 'SSB, energiindikatorer 2024', SSB_INDICATORS),
+  row('taxi', 'diesel', null, 7.0, 'l', 'SSB, energiindikatorer 2024', SSB_INDICATORS),
+  row('taxi', 'petrolBatteryHybrid', null, 6.0, 'l', 'Toyota JPN Taxi (rated)', 'https://en.avtotachki.com/rashod-topliva-toyota-japan-taxi/'),
   toFill('water', 'diesel', null, 'l'),
-  toFill('rail', 'diesel', null, 'l'),
+  row('rail', 'diesel', null, 180, 'l', 'ČD class 843 railcar', 'https://reference-global.com/2/v2/download/article/10.2478/logi-2025-0020.pdf'),
 ];
 
 /** The tables the app uses; a test swaps them (never mock the constants: the defaults below would still see the originals). @type {Co2Tables} */

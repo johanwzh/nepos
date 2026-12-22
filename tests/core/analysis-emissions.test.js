@@ -78,11 +78,15 @@ describe('a trip', () => {
     expect(trip({ fuel: 'battery', seats: null })).toEqual({ g: 0, gPerKm: 0, factor: 'zero|battery', missing: null });
   });
   it('without a tables argument it uses the active tables, which a test can swap and restore', () => {
-    expect(tripCo2({ km: 1, hasVehicle: true, mode: 'bus', fuel: 'diesel', seats: 40 }).missing).toBe('factor'); // shipped: to fill
+    // premise changed 2026-12-22 (consumption numbers filled): the shipped tables now calculate a standard diesel bus
+    const bus = () => tripCo2({ km: 1, hasVehicle: true, mode: 'bus', fuel: 'diesel', seats: 40 });
+    expect(bus().g).toBeCloseTo(1010.8, 6); // shipped
+    setCo2TablesForTest({ fuel: FUEL_CO2, consumption: [] });
+    expect(bus().missing).toBe('factor');
     setCo2TablesForTest(T);
-    expect(tripCo2({ km: 1, hasVehicle: true, mode: 'bus', fuel: 'diesel', seats: 40 }).g).toBe(1000);
+    expect(bus().g).toBe(1000);
     setCo2TablesForTest(null);
-    expect(tripCo2({ km: 1, hasVehicle: true, mode: 'bus', fuel: 'diesel', seats: 40 }).missing).toBe('factor');
+    expect(bus().g).toBeCloseTo(1010.8, 6);
   });
 });
 
@@ -94,7 +98,9 @@ describe('when the estimate is switched on', () => {
     expect(emissionsReady(T)).toBe(true);
     expect(emissionsReady({ fuel: T.fuel, consumption: [T.consumption[0]] })).toBe(true);
   });
-  it('the shipped tables are not ready: the consumption figures are still to fill', () => {
+  it('the shipped tables are ready (consumption figures filled 2026-12-22); with no consumption rows they are not', () => {
+    expect(emissionsReady()).toBe(true);
+    setCo2TablesForTest({ fuel: FUEL_CO2, consumption: [] });
     expect(emissionsReady()).toBe(false);
   });
 });
@@ -124,9 +130,36 @@ describe('the shipped tables', () => {
     expect(FUEL_CO2.find((r) => r.fuel === 'methane')).toMatchObject({ kgCo2PerUnit: 2.75, unit: 'kg' });
     expect(FUEL_CO2.every((r) => r.kgCo2PerUnit != null && r.source.includes('Miljødirektoratet') && r.retrieved === '2026-12-21')).toBe(true);
   });
-  it('the 13 consumption rows ship to fill: no number, no source', () => {
-    expect(CONSUMPTION).toHaveLength(13);
-    expect(CONSUMPTION.every((r) => r.per100km === null && r.source === '')).toBe(true);
+  it('14 consumption rows: 13 filled with their source, URL and the date read; water|diesel is left unfilled on purpose', () => {
+    expect(CONSUMPTION).toHaveLength(14);
+    const open = CONSUMPTION.filter((r) => r.per100km === null);
+    expect(open.map((r) => `${r.mode}|${r.fuel}`)).toEqual(['water|diesel']);
+    for (const r of CONSUMPTION.filter((x) => x.per100km !== null)) {
+      expect(r.source && r.url.startsWith('http') && r.retrieved === '2026-12-22', JSON.stringify(r)).toBeTruthy();
+    }
+  });
+  it('the shipped figures (spec table B): per 100 km and the unit of each row', () => {
+    const got = Object.fromEntries(CONSUMPTION.map((r) => [`${r.mode}|${r.fuel}|${r.size ?? '-'}`, [r.per100km, r.unit]]));
+    expect(got).toEqual({
+      'bus|diesel|small': [13, 'l'], 'bus|diesel|standard': [38, 'l'], 'bus|diesel|large': [55, 'l'],
+      'bus|dieselBatteryHybrid|standard': [26, 'l'], 'bus|naturalGas|standard': [40, 'Sm3'], 'bus|methane|standard': [29, 'kg'],
+      'coach|diesel|small': [13, 'l'], 'coach|diesel|standard': [28, 'l'], 'coach|diesel|large': [35, 'l'],
+      'taxi|petrol|-': [7.7, 'l'], 'taxi|diesel|-': [7.0, 'l'], 'taxi|petrolBatteryHybrid|-': [6.0, 'l'],
+      'water|diesel|-': [null, 'l'], 'rail|diesel|-': [180, 'l'],
+    });
+  });
+  it('shipped: a standard diesel bus is 38 × 2.66 × 10 = 1010.8 g/km; water is still "factor"; a methane bus with 40 seats is calculated', () => {
+    const bus = factorFor({ mode: 'bus', fuel: 'diesel', seats: 40 });
+    expect(bus).toMatchObject({ factor: 'bus|diesel|standard' });
+    expect('gPerKm' in bus && bus.gPerKm).toBeCloseTo(1010.8, 6);
+    expect(factorFor({ mode: 'water', fuel: 'diesel', seats: null })).toEqual({ missing: 'factor' });
+    const gas = factorFor({ mode: 'bus', fuel: 'methane', seats: 40 });
+    expect(gas).toMatchObject({ factor: 'bus|methane|standard' });
+    expect('gPerKm' in gas && gas.gPerKm).toBeCloseTo(797.5, 6); // 29 kg × 2.75
+    const hybrid = factorFor({ mode: 'bus', fuel: 'dieselBatteryHybrid', seats: 40 });
+    expect('gPerKm' in hybrid && hybrid.gPerKm).toBeCloseTo(691.6, 6); // 26 l × 2.66
+    const rail = factorFor({ mode: 'rail', fuel: 'diesel', seats: null });
+    expect('gPerKm' in rail && rail.gPerKm).toBeCloseTo(4788, 6);
   });
   it('no two consumption rows share mode, fuel and size; sized modes have a size, the others none', () => {
     const keys = CONSUMPTION.map((r) => `${r.mode}|${r.fuel}|${r.size}`);
