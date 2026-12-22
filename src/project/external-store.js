@@ -6,11 +6,15 @@ import { readText } from './fs.js';
 import { openZip } from '../core/import/zip.js';
 import { readExternal } from '../core/netex/external.js';
 
-/** @typedef {{ name: string, exported: boolean, dataset: import('../core/netex/external.js').ExternalDataset | null }} ExternalEntry */
+/**
+ * @typedef {{ name: string, exported: boolean, dataset: import('../core/netex/external.js').ExternalDataset | null }} ExternalEntry
+ * @typedef {{ exported?: boolean, merge?: Record<string, Record<string, string>> }} StoredDataset what data/external-datasets.json keeps per zip: the switch, and the user's picks for the
+ *   organisations Nepos and the dataset both hold (spec §4; an entry per id, `{}` is a merge with nothing to pick)
+ */
 
 /**
  * @param {import('./fs.js').ProjectFs} fs
- * @returns {Promise<{ datasets: Record<string, { exported: boolean }>, unreadable: boolean }>}
+ * @returns {Promise<{ datasets: Record<string, StoredDataset>, unreadable: boolean }>}
  */
 export async function readExternalSettings(fs) {
   try {
@@ -26,7 +30,7 @@ export async function readExternalSettings(fs) {
 
 /**
  * @param {import('./fs.js').ProjectFs} fs
- * @param {{ datasets: Record<string, { exported: boolean }> }} settings
+ * @param {{ datasets: Record<string, StoredDataset> }} settings
  */
 export async function writeExternalSettings(fs, settings) {
   await writeJsonBackedUp(fs, EXTERNAL_FILE, 'external-datasets', { datasets: settings.datasets });
@@ -41,6 +45,22 @@ export async function writeExternalSettings(fs, settings) {
 export async function setExternalExported(fs, name, exported) {
   const s = await readExternalSettings(fs);
   await writeExternalSettings(fs, { datasets: { ...s.datasets, [name]: { ...s.datasets[name], exported } } });
+}
+
+/** @param {unknown} v @returns {Record<string, Record<string, string>>} */
+const mergeOf = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? /** @type {Record<string, Record<string, string>>} */ (v) : {});
+
+/**
+ * Save the merge of organisations for one dataset (part 2): the ids given are added to, or replace, what is stored; the other ids and
+ * the switch stay.
+ * @param {import('./fs.js').ProjectFs} fs
+ * @param {string} name the zip's file name
+ * @param {Record<string, Record<string, string>>} merge id → the user's pick per clashing field
+ */
+export async function setExternalMerge(fs, name, merge) {
+  const s = await readExternalSettings(fs);
+  const entry = s.datasets[name] ?? {};
+  await writeExternalSettings(fs, { datasets: { ...s.datasets, [name]: { ...entry, merge: { ...mergeOf(entry.merge), ...merge } } } });
 }
 
 /** The zips of data/external/, by name; [] when the folder is missing or cannot be listed. @param {import('./fs.js').ProjectFs} fs */
@@ -70,7 +90,9 @@ export async function loadExternal(fs, codespace, today, { onlyExported = false 
   for (const name of names) {
     const exported = settings.datasets[name]?.exported !== false;
     if (onlyExported && !exported) { out.push({ name, exported, dataset: null }); continue; }
-    out.push({ name, exported, dataset: await readOne(fs, name, codespace, today) });
+    const dataset = await readOne(fs, name, codespace, today);
+    dataset.merge = mergeOf(settings.datasets[name]?.merge);
+    out.push({ name, exported, dataset });
   }
   return out;
 }

@@ -1,7 +1,7 @@
 // The project's external datasets (backlog 163, Task 6).
 import { describe, it, expect, vi } from 'vitest';
 import { createMemoryFs, readText } from '../../src/project/fs.js';
-import { loadExternal, readExternalSettings, setExternalExported, addExternal, removeExternal, backupExternal } from '../../src/project/external-store.js';
+import { loadExternal, readExternalSettings, setExternalExported, setExternalMerge, addExternal, removeExternal, backupExternal } from '../../src/project/external-store.js';
 import { nplanZip, nplanDataset } from '../fixtures/external/nplan.js';
 import { buildZip } from '../../src/core/zip.js';
 
@@ -45,6 +45,47 @@ describe('loading the external datasets', () => {
     const fs = createMemoryFs({ 'data/external/bad.zip': enc('this is not a zip') });
     const [e] = await loadExternal(fs, 'TST', '2026-11-01');
     expect(e.dataset?.issues.map((i) => i.code)).toEqual(['ext-unreadable']);
+  });
+});
+
+describe('the merge of organisations both sides have (part 2)', () => {
+  const stored = async (/** @type {any} */ fs) => JSON.parse(/** @type {string} */ (await readText(fs, 'data/external-datasets.json')));
+  it('a dataset carries its stored picks, or {} when it has none', async () => {
+    const fs = createMemoryFs({ 'data/external/a.zip': await nplanZip(), 'data/external/b.zip': await nplanZip() });
+    expect((await loadExternal(fs, 'TST', '2026-11-01')).map((e) => e.dataset?.merge)).toEqual([{}, {}]);
+    await setExternalMerge(fs, 'a.zip', { 'TST:Authority:1': { LegalName: 'dataset' } });
+    const list = await loadExternal(fs, 'TST', '2026-11-01');
+    expect(list[0].dataset?.merge).toEqual({ 'TST:Authority:1': { LegalName: 'dataset' } });
+    expect(list[1].dataset?.merge).toEqual({});
+  });
+  it('a stored merge that is not an object is {}', async () => {
+    for (const bad of ['"x"', '[1]', 'null', '7']) {
+      const fs = createMemoryFs({ 'data/external/a.zip': await nplanZip(), 'data/external-datasets.json': `{"datasets":{"a.zip":{"exported":true,"merge":${bad}}}}` });
+      expect((await loadExternal(fs, 'TST', '2026-11-01'))[0].dataset?.merge).toEqual({});
+    }
+  });
+  it('merging adds to what is stored: other ids, the switch and other datasets stay; the same id gets its new picks', async () => {
+    const fs = createMemoryFs({ 'data/external/a.zip': await nplanZip() });
+    await setExternalExported(fs, 'a.zip', false);
+    await setExternalMerge(fs, 'a.zip', { 'TST:Authority:1': {} });
+    await setExternalMerge(fs, 'a.zip', { 'TST:Operator:1': { Name: 'nepos' } });
+    expect(await stored(fs)).toEqual({ datasets: { 'a.zip': { exported: false, merge: { 'TST:Authority:1': {}, 'TST:Operator:1': { Name: 'nepos' } } } } });
+    await setExternalMerge(fs, 'a.zip', { 'TST:Operator:1': { Name: 'dataset', LegalName: 'nepos' } });
+    expect((await stored(fs)).datasets['a.zip'].merge).toEqual({ 'TST:Authority:1': {}, 'TST:Operator:1': { Name: 'dataset', LegalName: 'nepos' } });
+    await setExternalExported(fs, 'a.zip', true);
+    expect((await stored(fs)).datasets['a.zip']).toEqual({ exported: true, merge: { 'TST:Authority:1': {}, 'TST:Operator:1': { Name: 'dataset', LegalName: 'nepos' } } });
+  });
+  it('a dataset with no entry yet gets one holding only the merge (it stays exported)', async () => {
+    const fs = createMemoryFs({ 'data/external/a.zip': await nplanZip() });
+    await setExternalMerge(fs, 'a.zip', { 'TST:Authority:1': {} });
+    expect(await stored(fs)).toEqual({ datasets: { 'a.zip': { merge: { 'TST:Authority:1': {} } } } });
+    expect((await loadExternal(fs, 'TST', '2026-11-01'))[0].exported).toBe(true);
+  });
+  it('removing the zip forgets its merge with the rest of its entry', async () => {
+    const fs = createMemoryFs({ 'data/external/a.zip': enc('one') });
+    await setExternalMerge(fs, 'a.zip', { 'TST:Authority:1': {} });
+    await removeExternal(fs, 'a.zip', new Date(2026, 11, 21, 12, 0, 0));
+    expect(await stored(fs)).toEqual({ datasets: {} });
   });
 });
 
