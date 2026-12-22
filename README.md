@@ -4,8 +4,6 @@ A timetable editor for public transport that writes ERN files and exports NeTEx 
 Entur. It runs in Chrome or Edge on a desktop and works on a project folder on your own machine:
 no server, no login, nothing leaves your computer until you export.
 
-Nepos 2 is a rewrite of Nepos 1.x for modern timetables built on NSR (the national stop register).
-
 - **User guide (Norwegian):** [docs/user-guide.md](docs/user-guide.md)
 - **ERN format (version 2.0):** [docs/ern/ern-format.md](docs/ern/ern-format.md)
 
@@ -22,6 +20,8 @@ Nepos 2 is a rewrite of Nepos 1.x for modern timetables built on NSR (the nation
   with what NSR knows about each stop.
 - **Checks** as you work (a speed profile per trip, line problems) and before export.
 - **Export** to NeTEx: one file per line plus a shared file, DatedServiceJourneys per operating day.
+- **Import** Norwegian NeTEx datasets directly into Nepos and start editing.
+- **Analysis** on a summary page that breaks down your timetable data into various statistics. Also has a map view.
 
 ## Commands
 
@@ -32,9 +32,9 @@ npm test         # all checks (Vitest + TypeScript type check of the JSDoc)
 npm run build    # the static site, in dist/
 ```
 
-## Status (2026-10-17)
+## Status for 2026
 
-Nepos 2 is in active development and user testing; it has not been released. Everything is plain
+Nepos 2 is in active development and user testing but can be used freely here https://johanwzh.github.io/nepos/. Note that the application currently designed to interact with the Norwegian data pipeline of Entur. Support for other countries is possible to add. Everything is plain
 JavaScript with JSDoc types, Vite for the build and Vitest (jsdom) for the tests.
 
 ## Licence
