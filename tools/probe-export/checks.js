@@ -17,7 +17,8 @@ import { ernModeNeTEx, NETEX_PROFILE } from '../../src/core/netex/xml.js';
 import { findRole, exportOrgId, netexOrgId } from '../../src/core/orgs.js';
 import { profileFor } from '../../src/routing/profiles.js';
 import { upgradeTo116, ANTU_EXEMPT, scanLines } from '../../src/core/netex/external.js';
-import { numberedName, CONTAINER_ORDER } from '../../src/core/netex/external-merge.js';
+import { numberedName, CONTAINER_ORDER, MERGEABLE } from '../../src/core/netex/external-merge.js';
+import { LIMITS } from '../../src/core/netex/org-merge.js';
 import { children, findFrames, normalise } from '../../src/core/netex/xml-slice.js';
 
 /** @param {string} s */
@@ -238,8 +239,8 @@ function hubInterchanges(parsed, byUid) {
 
 /**
  * Every check. Errors are what is wrong in the export; warnings are worth a look.
- * @param {{ files: Map<string, string>, project?: { codespace: string, routes: { code: string, text: string }[], calendars: any[], links?: Map<string, any>, orgs?: import('../../src/core/orgs.js').Company[], orgMode?: 'codespace' | 'nog', fares?: { categories: any[], products: any[] }, external?: { name: string, exported: boolean, files: Map<string, string> }[] } }} input
- *   external (backlog 163): the project's external datasets, `{ name, exported, files: Map<file name, text> }[]`; only exported ones are checked. fares: data/fares.json; with it, every product the project exports must be in _fares.xml. links: the project's links files (data/links/<code>.json) by line code; orgs, orgMode: the project's organisations and how the
+ * @param {{ files: Map<string, string>, project?: { codespace: string, routes: { code: string, text: string }[], calendars: any[], links?: Map<string, any>, orgs?: import('../../src/core/orgs.js').Company[], orgMode?: 'codespace' | 'nog', fares?: { categories: any[], products: any[] }, external?: { name: string, exported: boolean, files: Map<string, string>, merge?: Record<string, Record<string, string>> }[] } }} input
+ *   external (backlog 163): the project's external datasets, `{ name, exported, files: Map<file name, text>, merge? }[]`; only exported ones are checked. `merge`: the picks per organisation id (data/external-datasets.json, part 2). fares: data/fares.json; with it, every product the project exports must be in _fares.xml. links: the project's links files (data/links/<code>.json) by line code; orgs, orgMode: the project's organisations and how the
  *   export writes them (data/orgs.json, the project's setting)
  */
 export function probeExport({ files, project }) {
@@ -414,7 +415,7 @@ function checkFares(files, project, errors) {
  * Where each exported dataset's line files are in the delivery: by name, or the `-2`, `-3` rename the export gives (the same
  * numbering as the export's lineFileNames), told apart by their content (the upgraded text of the zip's entry).
  * @param {Map<string, string>} files
- * @param {{ name: string, exported: boolean, files: Map<string, string> }[]} datasets
+ * @param {{ name: string, exported: boolean, files: Map<string, string>, merge?: Record<string, Record<string, string>> }[]} datasets
  */
 function locateExternal(files, datasets) {
   /** @type {string[]} */
@@ -449,7 +450,7 @@ function locateExternal(files, datasets) {
 
 /** The items of a shared file: each child of a container of a frame, with its container and normalised text. @param {string} text */
 function sharedItems(text) {
-  /** @type {Map<string, { container: string, norm: string }[]>} */
+  /** @type {Map<string, { container: string, norm: string, range: [number, number] }[]>} */
   const byId = new Map();
   /** @type {Map<string, string>} frame id → normalised frame */
   const frames = new Map();
@@ -465,12 +466,48 @@ function sharedItems(text) {
         const id = it.attrs.get('id');
         if (!id) continue;
         const list = byId.get(id) ?? [];
-        list.push({ container, norm: normalise(text, it.start, it.end) });
+        list.push({ container, norm: normalise(text, it.start, it.end), range: [it.start, it.end] });
         byId.set(id, list);
       }
     }
   }
   return { byId, frames };
+}
+
+/**
+ * A merged Authority or Operator (part 2): every field the dataset has is in the shared file's record at the dataset's value, or at
+ * another value when the merge's pick for it is Nepos's. Validity limits are left out of the merge. Nothing is said about what Nepos's
+ * side had: the probe does not have it.
+ * @param {{ name: string, merge?: Record<string, Record<string, string>> }} d @param {string} id
+ * @param {string} text the dataset's file @param {import('../../src/core/netex/xml-slice.js').XmlChild} it its record
+ * @param {string} shared the delivery's shared file @param {[number, number]} range the record there
+ * @returns {string[]}
+ */
+function checkMerged(d, id, text, it, shared, range) {
+  const merge = d.merge?.[id];
+  if (!merge || typeof merge !== 'object') return [`${d.name}: ${id} differs from the dataset's in the shared file, and the dataset has no merge entry for it`];
+  const root = children(shared, range[0], range[1])[0];
+  if (!root) return [`${d.name}: ${id} is not in the shared file`];
+  /** @type {string[]} */
+  const errors = [];
+  /** @param {string} t @param {import('../../src/core/netex/xml-slice.js').XmlChild[]} els */
+  const norm = (t, els) => els.map((e) => normalise(t, e.start, e.end)).join('');
+  /** @param {string} t @param {import('../../src/core/netex/xml-slice.js').XmlChild} el */
+  const kidsOf = (t, el) => children(t, el.innerStart, el.innerEnd).filter((k) => k.attrs.size > 0 || t.slice(k.innerStart, k.innerEnd).trim());
+  /** @param {string} prefix @param {import('../../src/core/netex/xml-slice.js').XmlChild} gEl @param {import('../../src/core/netex/xml-slice.js').XmlChild | undefined} sEl */
+  const walk = (prefix, gEl, sEl) => {
+    const gk = kidsOf(text, gEl), sk = sEl ? kidsOf(shared, sEl) : [];
+    for (const name of new Set(gk.map((k) => k.local))) {
+      if (!prefix && LIMITS.has(name)) continue;
+      const field = `${prefix}${name}`;
+      const g = gk.filter((k) => k.local === name), s = sk.filter((k) => k.local === name);
+      if (!prefix && (name === 'ContactDetails' || name === 'PrivateContactDetails') && g.length === 1 && s.length === 1) { walk(`${name} / `, g[0], s[0]); continue; }
+      if (!s.length) errors.push(`${d.name}: ${id} ${field} of the dataset is missing in the shared file's record`);
+      else if (norm(text, g) !== norm(shared, s) && merge[field] !== 'nepos') errors.push(`${d.name}: ${id} ${field} differs from the dataset's in the shared file, and the merge does not pick Nepos's value`);
+    }
+  };
+  walk('', it, root);
+  return errors;
 }
 
 /**
@@ -507,7 +544,11 @@ function checkExternal(files, ext) {
             ext.stats[di].merged++;
             const hits = have.byId.get(id) ?? [];
             if (hits.length !== 1) { errors.push(`${d.name}: ${id} is ${hits.length ? `${hits.length} times` : 'not'} in the shared file`); continue; }
-            if (hits[0].norm !== normalise(text, it.start, it.end)) errors.push(`${d.name}: ${id} differs from the dataset's in the shared file`);
+            if (hits[0].norm !== normalise(text, it.start, it.end)) {
+              // An Authority or Operator both Nepos and the dataset hold is merged (part 2): the record has what the dataset has
+              if (MERGEABLE.has(it.local)) errors.push(...checkMerged(d, id, text, it, shared, hits[0].range));
+              else errors.push(`${d.name}: ${id} differs from the dataset's in the shared file`);
+            }
             const want = isNet ? 'additionalNetworks' : k.local;
             if (!isNet && k.local === 'ServiceCalendar') continue;
             if (hits[0].container !== want && !(isNet && hits[0].container === 'additionalNetworks')) errors.push(`${d.name}: ${id} sits in ${hits[0].container}, should be in ${want}`);

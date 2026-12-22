@@ -4,7 +4,7 @@ import { probeExport } from '../../tools/probe-export/checks.js';
 import { buildNeTExFiles, buildDelivery } from '../../src/core/netex/export.js';
 import { readExternal } from '../../src/core/netex/external.js';
 import { nplanDataset } from '../fixtures/external/nplan.js';
-import { probeInput, probeErn, probeCalendars } from '../fixtures/export-inputs.js';
+import { probeInput, probeErn, probeCalendars, goldenInputs } from '../fixtures/export-inputs.js';
 
 const raw = (/** @type {any} */ o) => nplanDataset(o);
 const read = (/** @type {any} */ d, name = 'nplan.zip') => readExternal(name, d.files, 'TST', '2026-11-01');
@@ -110,5 +110,69 @@ describe('the probe and version="any" (review of 163)', () => {
     const sh = /** @type {string} */ (files.get('_TST-shared.xml'));
     files.set('_TST-shared.xml', sh.replace('<AuthorityRef ref="TST:Authority:1" version="1"/>', '<AuthorityRef ref="TST:Authority:1" version="any"/>'));
     expect(probeExport({ files, project }).errors.filter((e) => e.includes('is version'))).toEqual([]);
+  });
+});
+
+describe('the probe and a merged organisation (part 2)', () => {
+  const AUTH = 'TST:Authority:aaaaaaaaaa1';
+  const OPER = 'TST:Operator:bbbbbbbbbb2';
+  const nogErn = probeErn.replace('#SEK;NOG:Authority:aaaaaaaaaa1;F;1;0;0;0', '#SEK;NOG:Authority:aaaaaaaaaa1;Eksempel fylkeskommune;1;0;0;0').replace('#SEK;NOG:Operator:bbbbbbbbbb2;B;0;1;0;0', '#SEK;NOG:Operator:bbbbbbbbbb2;Eksempel Buss AS;0;1;0;0');
+  /** @param {{ authority?: string, merge?: Record<string, Record<string, string>> }} [o] */
+  function orgSetup(o = {}) {
+    const d = raw({ authorityId: AUTH, operatorId: OPER });
+    d.files[0].text = d.files[0].text
+      .replace(/<Authority [\s\S]*?<\/Authority>/, `<Authority version="1" id="${AUTH}">${o.authority ?? '<PrivateCode>100</PrivateCode><Name>Eksempel fylkeskommune</Name><OrganisationType>authority</OrganisationType>'}</Authority>`)
+      .replace(/<Operator [\s\S]*?<\/Operator>/, `<Operator version="1" id="${OPER}"><Name>Eksempel Buss AS</Name><OrganisationType>operator</OrganisationType></Operator>`);
+    const merge = o.merge ?? { [AUTH]: {}, [OPER]: {} };
+    const input = goldenInputs().codespaceOrgs;
+    const r = buildDelivery(input, [{ ...read(d), merge }], { today: '2026-11-01' });
+    expect(r.files.length, JSON.stringify(r.issues)).toBeGreaterThan(0);
+    const files = new Map(r.files.map((f) => [f.name, f.xml]));
+    const external = [{ name: 'nplan.zip', exported: true, files: new Map(d.files.map((f) => [f.name, f.text])), merge }];
+    const project = { codespace: 'TST', routes: [{ code: '50', text: nogErn }], calendars: probeCalendars, orgs: input.orgs, orgMode: /** @type {'codespace'} */ ('codespace'), external };
+    return { files, project };
+  }
+  const errorsOf = (/** @type {ReturnType<typeof orgSetup>} */ s) => probeExport({ files: s.files, project: s.project }).errors;
+
+  it('a merged export probes clean: one record per organisation, with what the dataset has', () => {
+    expect(errorsOf(orgSetup())).toEqual([]);
+  });
+
+  it('a clash resolved either way probes clean', () => {
+    const clash = '<Name>Eksempel fylkeskommune</Name><LegalName>Fylkeskommunen</LegalName><OrganisationType>authority</OrganisationType>';
+    expect(errorsOf(orgSetup({ authority: clash, merge: { [AUTH]: { LegalName: 'dataset' }, [OPER]: {} } }))).toEqual([]);
+    expect(errorsOf(orgSetup({ authority: clash, merge: { [AUTH]: { LegalName: 'nepos' }, [OPER]: {} } }))).toEqual([]);
+  });
+
+  it('a record that differs from the dataset with no merge entry for it is an error', () => {
+    const s = orgSetup();
+    s.project.external[0].merge = { [OPER]: {} };
+    expect(errorsOf(s).some((e) => e.includes(AUTH) && e.includes('differs') && e.includes('merge'))).toBe(true);
+  });
+
+  it("a field of the dataset that the merged record lost is an error", () => {
+    const s = orgSetup();
+    const sh = /** @type {string} */ (s.files.get('_TST-shared.xml'));
+    s.files.set('_TST-shared.xml', sh.replace('<PrivateCode>100</PrivateCode>', ''));
+    expect(errorsOf(s).some((e) => e.includes(AUTH) && e.includes('PrivateCode') && e.includes('missing'))).toBe(true);
+  });
+
+  it("another value than the dataset's is an error unless the pick is Nepos's", () => {
+    const clash = '<Name>Eksempel fylkeskommune</Name><LegalName>Fylkeskommunen</LegalName><OrganisationType>authority</OrganisationType>';
+    const s = orgSetup({ authority: clash, merge: { [AUTH]: { LegalName: 'nepos' }, [OPER]: {} } });
+    expect(errorsOf(s)).toEqual([]);
+    s.project.external[0].merge = { [AUTH]: {}, [OPER]: {} };
+    expect(errorsOf(s).some((e) => e.includes(AUTH) && e.includes('LegalName'))).toBe(true);
+  });
+
+  it('a record that is not in the shared file, or in it twice, is an error', () => {
+    const s = orgSetup();
+    const sh = /** @type {string} */ (s.files.get('_TST-shared.xml'));
+    const op = new RegExp(`<Operator id="${OPER}"[\\s\\S]*?</Operator>`).exec(sh)?.[0] ?? '';
+    expect(op).not.toBe('');
+    s.files.set('_TST-shared.xml', sh.replace(op, ''));
+    expect(errorsOf(s).some((e) => e.includes(OPER) && e.includes('not in the shared file'))).toBe(true);
+    s.files.set('_TST-shared.xml', sh.replace(op, `${op}\n${op}`));
+    expect(errorsOf(s).some((e) => e.includes(OPER))).toBe(true);
   });
 });

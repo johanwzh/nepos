@@ -64,7 +64,9 @@ if (projectDir) {
     /** @type {Map<string, string>} */
     const entries = new Map();
     for (const [n, bytes] of unzip(readFileSync(join(extDir, name)))) if (n.toLowerCase().endsWith('.xml')) entries.set(n.split('/').pop(), new TextDecoder().decode(bytes));
-    return { name, exported: switches[name]?.exported !== false, files: entries };
+    // The picks of the merge of organisations both sides hold (part 2)
+    const m = switches[name]?.merge;
+    return { name, exported: switches[name]?.exported !== false, files: entries, merge: m && typeof m === 'object' && !Array.isArray(m) ? m : {} };
   });
   project = { codespace: meta.codespace, routes, calendars, links, orgs, fares, external, orgMode: meta.orgExportMode === 'nog' ? 'nog' : 'codespace' };
   console.log(`Project: ${meta.name ?? projectDir} (${meta.codespace}), ${routes.length} route file(s) from ${routesDir}`);
