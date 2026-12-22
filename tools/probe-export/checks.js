@@ -159,7 +159,7 @@ export function expectedTrips({ codespace: cs, routes, calendars, orgs, orgMode 
     parsed.push({ code, rs });
     const uids = new Map();
     byUid.set(code, uids);
-    const fromErn = ernModeNeTEx(rs.transportMode || 6);
+    const fromErn = ernModeNeTEx(rs.transportMode) /* no mode: no guess, as genLineXml (167) */;
     const lineMode = rs.mode || fromErn.mode, lineSub = rs.mode ? rs.submode : fromErn.sub;
     const lineOperator = (rs.sek ?? []).find((/** @type {any} */ s) => s.isOperator)?.orgId;
     (rs.tableSets ?? []).forEach((/** @type {any} */ set, /** @type {number} */ di) => {

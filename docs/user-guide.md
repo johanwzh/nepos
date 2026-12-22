@@ -203,7 +203,9 @@ turen kjører.
 ### Skrive tider
 
 Velg en celle og skriv tiden (`0715` eller `715`), Enter. `|` betyr at turen passerer stoppet uten å
-stoppe. Etter tiden kan du skrive `a` (bare avstigning) eller `p` (bare påstigning) — eller sette det fra
+stoppe. Ved import settes `|` bare der en annen tur i tabellen viser at turen kjører forbi stoppet; andre
+tomme celler mellom to stopp er stopp importen ikke kan avgjøre (en annen vei?), og kan fylles med `|` for
+hånd. `|` og en tom celle gir samme tur i eksporten. Etter tiden kan du skrive `a` (bare avstigning) eller `p` (bare påstigning) — eller sette det fra
 høyreklikkmenyen for alle valgte celler. **Stopper ved behov** og **bestilling** (x) skrives aldri: se under.
 
 Ved en tid står opptil tre merker: a/p, x og én **bokstav** for tidens merknad og datoer (b, c, d … — a, p og x

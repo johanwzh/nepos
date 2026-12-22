@@ -88,6 +88,10 @@ describe('italic and line-above text on a stop row (167.2)', () => {
     }
   });
 
+  it('a negative number is read as no style (as the reader does): nothing is dropped, nothing is said (review)', () => {
+    expect(checkRouteFile(styled(-1)).status).toBe('ok');
+  });
+
   it('says it once per file, however many rows have them', () => {
     const rows = records(nepos2, '#TRL');
     const all = rows.reduce((text, row) => text.replace(row, row.split(';').map((v, i) => (i === 4 ? '15' : v)).join(';')), nepos2);

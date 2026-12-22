@@ -107,7 +107,7 @@ export function checkRouteFile(text) {
         if (!inTAB) damaged('out-of-order', n, rec);
         haveTRL = true;
         if ((f[4] ?? '').trim() === '34') outdated('old-row-layout', n); // Nepos's older row layout
-        else if ((parseInt(f[4] ?? '', 10) || 0) & 5) outdatedOnce('typography-not-kept', n); // italic (1) and a line above (4) are not kept (167); the file stays editable
+        else if (Math.max(0, parseInt(f[4] ?? '', 10) || 0) & 5) outdatedOnce('typography-not-kept', n); // italic (1) and a line above (4) are not kept (167); the file stays editable
         break;
       case '#TRC':
         if (!haveTRL) damaged('out-of-order', n, rec);
