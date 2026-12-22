@@ -7,14 +7,15 @@ import { NETEX_PROFILE } from './xml.js';
  * @typedef {{ name: string, text: string, common: boolean, version: string }} ExternalFile
  * @typedef {{ id: string, publicCode: string, name: string, file: string }} ExternalLine
  * @typedef {{ name: string, files: ExternalFile[], version: string, lines: ExternalLine[], period: { from: string, to: string } | null,
- *   ids: Map<string, { el: string, file: string, common: boolean }>, fileIds: Map<string, { id: string, el: string }[]>, issues: ExternalIssue[] }} ExternalDataset
+ *   ids: Map<string, { el: string, file: string, common: boolean }>, fileIds: Map<string, { id: string, el: string }[]>, issues: ExternalIssue[],
+ *   merge?: Record<string, Record<string, string>> }} ExternalDataset
  */
 
 /** Every code the external checks can give; each has a text 'chk:<code>' in both languages. */
 export const EXTERNAL_CODES = [
   'ext-unreadable', 'ext-empty', 'ext-duplicate-file', 'ext-not-netex', 'ext-version', 'ext-upgraded', 'ext-encoding', 'ext-duplicate',
   'ext-codespace', 'ext-unresolved', 'ext-expired', 'ext-line-clash', 'ext-clash', 'ext-clash-datasets', 'ext-same-org', 'ext-public-code',
-  'ext-conflict', 'ext-unsupported', 'ext-defaults',
+  'ext-conflict', 'ext-unsupported', 'ext-defaults', 'ext-merge',
 ];
 
 /**

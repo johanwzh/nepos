@@ -3,6 +3,29 @@
 import { children, findFrames, normalise, idsWithin, refsWithin } from './xml-slice.js';
 import { ANTU_EXEMPT, scanLines, scanIds, datesOf } from './external.js';
 import { exportOrgId } from '../orgs.js';
+import { mergeRecords, recordName } from './org-merge.js';
+
+/** The elements two sources may both hold with different information, and still be merged field by field when the user asks (part 2, spec §4). */
+export const MERGEABLE = new Set(['Authority', 'Operator']);
+
+/**
+ * The first three fields (children, by local name) in which two items of one element differ, for the text of an `ext-conflict`.
+ * @param {string} aText @param {number} aStart @param {number} aEnd @param {string} bText @param {number} bStart @param {number} bEnd
+ */
+function differingFields(aText, aStart, aEnd, bText, bStart, bEnd) {
+  const a = children(aText, aStart, aEnd)[0];
+  const b = children(bText, bStart, bEnd)[0];
+  if (!a || !b || a.local !== b.local) return [];
+  /** @param {string} text @param {import('./xml-slice.js').XmlChild} root */
+  const byName = (text, root) => {
+    /** @type {Map<string, string>} */
+    const m = new Map();
+    for (const k of children(text, root.innerStart, root.innerEnd)) m.set(k.local, `${m.get(k.local) ?? ''}${normalise(text, k.start, k.end)}`);
+    return m;
+  };
+  const x = byName(aText, a), y = byName(bText, b);
+  return [...new Set([...x.keys(), ...y.keys()])].filter((k) => x.get(k) !== y.get(k)).slice(0, 3);
+}
 
 /**
  * The containers of a frame, in the order the NeTEx 1.16 XSD gives them (appending to a container keeps the file valid:
@@ -32,6 +55,7 @@ export const CONTAINER_ORDER = {
  * @typedef {import('./external.js').ExternalIssue} ExternalIssue
  * @typedef {{ dataset: string, file: string, kind: string, container: string, id: string | undefined, text: string, ids: { id: string, el: string, version: string | undefined }[],
  *   range: [number, number], src: string, dup?: boolean, norm?: string }} GuestItem
+ * @typedef {{ dataset: string, id: string, el: string, name: string, merged: boolean, rows: import('./org-merge.js').MergeRow[] }} InBoth
  */
 
 /** @param {GuestItem} it */
@@ -65,13 +89,18 @@ function droppedDefaults(text, el) {
 const dateOnly = (d) => d.slice(0, 10);
 
 /**
- * Merge the datasets' common files into Nepos's shared file (spec §4).
- * @param {{ shared: string, datasets: { name: string, commons: { name: string, text: string }[], period?: { from: string, to: string } | null }[], today?: string }} input
- * @returns {{ text: string | null, issues: ExternalIssue[], merged: { dataset: string, ids: string[] }[] }}
+ * Merge the datasets' common files into Nepos's shared file (spec §4). An Authority or Operator that both Nepos and a dataset hold,
+ * with different information, is merged field by field when the dataset's `merge` has an entry for its id (part 2); until then it is an
+ * `ext-merge` error. `merge[id]` holds the user's picks per clashing field.
+ * @param {{ shared: string, datasets: { name: string, commons: { name: string, text: string }[], period?: { from: string, to: string } | null,
+ *   merge?: Record<string, Record<string, string>> }[], today?: string }} input
+ * @returns {{ text: string | null, issues: ExternalIssue[], merged: { dataset: string, ids: string[] }[], shared: InBoth[] }}
  */
 export function mergeShared({ shared, datasets }) {
   /** @type {ExternalIssue[]} */
   const issues = [];
+  /** @type {InBoth[]} */
+  const inBoth = [];
   /** @param {string} code @param {string} detail @param {string} dataset */
   const error = (code, detail, dataset) => { issues.push({ level: 'error', code, dataset, detail }); };
 
@@ -186,14 +215,77 @@ export function mergeShared({ shared, datasets }) {
   };
   for (const it of guestItems) checkPrefixes(it.text, it.file, it.dataset);
   for (const w of wholes) checkPrefixes(w.text, w.kind, w.dataset);
-  if (issues.some((i) => i.level === 'error')) return { text: null, issues, merged: [] };
+  if (issues.some((i) => i.level === 'error')) return { text: null, issues, merged: [], shared: inBoth };
+
+  // ── An Authority or Operator that Nepos and a dataset both hold, with different information (part 2) ──
+  // Same data: nothing here, the copy is dealt with as part 1 does. Different data: merged field by field when the dataset's
+  // `merge` has an entry for the id and every clash has its pick; otherwise the delivery waits (`ext-merge`).
+  /** @type {Map<string, { n: { el: import('./xml-slice.js').XmlChild, dropped: boolean, norm?: string }, text: string }>} merged id → the record as it stands */
+  const mergedRecords = new Map();
+  /** @type {Map<string, GuestItem[]>} copies equal to Nepos's record, from datasets before the first merge of the id */
+  const equalSoFar = new Map();
+  /** @type {Map<string, GuestItem>} dataset and id → the copy that was merged */
+  const mergedFrom = new Map();
+  for (const it of guestItems) {
+    const own = it.ids[0];
+    if (!it.id || it.ids.length !== 1 || own.id !== it.id || !MERGEABLE.has(own.el)) continue;
+    const n = neposIds.get(it.id);
+    if (!n || n.el.local !== own.el || n.el.attrs.get('id') !== it.id || idsWithin(shared, n.el.start, n.el.end).length !== 1) continue;
+    const key = `${it.dataset}\u0000${it.id}`;
+    const first = mergedFrom.get(key);
+    if (first) { if (normOf(first) === normOf(it)) it.dup = true; continue; }
+    const rec = mergedRecords.get(it.id);
+    const curText = rec ? rec.text : shared.slice(n.el.start, n.el.end);
+    const curNorm = rec ? normalise(rec.text, 0, rec.text.length) : (n.norm ??= normalise(shared, n.el.start, n.el.end));
+    if (normOf(it) === curNorm) {
+      if (rec) it.dup = true; else equalSoFar.set(it.id, [...(equalSoFar.get(it.id) ?? []), it]);
+      continue;
+    }
+    const entry = datasets.find((d) => d.name === it.dataset)?.merge?.[it.id];
+    const ls = shared.lastIndexOf('\n', n.el.start - 1) + 1;
+    const lead = /^[ \t]*$/.test(shared.slice(ls, n.el.start)) ? shared.slice(ls, n.el.start) : '';
+    const res = mergeRecords(`${lead}${curText}`, it.text, entry && typeof entry === 'object' ? /** @type {any} */ (entry) : {});
+    if (res.unknown) { error('ext-conflict', `${it.id} (Nepos, ${it.file}; ${res.unknown})`, it.dataset); continue; }
+    const name = recordName(curText) || recordName(it.text);
+    const label = name ? `${name} (${it.id})` : it.id;
+    if (!entry || res.text === null) {
+      error('ext-merge', label, it.dataset);
+      inBoth.push({ dataset: it.dataset, id: it.id, el: own.el, name, merged: false, rows: res.rows });
+      continue;
+    }
+    inBoth.push({ dataset: it.dataset, id: it.id, el: own.el, name, merged: true, rows: res.rows });
+    mergedRecords.set(it.id, { n, text: res.text });
+    mergedFrom.set(key, it);
+    it.dup = true;
+    for (const e of equalSoFar.get(it.id) ?? []) e.dup = true;
+    equalSoFar.delete(it.id);
+  }
+  // Their references to a merged record: the merged record has Nepos's version, so a version that differs goes
+  if (mergedRecords.size) {
+    /** @param {string} text */
+    const strip = (text) => {
+      let out = text;
+      for (const r of refsWithin(text, 0, text.length).reverse()) {
+        const m = mergedRecords.get(r.ref);
+        if (!m || r.version === undefined || r.version === 'any' || r.version === m.n.el.attrs.get('version')) continue;
+        out = out.slice(0, r.start) + out.slice(r.start, r.end).replace(/\sversion\s*=\s*(?:"[^"]*"|'[^']*')/, '') + out.slice(r.end);
+      }
+      return out;
+    };
+    for (const it of guestItems) if (!it.dup) it.text = strip(it.text);
+    for (const w of wholes) w.text = strip(w.text);
+  }
 
   // ── Duplicates among the datasets: the first copy stays ──
   /** @type {Map<string, GuestItem>} */
   const guestIds = new Map();
   /** @param {string} id @param {GuestItem} a @param {GuestItem} b */
-  const conflict = (id, a, b) => error('ext-conflict', `${id} (${a.file}, ${b.file})`, b.dataset);
+  const conflict = (id, a, b) => {
+    const f = a.id === id && b.id === id ? differingFields(a.src, a.range[0], a.range[1], b.src, b.range[0], b.range[1]) : [];
+    error('ext-conflict', `${id} (${a.file}, ${b.file}${f.length ? `; ${f.join(', ')}` : ''})`, b.dataset);
+  };
   for (const it of guestItems) {
+    if (it.dup) continue;
     /** @type {GuestItem | null} */
     let dupOf = null;
     let clash = false;
@@ -218,12 +310,15 @@ export function mergeShared({ shared, datasets }) {
       if (n.norm === normOf(it)) {
         n.dropped = true;
         for (const i of idsWithin(shared, n.el.start, n.el.end)) replaced.set(i.id, it.ids.find((x) => x.id === i.id)?.version ?? version);
-      } else error('ext-conflict', `${id} (Nepos, ${it.file})`, it.dataset);
+      } else {
+        const f = it.id === id && n.el.attrs.get('id') === id ? differingFields(shared, n.el.start, n.el.end, it.src, it.range[0], it.range[1]) : [];
+        error('ext-conflict', `${id} (Nepos, ${it.file}${f.length ? `; ${f.join(', ')}` : ''})`, it.dataset);
+      }
     }
   }
   const mainNet = neposFrames.get('ServiceFrame')?.network;
   if (mainNet?.dropped) error('ext-conflict', "Nepos's own Network cannot be replaced", guestItems.find((i) => !i.dup)?.dataset ?? '');
-  if (issues.some((i) => i.level === 'error')) return { text: null, issues, merged: [] };
+  if (issues.some((i) => i.level === 'error')) return { text: null, issues, merged: [], shared: inBoth };
 
   // ── Placing: edits on Nepos's text, applied from the back ──
   /** @type {{ start: number, end: number, text: string, seq: number }[]} */
@@ -288,13 +383,13 @@ export function mergeShared({ shared, datasets }) {
   const comp = own.composites[0];
   const lastFrame = own.frames[own.frames.length - 1];
   if (newFrames.length) {
-    if (!comp?.frames || !lastFrame) { error('ext-unsupported', 'the shared file has no frames', datasets[0]?.name ?? ''); return { text: null, issues, merged: [] }; }
+    if (!comp?.frames || !lastFrame) { error('ext-unsupported', 'the shared file has no frames', datasets[0]?.name ?? ''); return { text: null, issues, merged: [], shared: inBoth }; }
     edit(lastFrame.end, lastFrame.end, `\n${newFrames.join('\n')}`);
   }
   // Nepos's refs with a version to an item the dataset's copy replaced: the version goes when it differs
   if (replaced.size) {
     for (const nf of neposFrames.values()) {
-      const els = [...nf.containers.values()].flatMap((c) => c.items.filter((i) => !i.dropped).map((i) => i.el));
+      const els = [...nf.containers.values()].flatMap((c) => c.items.filter((i) => !i.dropped && ![...mergedRecords.values()].some((m) => m.n === i)).map((i) => i.el));
       if (nf.network && !nf.network.dropped) els.push(nf.network.el);
       for (const el of els) {
         for (const r of refsWithin(shared, el.start, el.end)) {
@@ -304,6 +399,8 @@ export function mergeShared({ shared, datasets }) {
       }
     }
   }
+  // A merged organisation: Nepos's record is replaced by the merged text (the same place, the same indentation)
+  for (const m of mergedRecords.values()) edit(m.n.el.start, m.n.el.end, m.text);
   // The CompositeFrame: codespaces by Xmlns, validity widened to the datasets' periods
   if (comp?.codespaces && codespaces.length) {
     const have = new Set(children(shared, comp.codespaces.innerStart, comp.codespaces.innerEnd).map((c) => /<Xmlns>\s*([^<\s]+)\s*<\/Xmlns>/.exec(shared.slice(c.innerStart, c.innerEnd))?.[1]));
@@ -367,8 +464,8 @@ export function mergeShared({ shared, datasets }) {
     }
   }
   const merged = datasets.map((ds) => ({ dataset: ds.name, ids: guestItems.filter((i) => i.dataset === ds.name && i.id).map((i) => /** @type {string} */ (i.id)) }));
-  if (issues.some((i) => i.level === 'error')) return { text: null, issues, merged: [] };
-  return { text, issues, merged };
+  if (issues.some((i) => i.level === 'error')) return { text: null, issues, merged: [], shared: inBoth };
+  return { text, issues, merged, shared: inBoth };
 }
 
 /** The nth try of a file name: `x.xml` (1), `x-2.xml`, `x-3.xml` … @param {string} name @param {number} n */
