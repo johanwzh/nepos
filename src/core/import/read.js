@@ -21,7 +21,9 @@ import { submodeOf } from './dataset.js';
  *   noticeAssignments: NoticeAssignment[], dayTypes: Map<string, DayType>, dayAssignments: Map<string, DayAssignment[]>,
  *   periods: Map<string, Period>, operatingDays: Map<string, string>, orgs: Map<string, Org>, networks: Map<string, Network>,
  *   groups: Map<string, GroupOfLines>, links: Map<string, ServiceLink>, brandings: Map<string, { id: string, name: string }>,
- *   trainNumbers: Map<string, string>, skipped: Map<string, number>, pendingPeriods: { id: string, fromDay: string, toDay: string }[] }} Scope
+ *   trainNumbers: Map<string, string>, skipped: Map<string, number>, pendingPeriods: { id: string, fromDay: string, toDay: string }[],
+ *   pendingTrains: { trip: Trip, ref: string }[] }} Scope
+ *   pendingTrains: trips that refer to a TrainNumber the file had not shown yet (NeTEx puts trainNumbers after the journeys in the TimetableFrame)
  * @typedef {'stopPoints' | 'signs' | 'notices' | 'dayTypes' | 'periods' | 'operatingDays' | 'orgs' | 'networks' | 'groups' | 'links' | 'brandings' | 'trainNumbers'} ScopeMap
  *
  * @typedef {{ id: string, name: string, publicCode: string, privateCode: string, mode: string, submode: string, operator: string,
@@ -40,7 +42,7 @@ import { submodeOf } from './dataset.js';
 export function newScope(parent = null) {
   return { parent, codespace: parent?.codespace ?? '', stopPoints: new Map(), signs: new Map(), notices: new Map(), noticeAssignments: [], dayTypes: new Map(),
     dayAssignments: new Map(), periods: new Map(), operatingDays: new Map(), orgs: new Map(), networks: new Map(), groups: new Map(),
-    links: new Map(), brandings: new Map(), trainNumbers: new Map(), skipped: new Map(), pendingPeriods: [] };
+    links: new Map(), brandings: new Map(), trainNumbers: new Map(), skipped: new Map(), pendingPeriods: [], pendingTrains: [] };
 }
 
 /**
@@ -88,6 +90,7 @@ export function readLine(shared, text, file) {
     routes: new Map(), patterns: new Map(), trips: [], dated: [], noticeAssignments: scope.noticeAssignments, scope };
   readDoc(parseXml(text), scope, ld);
   resolvePeriods(scope);
+  resolveTrainNumbers(scope);
   return ld;
 }
 
@@ -254,17 +257,21 @@ const HANDLERS = {
       for (const k of t.kids) if (!KNOWN.TimetabledPassingTime.includes(k.name)) skip(scope, `TimetabledPassingTime/${k.name}`);
     }
     let tripNo = kidText(el, 'PrivateCode');
+    let trainRef = '';
     if (!tripNo) {
-      const tn = kidRef(kid(el, 'trainNumbers'), 'TrainNumberRef');
-      if (tn) tripNo = lookup(scope, 'trainNumbers', tn) ?? '';
+      trainRef = kidRef(kid(el, 'trainNumbers'), 'TrainNumberRef');
+      if (trainRef) tripNo = lookup(scope, 'trainNumbers', trainRef) ?? '';
     }
     // Notices assigned inside the trip refer to it unless they say otherwise
     for (const a of kidsNamed(kid(el, 'noticeAssignments'), 'NoticeAssignment')) {
       scope.noticeAssignments.push({ notice: kidRef(a, 'NoticeRef'), object: kidRef(a, 'NoticedObjectRef') || (el.attrs.id ?? '') });
     }
-    ld.trips.push({ id: el.attrs.id ?? '', tripNo, operator: kidRef(el, 'OperatorRef'), mode: kidText(el, 'TransportMode'), submode: submodeOf(el),
+    const trip = { id: el.attrs.id ?? '', tripNo, operator: kidRef(el, 'OperatorRef'), mode: kidText(el, 'TransportMode'), submode: submodeOf(el),
       pattern: kidRef(el, 'JourneyPatternRef') || kidRef(el, 'ServiceJourneyPatternRef'),
-      dayTypes: kidsNamed(kid(el, 'dayTypes'), 'DayTypeRef').map((d) => d.attrs.ref ?? ''), times, windowOnly });
+      dayTypes: kidsNamed(kid(el, 'dayTypes'), 'DayTypeRef').map((d) => d.attrs.ref ?? ''), times, windowOnly };
+    ld.trips.push(trip);
+    // the TrainNumbers come after the journeys in a conforming file: looked up again once the whole file is read
+    if (!tripNo && trainRef) scope.pendingTrains.push({ trip, ref: trainRef });
   },
   DatedServiceJourney(el, scope, ld) {
     ld?.dated.push({ id: el.attrs.id ?? '', sj: kidRef(el, 'ServiceJourneyRef'), day: kidRef(el, 'OperatingDayRef'), alteration: kidText(el, 'ServiceAlteration'),
@@ -303,6 +310,12 @@ function readPeriod(el, scope) {
   const bits = kidText(el, 'ValidDayBits');
   if (from || to) scope.periods.set(id, { id, from, to: to || from, bits });
   else scope.pendingPeriods.push({ id, fromDay: kidRef(el, 'FromOperatingDayRef'), toDay: kidRef(el, 'ToOperatingDayRef') });
+}
+
+/** Trip numbers given by a TrainNumber the file shows after the trip, once every TrainNumber is known. @param {Scope} scope */
+function resolveTrainNumbers(scope) {
+  for (const p of scope.pendingTrains) p.trip.tripNo = lookup(scope, 'trainNumbers', p.ref) ?? '';
+  scope.pendingTrains = [];
 }
 
 /** OperatingPeriods given by OperatingDay refs, once every OperatingDay is known. @param {Scope} scope */
