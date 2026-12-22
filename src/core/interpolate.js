@@ -179,3 +179,29 @@ export function fixDayOffsets(col) {
   }
   return changed;
 }
+
+/**
+ * The cells that complete a timetable with `|` (backlog 169, user 2026-12-22): in every trip, each empty cell between its first
+ * and its last time. Nothing else decides: a stop another trip serves and this one does not may well be on another road, and
+ * the user says so by using this. Never over a time or a `|`, never before the first or after the last time (a `|` is not a
+ * time), never in the generated trips of a block, and not on the other row of a stop the trip waits at (two rows, one of them
+ * timed). The grid is not changed.
+ * @param {{ stops: any[], cols: { cells: any[], virt?: any }[] }} grid
+ * @returns {{ ci: number, ri: number }[]}
+ */
+export function missingPasses(grid) {
+  /** @type {{ ci: number, ri: number }[]} */
+  const out = [];
+  grid.cols.forEach((col, ci) => {
+    if (col.virt) return;
+    let first = -1, last = -1;
+    for (let r = 0; r < grid.stops.length; r++) if (cellToMins(col.cells[r]) !== null) { if (first < 0) first = r; last = r; }
+    for (let r = first + 1; r < last; r++) {
+      if (col.cells[r]?.time) continue; // a time or a | stays
+      const mate = grid.stops[r]?.isDwellArr ? r + 1 : grid.stops[r - 1]?.isDwellArr ? r - 1 : -1; // the other row of a stop with two rows
+      if (mate >= 0 && cellToMins(col.cells[mate]) !== null) continue;
+      out.push({ ci, ri: r });
+    }
+  });
+  return out;
+}

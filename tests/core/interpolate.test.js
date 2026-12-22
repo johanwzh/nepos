@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cellToMins, minsToCell, interpolateTime, extrapolateTime, speedUnit, toKmh, interpolateSpan , fixDayOffsets } from '../../src/core/interpolate.js';
+import { cellToMins, minsToCell, interpolateTime, extrapolateTime, speedUnit, toKmh, interpolateSpan , fixDayOffsets, missingPasses } from '../../src/core/interpolate.js';
 
 const stop = (/** @type {string} */ id, extra = {}) => ({ name: id, stopId: id, bold: false, sep: false, isDwellArr: false, price: null, ...extra });
 const cell = (/** @type {string} */ time, dayOffset = 0) => ({ time, dayOffset, suffix: '', interchange: null });
@@ -145,5 +145,44 @@ describe('fixDayOffsets (user test: interpolating across midnight)', () => {
     const col = { cells: [{ time: '0700', dayOffset: 0, suffix: '', interchange: null }, { time: '0650', dayOffset: 0, suffix: '', interchange: null }] };
     fixDayOffsets(col);
     expect(col.cells.map((x) => x.dayOffset)).toEqual([0, 0]); // a small step back is a typing error, not midnight
+  });
+});
+
+describe('missingPasses (backlog 169: complete the table with | wherever it is missing)', () => {
+  const pipe = () => cell('|');
+  const rows = (/** @type {number} */ n, /** @type {Record<number, any>} */ dwell = {}) => Array.from({ length: n }, (_, i) => stop('S' + i, dwell[i] ?? {}));
+  const col = (/** @type {any[]} */ cells, extra = {}) => ({ cells, ...extra });
+
+  it('every empty cell between a trip\'s first and last time, in every column of the whole table', () => {
+    const grid = { stops: rows(5), cols: [col([cell('0700'), null, null, cell('0710'), null]), col([null, cell('0800'), null, cell('0810'), cell('0820')])] };
+    expect(missingPasses(grid)).toEqual([{ ci: 0, ri: 1 }, { ci: 0, ri: 2 }, { ci: 1, ri: 2 }]);
+  });
+
+  it('never before the first or after the last time, never over a time, a | or any cell that holds something', () => {
+    const grid = { stops: rows(6), cols: [col([null, cell('0700'), pipe(), null, cell('0720'), null])] };
+    expect(missingPasses(grid)).toEqual([{ ci: 0, ri: 3 }]);
+  });
+
+  it('a column with no time or one time gets nothing; the first and last time are the trip\'s own ends, | does not count as one', () => {
+    const grid = { stops: rows(4), cols: [col([null, null, null, null]), col([null, cell('0700'), null, null]), col([pipe(), null, cell('0700'), null])] };
+    expect(missingPasses(grid)).toEqual([]);
+  });
+
+  it('leaves the generated trips of a block alone (only the parent holds times)', () => {
+    const grid = { stops: rows(3), cols: [col([cell('0700'), null, cell('0710')], { block: true }), col([null, null, null], { virt: 'band', of: 'x' })] };
+    expect(missingPasses(grid)).toEqual([{ ci: 0, ri: 1 }]);
+  });
+
+  it('a stop on two rows that the trip serves keeps its other row empty (the trip waits there, it does not pass)', () => {
+    // row 1 is the arrival row of the stop, row 2 its departure row: only the departure has a time
+    const grid = { stops: rows(5, { 1: { isDwellArr: true } }), cols: [col([cell('0700'), null, cell('0710'), null, cell('0720')])] };
+    expect(missingPasses(grid)).toEqual([{ ci: 0, ri: 3 }]);
+  });
+
+  it('does not change the grid', () => {
+    const grid = { stops: rows(3), cols: [col([cell('0700'), null, cell('0710')])] };
+    const before = JSON.stringify(grid);
+    missingPasses(grid);
+    expect(JSON.stringify(grid)).toBe(before);
   });
 });

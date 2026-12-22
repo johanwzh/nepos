@@ -17,7 +17,7 @@ import { tripFacts } from '../core/trip-facts.js';
 import { stopMark, loadQuays, quayInfo, onQuaysLoaded } from './quays.js';
 import { NSR_QUAY_PATTERN } from '../core/quays.js';
 import { openFnEditor, closeFnEditor, updateFnPreview } from './footnote-editor.js';
-import { interpolateTime, extrapolateTime, speedUnit, toKmh, interpolateSpan, fixDayOffsets } from '../core/interpolate.js';
+import { interpolateTime, extrapolateTime, speedUnit, toKmh, interpolateSpan, fixDayOffsets, missingPasses } from '../core/interpolate.js';
 import { openDayCodeHelper } from './day-code-helper.js';
 import { sortColumns } from '../core/column-sort.js';
 import { activeTool, setJogHandler, onToolChange, setUnpackHandler, notifySelection, jogStep, setEscGuard } from './power-tools.js';
@@ -2498,6 +2498,8 @@ function showCtx(x, y, isDC = false) {
     $('gc-sfx-none').className = 'gci' + (sfx.some((v) => v) ? '' : ' dis');
     // Interpolating: between the times inside the selection (one cell selected: its whole column)
     $('gc-interp').className = 'gci' + (interpolationFills().length ? '' : ' dis');
+    // Filling the missing | is for the whole table, whatever is selected (backlog 169)
+    $('gc-pipes').className = 'gci' + (missingPasses(grid).length ? '' : ' dis');
     // Extrapolation by speed is hidden (user test 2026-10-17); the code stays for later
     $('gc-extrap-fwd').style.display = 'none';
     $('gc-extrap-bwd').style.display = 'none';
@@ -2807,6 +2809,13 @@ export function initGrid() {
     for (const f of fills) grid.cols[f.ci].cells[f.ri] = f.cell;
     for (const ci of new Set(fills.map((f) => f.ci))) fixDayOffsets(grid.cols[ci]); // the times after midnight get their +1
     render();
+  });
+  $('gc-pipes').addEventListener('click', () => {
+    hideCtx();
+    if (grid.readOnly) return;
+    const fills = missingPasses(grid);
+    for (const f of fills) grid.cols[f.ci].cells[f.ri] = { time: '|', dayOffset: 0, suffix: '', interchange: null }; // as typing | does
+    if (fills.length) render();
   });
   $('gc-extrap-fwd').addEventListener('click', () => extrapolate('fwd'));
   $('gc-extrap-bwd').addEventListener('click', () => extrapolate('bwd'));

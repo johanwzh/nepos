@@ -69,3 +69,39 @@ describe('filling times', () => {
     expect(renders).toBeGreaterThan(0);
   });
 });
+
+describe('filling the missing | (backlog 169)', () => {
+  const longGrid = () => loadGrid({ stops: [stop('NSR:Quay:1'), stop('NSR:Quay:2'), stop('NSR:Quay:3'), stop('NSR:Quay:4')], cols: [
+    { dayCode: 'D', footnote: '', footnoteId: null, cells: [cell('0700'), null, null, cell('0720')] },
+    { dayCode: 'D', footnote: '', footnoteId: null, cells: [null, cell('0800'), null, cell('0810')] },
+  ] });
+
+  it('is in the right-click menu next to Interpolate times and completes the whole table, whatever is selected', async () => {
+    longGrid();
+    const interp = item('gc-interp'), fill = item('gc-pipes');
+    expect(fill).toBeTruthy();
+    expect(fill.previousElementSibling).toBe(interp);
+    await menu(0, 0); // one cell of the first column selected: the other column is filled too
+    expect(fill.classList.contains('dis')).toBe(false);
+    fill.click();
+    expect(grid.cols[0].cells.map((c) => c?.time ?? null)).toEqual(['0700', '|', '|', '0720']);
+    expect(grid.cols[1].cells.map((c) => c?.time ?? null)).toEqual([null, '0800', '|', '0810']);
+  });
+
+  it('never touches a time, and is greyed out when nothing is missing', async () => {
+    longGrid();
+    await menu(0, 0);
+    item('gc-pipes').click();
+    await menu(0, 0);
+    expect(item('gc-pipes').classList.contains('dis')).toBe(true);
+  });
+
+  it('does nothing in a read-only line', async () => {
+    longGrid();
+    grid.readOnly = true;
+    await menu(0, 0);
+    item('gc-pipes').click();
+    expect(grid.cols[0].cells[1]).toBeNull();
+    grid.readOnly = false;
+  });
+});

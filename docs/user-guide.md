@@ -204,8 +204,8 @@ turen kjører.
 
 Velg en celle og skriv tiden (`0715` eller `715`), Enter. `|` betyr at turen passerer stoppet uten å
 stoppe. Ved import settes `|` bare der en annen tur i tabellen viser at turen kjører forbi stoppet; andre
-tomme celler mellom to stopp er stopp importen ikke kan avgjøre (en annen vei?), og kan fylles med `|` for
-hånd. `|` og en tom celle gir samme tur i eksporten. Etter tiden kan du skrive `a` (bare avstigning) eller `p` (bare påstigning) — eller sette det fra
+tomme celler mellom to stopp er stopp importen ikke kan avgjøre (en annen vei?); de fylles med **| Fyll ut passerte stopp** i
+høyreklikkmenyen (se under). `|` og en tom celle gir samme tur i eksporten. Etter tiden kan du skrive `a` (bare avstigning) eller `p` (bare påstigning) — eller sette det fra
 høyreklikkmenyen for alle valgte celler. **Stopper ved behov** og **bestilling** (x) skrives aldri: se under.
 
 Ved en tid står opptil tre merker: a/p, x og én **bokstav** for tidens merknad og datoer (b, c, d … — a, p og x
@@ -252,6 +252,10 @@ På en tid:
   avstanden mellom stoppene. Står du i én celle, gjelder det hele kolonnen; har du valgt et område,
   bare mellom tidene i området. Skriv første og siste tid (eller tidene ved hovedstoppene), interpoler,
   og rett det som må rettes.
+- **| Fyll ut passerte stopp (hele tabellen)** — setter `|` i alle tomme celler mellom første og siste tid i
+  hver tur, i hele tabellen, uansett hva som er valgt. Nepos spør ikke om turen faktisk kjører forbi stoppet:
+  bruk det når tabellen skal vise passeringene (tabellen, den visuelle rutetabellen og utskrift; eksporten
+  er den samme med og uten `|`). Tider og `|` som står der fra før røres ikke.
 - **Kun avstigning / Kun påstigning / Ingen begrensning**, og **Stopper ved behov / bestilling…** (F8).
 - (Tidsforskyveren er nå et kraftverktøy: se under.)
 - **Merknad** (eller F7) og **Datoer for tiden…**.
