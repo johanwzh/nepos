@@ -1522,6 +1522,7 @@ button.ic:hover { border-color: var(--accent); }
 .ext-table { border-collapse: collapse; width: 100%; table-layout: fixed; margin: 6px 0; }
 .ext-table th, .ext-table td { text-align: left; padding: 3px 10px 3px 0; border-bottom: 1px solid var(--border-lt); font-weight: 400; overflow-wrap: anywhere; vertical-align: top; }
 .ext-table th { font-weight: 600; }
+.ext-table th:first-child { width: 32%; } /* "CustomerServiceContactDetails / Email" breaks at the slash, not inside the word */
 .ext-table td.ext-new { background: var(--accent-bg); padding-left: 6px; }
 .ext-table td.ext-pick { font-weight: 600; padding-left: 6px; }
 .ext-table label { cursor: pointer; display: flex; gap: 6px; align-items: baseline; }
