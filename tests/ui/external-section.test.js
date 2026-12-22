@@ -7,6 +7,7 @@ import { initShell, setPage, openProjectSettings } from '../../src/ui/shell.js';
 import { initNavigator } from '../../src/ui/navigator.js';
 import { initProjectUi, openFs } from '../../src/ui/project-ui.js';
 import { initExportPage } from '../../src/ui/export-page.js';
+import { refreshExternal } from '../../src/ui/external-section.js';
 import { setQuayLookup } from '../../src/ui/quays.js';
 import { createMemoryFs, readText } from '../../src/project/fs.js';
 import { createProject } from '../../src/project/create.js';
@@ -207,6 +208,45 @@ describe('Project settings → Ta med eksterne datasett', () => {
     expect(text(g.querySelector('.ext-row'))).toContain('added.zip');
   });
 
+  it('Add dataset… with the name of a zip the project holds asks first and backs the old one up, also before the list was read (review of 163 part 2)', async () => {
+    await open({ 'data/external/nplan.zip': nplanZip() });
+    const g = await openGroup();
+    app.external = []; // Project settings was opened straight after the project, the zips not read yet
+    const input = /** @type {HTMLInputElement} */ ($('ext-file'));
+    Object.defineProperty(input, 'files', { value: [new File([/** @type {any} */ (nplanZip())], 'nplan.zip')], configurable: true });
+    input.dispatchEvent(new Event('change'));
+    await settle();
+    expect(window.confirm).toHaveBeenCalled();
+    expect((await fs.list('data/backups/external')).length).toBe(1);
+    expect(g.querySelectorAll('.ext-row').length).toBe(1);
+  });
+
+  it('answering No to the replace question keeps the zip and writes nothing', async () => {
+    await open({ 'data/external/nplan.zip': nplanZip() });
+    await openGroup();
+    app.external = [];
+    window.confirm = vi.fn(() => false);
+    const before = await fs.readBytes('data/external/nplan.zip');
+    const input = /** @type {HTMLInputElement} */ ($('ext-file'));
+    Object.defineProperty(input, 'files', { value: [new File([/** @type {any} */ (new Uint8Array([1, 2, 3]))], 'nplan.zip')], configurable: true });
+    input.dispatchEvent(new Event('change'));
+    await settle();
+    expect(await fs.readBytes('data/external/nplan.zip')).toEqual(before);
+    expect(await fs.list('data/backups/external').catch(() => [])).toEqual([]);
+  });
+
+  it('the Reading… text in the dialog is not the grey description (user rule: dialog text is never grey)', async () => {
+    await open();
+    openProjectSettings();
+    await settle();
+    app.externalFs = null;
+    const pending = refreshExternal();
+    const p = $('ext-manage').querySelector('p');
+    expect(p?.textContent).toBeTruthy();
+    expect(p?.classList.contains('exp-desc')).toBe(false);
+    await pending;
+  });
+
   it('a zip in another codespace is Må utbedres, with the codespace text', async () => {
     await open({ 'data/external/abc.zip': nplanZip({ codespace: 'ABC' }) });
     const row = /** @type {HTMLElement} */ ((await openGroup()).querySelector('.ext-row'));
@@ -392,6 +432,54 @@ describe('an organisation that is in both', () => {
       const shared = await sharedExport();
       expect(shared).toContain('<LegalName>EKSEMPEL FYLKESKOMMUNE</LegalName>');
       expect(shared).not.toContain('Fylkeskommunen');
+    });
+  });
+
+  describe('review of 163 part 2', () => {
+    const open2 = () => openWithLine({ 'data/external/nplan.zip': orgZip({ authority: CLASH }) });
+    const radio = (/** @type {string} */ field, /** @type {string} */ side) => /** @type {HTMLInputElement} */ ($('ext-datasets').querySelector(`input[type="radio"][data-pick-field="${field}"][value="${side}"]`));
+
+    it("a pick made in one project and not merged is not there in another project that has the same zip", async () => {
+      await open2();
+      radio('LegalName', 'dataset').click();
+      await settle();
+      expect(radio('LegalName', 'dataset').checked).toBe(true);
+      setPage('tasks'); // opening a project lands on Tasks
+      await open2(); // another project (a new folder), the same zip name and organisation
+      expect(radio('LegalName', 'dataset').checked).toBe(false);
+      expect(radio('LegalName', 'nepos').checked).toBe(false);
+      expect(rowsOf($('ext-datasets'))).toContainEqual(['LegalName', 'EKSEMPEL FYLKESKOMMUNE', 'Fylkeskommunen', 'Velg én']);
+    });
+
+    it('a zip that is replaced starts its merge block without the picks made for the old one', async () => {
+      await open2();
+      radio('LegalName', 'dataset').click();
+      await settle();
+      const g = await openGroup();
+      const input = /** @type {HTMLInputElement} */ ($('ext-file'));
+      Object.defineProperty(input, 'files', { value: [new File([/** @type {any} */ (orgZip({ authority: CLASH }))], 'nplan.zip')], configurable: true });
+      input.dispatchEvent(new Event('change'));
+      await settle();
+      expect(g.querySelector('.ext-row')).not.toBeNull();
+      expect(radio('LegalName', 'dataset').checked).toBe(false);
+    });
+
+    it("a new clash in a zip that was merged before asks only for the new field: the earlier pick stays", async () => {
+      const both = '<Name>Annet navn</Name><LegalName>Fylkeskommunen</LegalName><OrganisationType>authority</OrganisationType>';
+      const kept = JSON.stringify({ datasets: { 'nplan.zip': { merge: { [AUTH]: { LegalName: 'nepos' }, [OPER]: {} } } } });
+      await openWithLine({ 'data/external/nplan.zip': orgZip({ authority: both }), 'data/external-datasets.json': kept });
+      const box = $('ext-datasets');
+      expect(radio('LegalName', 'nepos').checked).toBe(true);
+      expect(radio('Name', 'nepos').checked).toBe(false);
+      expect(radio('Name', 'dataset').checked).toBe(false);
+      /** @type {HTMLElement} */ (box.querySelector('.ext-merge-btn')).click();
+      await settle();
+      expect(text(box.querySelector('.ext-pickfirst'))).toBe('Velg en verdi for: Name');
+      radio('Name', 'dataset').click();
+      await settle();
+      /** @type {HTMLElement} */ (box.querySelector('.ext-merge-btn')).click();
+      await settle();
+      expect((await stored()).datasets['nplan.zip'].merge).toEqual({ [AUTH]: { LegalName: 'nepos', Name: 'dataset' }, [OPER]: {} });
     });
   });
 

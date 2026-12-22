@@ -241,10 +241,12 @@ export function mergeShared({ shared, datasets }) {
       if (rec) it.dup = true; else equalSoFar.set(it.id, [...(equalSoFar.get(it.id) ?? []), it]);
       continue;
     }
-    const entry = datasets.find((d) => d.name === it.dataset)?.merge?.[it.id];
+    // the user's picks for this record; anything else in the file (a hand edit) is no merge
+    const stored = datasets.find((d) => d.name === it.dataset)?.merge?.[it.id];
+    const entry = stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : null;
     const ls = shared.lastIndexOf('\n', n.el.start - 1) + 1;
     const lead = /^[ \t]*$/.test(shared.slice(ls, n.el.start)) ? shared.slice(ls, n.el.start) : '';
-    const res = mergeRecords(`${lead}${curText}`, it.text, entry && typeof entry === 'object' ? /** @type {any} */ (entry) : {});
+    const res = mergeRecords(`${lead}${curText}`, it.text, entry ? /** @type {any} */ (entry) : {});
     // Whatever comes of it, the copy has been dealt with: it must not also be compared with Nepos's record below (a second, empty error)
     it.dup = true;
     if (res.unknown) { error('ext-conflict', `${it.id} (Nepos, ${it.file}; ${res.unknown})`, it.dataset); continue; }

@@ -189,3 +189,31 @@ describe('the organisations both sides have', () => {
     expect(buildDelivery(input(), [])).toEqual({ files: buildNeTExFiles(input()), issues: [] });
   });
 });
+
+describe('a merge entry that is not a set of picks (review of 163 part 2)', () => {
+  it('a hand-edited "merge": { id: true } is no merge: the organisation still waits for the user', () => {
+    const r = /** @type {any} */ (build([orgDs({ merge: /** @type {any} */ ({ [AUTH]: true, [OPER]: {} }) })]));
+    expect(r.files).toEqual([]);
+    expect(codes(r).filter((c) => c === 'ext-merge')).toEqual(['ext-merge']);
+    expect(r.inBoth.find((/** @type {any} */ x) => x.id === AUTH).merged).toBe(false);
+  });
+  it('a list is no merge either', () => {
+    const r = /** @type {any} */ (build([orgDs({ merge: /** @type {any} */ ({ [AUTH]: [], [OPER]: {} }) })]));
+    expect(r.files).toEqual([]);
+  });
+});
+
+describe('the Entur fields of a transport organisation, end to end (review of 163 part 2)', () => {
+  it('a dataset Operator with CustomerServiceContactDetails and OperatorActivities merges, and the shared file is in XSD order', () => {
+    const oper = '<Name>Eksempel Buss AS</Name><OrganisationType>operator</OrganisationType><OperatorActivities>passenger</OperatorActivities><CustomerServiceContactDetails><Email>kundeservice@example.org</Email></CustomerServiceContactDetails>';
+    const r = /** @type {any} */ (build([withMerge({ operator: oper })]));
+    expect(codes(r)).not.toContain('ext-conflict');
+    expect(r.files.length).toBeGreaterThan(0);
+    const shared = sharedOf(r);
+    const op = /** @type {string} */ (new RegExp(`<Operator id="${OPER}"[\\s\\S]*?</Operator>`).exec(shared)?.[0]);
+    expect(op).toContain('<OperatorActivities>passenger</OperatorActivities>');
+    expect(op).toContain('<CustomerServiceContactDetails>');
+    expect(op.indexOf('<OrganisationType>')).toBeLessThan(op.indexOf('<OperatorActivities>'));
+    expect(op.indexOf('<OperatorActivities>')).toBeLessThan(op.indexOf('<CustomerServiceContactDetails>'));
+  });
+});

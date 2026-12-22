@@ -18,7 +18,7 @@ import { findRole, exportOrgId, netexOrgId } from '../../src/core/orgs.js';
 import { profileFor } from '../../src/routing/profiles.js';
 import { upgradeTo116, ANTU_EXEMPT, scanLines } from '../../src/core/netex/external.js';
 import { numberedName, CONTAINER_ORDER, MERGEABLE } from '../../src/core/netex/external-merge.js';
-import { LIMITS } from '../../src/core/netex/org-merge.js';
+import { LIMITS, NESTED } from '../../src/core/netex/org-merge.js';
 import { children, findFrames, normalise } from '../../src/core/netex/xml-slice.js';
 
 /** @param {string} s */
@@ -476,14 +476,16 @@ function sharedItems(text) {
 
 /**
  * A merged Authority or Operator (part 2): every field the dataset has is in the shared file's record at the dataset's value, or at
- * another value when the merge's pick for it is Nepos's. Validity limits are left out of the merge. Nothing is said about what Nepos's
- * side had: the probe does not have it.
+ * another value when the merge's pick for it is Nepos's, or at the value of another dataset that holds the organisation too (the datasets
+ * are merged one after the other: the later one's pick can be the value that stays). Validity limits are left out of the merge. Nothing is
+ * said about what Nepos's side had: the probe does not have it.
  * @param {{ name: string, merge?: Record<string, Record<string, string>> }} d @param {string} id
  * @param {string} text the dataset's file @param {import('../../src/core/netex/xml-slice.js').XmlChild} it its record
  * @param {string} shared the delivery's shared file @param {[number, number]} range the record there
+ * @param {{ text: string, el: import('../../src/core/netex/xml-slice.js').XmlChild }[]} others the same record in the other datasets
  * @returns {string[]}
  */
-function checkMerged(d, id, text, it, shared, range) {
+function checkMerged(d, id, text, it, shared, range, others) {
   const merge = d.merge?.[id];
   if (!merge || typeof merge !== 'object') return [`${d.name}: ${id} differs from the dataset's in the shared file, and the dataset has no merge entry for it`];
   const root = children(shared, range[0], range[1])[0];
@@ -494,20 +496,45 @@ function checkMerged(d, id, text, it, shared, range) {
   const norm = (t, els) => els.map((e) => normalise(t, e.start, e.end)).join('');
   /** @param {string} t @param {import('../../src/core/netex/xml-slice.js').XmlChild} el */
   const kidsOf = (t, el) => children(t, el.innerStart, el.innerEnd).filter((k) => k.attrs.size > 0 || t.slice(k.innerStart, k.innerEnd).trim());
-  /** @param {string} prefix @param {import('../../src/core/netex/xml-slice.js').XmlChild} gEl @param {import('../../src/core/netex/xml-slice.js').XmlChild | undefined} sEl */
-  const walk = (prefix, gEl, sEl) => {
+  /** @typedef {{ text: string, el: import('../../src/core/netex/xml-slice.js').XmlChild }} Rec */
+  /** @param {string} prefix @param {import('../../src/core/netex/xml-slice.js').XmlChild} gEl @param {import('../../src/core/netex/xml-slice.js').XmlChild | undefined} sEl @param {Rec[]} others */
+  const walk = (prefix, gEl, sEl, others) => {
     const gk = kidsOf(text, gEl), sk = sEl ? kidsOf(shared, sEl) : [];
+    const ok = others.map((o) => ({ text: o.text, kids: kidsOf(o.text, o.el) }));
     for (const name of new Set(gk.map((k) => k.local))) {
       if (!prefix && LIMITS.has(name)) continue;
       const field = `${prefix}${name}`;
       const g = gk.filter((k) => k.local === name), s = sk.filter((k) => k.local === name);
-      if (!prefix && (name === 'ContactDetails' || name === 'PrivateContactDetails') && g.length === 1 && s.length === 1) { walk(`${name} / `, g[0], s[0]); continue; }
+      const og = ok.map((o) => ({ text: o.text, els: o.kids.filter((k) => k.local === name) }));
+      if (!prefix && NESTED.has(name) && g.length === 1 && s.length === 1) { walk(`${name} / `, g[0], s[0], og.filter((o) => o.els.length === 1).map((o) => ({ text: o.text, el: o.els[0] }))); continue; }
       if (!s.length) errors.push(`${d.name}: ${id} ${field} of the dataset is missing in the shared file's record`);
-      else if (norm(text, g) !== norm(shared, s) && merge[field] !== 'nepos') errors.push(`${d.name}: ${id} ${field} differs from the dataset's in the shared file, and the merge does not pick Nepos's value`);
+      else if (norm(text, g) !== norm(shared, s) && merge[field] !== 'nepos' && !og.some((o) => o.els.length && norm(o.text, o.els) === norm(shared, s))) errors.push(`${d.name}: ${id} ${field} differs from the dataset's in the shared file, and the merge does not pick Nepos's value`);
     }
   };
-  walk('', it, root);
+  walk('', it, root, others);
   return errors;
+}
+
+/**
+ * The records of one id in the common files of some datasets (the same organisation, held by several).
+ * @param {{ files: Map<string, string> }[]} datasets @param {string} local @param {string} id
+ * @returns {{ text: string, el: import('../../src/core/netex/xml-slice.js').XmlChild }[]}
+ */
+function recordsIn(datasets, local, id) {
+  /** @type {{ text: string, el: import('../../src/core/netex/xml-slice.js').XmlChild }[]} */
+  const out = [];
+  for (const d of datasets) {
+    for (const [file, raw] of d.files) {
+      if (!file.startsWith('_')) continue;
+      const text = raw.replace(/^\uFEFF/, '');
+      for (const f of findFrames(text).frames) {
+        for (const k of children(text, f.innerStart, f.innerEnd)) {
+          for (const el of children(text, k.innerStart, k.innerEnd)) if (el.local === local && el.attrs.get('id') === id) out.push({ text, el });
+        }
+      }
+    }
+  }
+  return out;
 }
 
 /**
@@ -546,7 +573,7 @@ function checkExternal(files, ext) {
             if (hits.length !== 1) { errors.push(`${d.name}: ${id} is ${hits.length ? `${hits.length} times` : 'not'} in the shared file`); continue; }
             if (hits[0].norm !== normalise(text, it.start, it.end)) {
               // An Authority or Operator both Nepos and the dataset hold is merged (part 2): the record has what the dataset has
-              if (MERGEABLE.has(it.local)) errors.push(...checkMerged(d, id, text, it, shared, hits[0].range));
+              if (MERGEABLE.has(it.local)) errors.push(...checkMerged(d, id, text, it, shared, hits[0].range, recordsIn(ext.datasets.filter((x) => x !== d), it.local, id)));
               else errors.push(`${d.name}: ${id} differs from the dataset's in the shared file`);
             }
             const want = isNet ? 'additionalNetworks' : k.local;

@@ -79,7 +79,7 @@ describe('the real case: SJ in Nepos and in the dataset', () => {
     expect(FIELD_ORDER.slice(0, 2)).toEqual(['validityConditions', 'ValidBetween']);
     expect(FIELD_ORDER.indexOf('PrivateCode')).toBeLessThan(FIELD_ORDER.indexOf('CompanyNumber'));
     expect(FIELD_ORDER.indexOf('CompanyNumber')).toBeLessThan(FIELD_ORDER.indexOf('Name'));
-    expect(CONTACT_ORDER).toEqual(['ContactPerson', 'Email', 'Phone', 'Fax', 'Url', 'FurtherDetails']);
+    expect(CONTACT_ORDER).toEqual(['ContactPerson', 'Email', 'Phone', 'Fax', 'Url', 'FurtherDetails', 'ContactRef']);
     expect([...LIMITS]).toEqual(['validityConditions', 'ValidBetween', 'ValidityPeriod']);
   });
 });
@@ -215,7 +215,8 @@ describe('what the merge cannot judge', () => {
 
 describe('the dataset\'s text as it comes', () => {
   it('a namespace prefix and single quotes: the fields are taken verbatim, matched by their local names', () => {
-    const g = `<n:Authority xmlns:n='http://www.netex.org.uk/netex' version='1' id='X:Authority:1'>\n  <n:Name>A</n:Name>\n  <n:PrivateCode>7</n:PrivateCode>\n</n:Authority>`;
+    // the prefix is declared above the record (the delivery's root), as in a real file
+    const g = `<n:Authority version='1' id='X:Authority:1'>\n  <n:Name>A</n:Name>\n  <n:PrivateCode>7</n:PrivateCode>\n</n:Authority>`;
     const r = mergeRecords(rec('<Name>A</Name>'), g, {});
     expect(r.unknown).toBeNull();
     expect(r.rows).toEqual([{ field: 'PrivateCode', nepos: null, dataset: '7', result: '7', kind: 'filled', pick: null }]);
@@ -230,5 +231,54 @@ describe('the dataset\'s text as it comes', () => {
   it('the name of a record, for the messages', () => {
     expect(recordName(GUEST_AUTH)).toBe('SJ');
     expect(recordName(rec('<Description>x</Description>'))).toBe('');
+  });
+});
+
+describe('the rest of the XSD (review of 163 part 2): real Entur records carry these', () => {
+  it('CustomerServiceContactDetails is merged like ContactDetails, after OperatorActivities, with its own field names', () => {
+    const own = rec('<Name>A</Name>\n<OperatorActivities>passenger</OperatorActivities>\n<CustomerServiceContactDetails>\n  <Url>https://own.example/</Url>\n</CustomerServiceContactDetails>\n<OrganisationType>operator</OrganisationType>', 'id="X:Operator:1" version="1"', 'Operator');
+    const guest = rec('<Name>A</Name>\n<CustomerServiceContactDetails>\n  <Email>kundeservice@example.org</Email>\n  <Url>https://guest.example/</Url>\n</CustomerServiceContactDetails>\n<OrganisationType>operator</OrganisationType>', 'id="X:Operator:1" version="1"', 'Operator');
+    const r = mergeRecords(own, guest, {});
+    expect(r.unknown).toBeNull();
+    expect(fields(r.rows)).toEqual(['OperatorActivities', 'CustomerServiceContactDetails / Email', 'CustomerServiceContactDetails / Url']);
+    expect(r.rows[1]).toMatchObject({ kind: 'filled', result: 'kundeservice@example.org' });
+    expect(r.rows[2]).toMatchObject({ kind: 'clash', pick: null });
+    expect(r.text).toBeNull();
+    const m = mergeRecords(own, guest, { 'CustomerServiceContactDetails / Url': 'dataset' });
+    expect(m.text).toContain('<Email>kundeservice@example.org</Email>');
+    expect(m.text).toContain('https://guest.example/');
+    expect(m.text).not.toContain('https://own.example/');
+    // OrganisationGroup (OrganisationType), then TransportOrganisationGroup (OperatorActivities, CustomerServiceContactDetails)
+    expect(m.text.indexOf('OrganisationType')).toBeLessThan(m.text.indexOf('OperatorActivities'));
+    expect(m.text.indexOf('OperatorActivities')).toBeLessThan(m.text.indexOf('CustomerServiceContactDetails'));
+  });
+
+  it('the fields of TransportOrganisationGroup and AuthorityGroup are known, in the XSD order', () => {
+    const own = rec('<Name>A</Name>\n<CountryRef ref="no"/>\n<Address>\n  <Street>S</Street>\n</Address>\n<PrimaryMode>bus</PrimaryMode>\n<BusSubmode>localBus</BusSubmode>\n<OperatorActivities>passenger</OperatorActivities>');
+    const guest = rec('<Name>A</Name>\n<OrganisationType>authority</OrganisationType>\n<PrimaryMode>bus</PrimaryMode>\n<ModeOfOperationRef ref="X:ModeOfOperation:1"/>\n<departments>\n  <Department id="X:Department:1" version="1"/>\n</departments>\n<otherModes>\n  <ModeRef ref="rail"/>\n</otherModes>\n<authorityTypes>\n  <TypeOfOrganisationRef ref="X:T:1"/>\n</authorityTypes>');
+    const r = mergeRecords(own, guest, {});
+    expect(r.unknown).toBeNull();
+    expect(r.text).not.toBeNull();
+    const at = (/** @type {string} */ s) => /** @type {string} */ (r.text).indexOf(s);
+    const order = ['<Name>', '<OrganisationType>', '<CountryRef', '<Address>', '<PrimaryMode>', '<BusSubmode>', '<ModeOfOperationRef', '<OperatorActivities>', '<departments>', '<otherModes>', '<authorityTypes>'];
+    for (const s of order) expect(at(s), s).toBeGreaterThan(-1);
+    expect(order.map(at)).toEqual([...order.map(at)].sort((a, b) => a - b));
+  });
+
+  it('two different submodes make a choice the record cannot hold twice: unknown, named', () => {
+    const r = mergeRecords(rec('<Name>A</Name>\n<BusSubmode>localBus</BusSubmode>'), rec('<Name>A</Name>\n<RailSubmode>local</RailSubmode>'), {});
+    expect(r.text).toBeNull();
+    expect(r.unknown).toBe('RailSubmode');
+    // the same submode on both sides is a field like any other
+    const same = mergeRecords(rec('<Name>A</Name>\n<BusSubmode>localBus</BusSubmode>'), rec('<Name>A</Name>\n<BusSubmode>localBus</BusSubmode>'), {});
+    expect(same.unknown).toBeNull();
+    expect(same.text).not.toBeNull();
+  });
+
+  it('a prefix the dataset record declares on itself would not be declared in the merged record: unknown', () => {
+    const guest = '      <Authority version="1" id="X:Authority:1" xmlns:n="http://www.netex.org.uk/netex">\n        <n:ShortName>FK</n:ShortName>\n      </Authority>';
+    const r = mergeRecords(rec('<Name>A</Name>'), guest, {});
+    expect(r.text).toBeNull();
+    expect(r.unknown).toBe('xmlns:n');
   });
 });

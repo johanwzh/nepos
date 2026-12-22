@@ -176,3 +176,46 @@ describe('the probe and a merged organisation (part 2)', () => {
     expect(errorsOf(s).some((e) => e.includes(OPER))).toBe(true);
   });
 });
+
+describe('the probe with two datasets that hold one organisation (review of 163 part 2)', () => {
+  const AUTH = 'TST:Authority:aaaaaaaaaa1';
+  const OPER = 'TST:Operator:bbbbbbbbbb2';
+  const nogErn = probeErn.replace('#SEK;NOG:Authority:aaaaaaaaaa1;F;1;0;0;0', '#SEK;NOG:Authority:aaaaaaaaaa1;Eksempel fylkeskommune;1;0;0;0').replace('#SEK;NOG:Operator:bbbbbbbbbb2;B;0;1;0;0', '#SEK;NOG:Operator:bbbbbbbbbb2;Eksempel Buss AS;0;1;0;0');
+  /** @param {string} short */
+  const dataset = (short) => {
+    const d = raw({ authorityId: AUTH, operatorId: OPER });
+    d.files[0].text = d.files[0].text
+      .replace(/<Authority [\s\S]*?<\/Authority>/, `<Authority version="1" id="${AUTH}"><Name>Eksempel fylkeskommune</Name><ShortName>${short}</ShortName><OrganisationType>authority</OrganisationType></Authority>`)
+      .replace(/<Operator [\s\S]*?<\/Operator>/, `<Operator version="1" id="${OPER}"><Name>Eksempel Buss AS</Name><OrganisationType>operator</OrganisationType></Operator>`);
+    return d;
+  };
+  function setup2() {
+    const a = dataset('A'), b = dataset('B');
+    // b.zip is another dataset: all its ids are its own, but the two organisations (an id in the dataset's lines carries the codespace's number)
+    for (const f of b.files) f.text = f.text.replace(/(TST:(?!Authority:|Operator:)\w+:)(?=[\w-])/g, '$1b');
+    const mergeA = { [AUTH]: {}, [OPER]: {} };
+    const mergeB = { [AUTH]: { ShortName: 'dataset' }, [OPER]: {} };
+    const input = goldenInputs().codespaceOrgs;
+    const r = buildDelivery(input, [{ ...read(a, 'a.zip'), merge: mergeA }, { ...read(b, 'b.zip'), merge: mergeB }], { today: '2026-11-01' });
+    expect(r.files.length, JSON.stringify(r.issues)).toBeGreaterThan(0);
+    const files = new Map(r.files.map((f) => [f.name, f.xml]));
+    const external = [
+      { name: 'a.zip', exported: true, files: new Map(a.files.map((f) => [f.name, f.text])), merge: mergeA },
+      { name: 'b.zip', exported: true, files: new Map(b.files.map((f) => [f.name, f.text])), merge: mergeB },
+    ];
+    const project = { codespace: 'TST', routes: [{ code: '50', text: nogErn }], calendars: probeCalendars, orgs: input.orgs, orgMode: /** @type {'codespace'} */ ('codespace'), external };
+    return { files, project };
+  }
+
+  it("the later dataset's pick is the shared value: not an error for the earlier dataset, which has another value there", () => {
+    const { files, project } = setup2();
+    expect(/** @type {string} */ (files.get('_TST-shared.xml'))).toContain('<ShortName>B</ShortName>');
+    expect(probeExport({ files, project }).errors).toEqual([]);
+  });
+
+  it('a value that is none of the datasets\' and not Nepos\'s pick is still an error', () => {
+    const { files, project } = setup2();
+    files.set('_TST-shared.xml', /** @type {string} */ (files.get('_TST-shared.xml')).replace('<ShortName>B</ShortName>', '<ShortName>C</ShortName>'));
+    expect(probeExport({ files, project }).errors.some((e) => e.includes(AUTH) && e.includes('ShortName'))).toBe(true);
+  });
+});

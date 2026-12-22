@@ -4,16 +4,22 @@
 // XSD's order, with Nepos's start tag and indentation. Nothing is parsed into a model and written back. Pure.
 import { children, normalise } from './xml-slice.js';
 
-/** The fields of an `Authority` or `Operator` in the NeTEx 1.16 XSD's order (they are the same list for both). */
+/** The submode of a transport organisation is one element out of this choice (`AllSubmodeChoiceGroup`), between `PrimaryMode` and `ModeOfOperationRef`. */
+export const SUBMODES = ['AirSubmode', 'BusSubmode', 'CoachSubmode', 'FunicularSubmode', 'MetroSubmode', 'TramSubmode', 'TelecabinSubmode', 'RailSubmode',
+  'WaterSubmode', 'SnowAndIceSubmode', 'TaxiSubmode', 'SelfDriveSubmode'];
+/** The fields of an `Authority` or `Operator` in the NeTEx 1.16 XSD's order (they are the same list for both): `OrganisationGroup`, then
+ *  `TransportOrganisationGroup`, then (Authority only) `AuthorityGroup`. */
 export const FIELD_ORDER = ['validityConditions', 'ValidBetween', 'alternativeTexts', 'keyList', 'Extensions', 'BrandingRef', 'PublicCode', 'PrivateCode',
   'CompanyNumber', 'ExternalOperatorRef', 'Name', 'ShortName', 'LegalName', 'TradingName', 'alternativeNames', 'Description', 'Remarks', 'Locale',
   'ContactDetails', 'PrivateContactDetails', 'OrganisationType', 'typesOfOrganisation', 'Status', 'ValidityPeriod', 'parts', 'ownResponsibilitySets',
-  'delegatedResponsibilitySets', 'delegatedFrom', 'relatedOrganisations', 'CountryRef', 'Address', 'PrimaryMode'];
-/** The parts of `ContactDetails` and `PrivateContactDetails`, in the XSD's order. */
-export const CONTACT_ORDER = ['ContactPerson', 'Email', 'Phone', 'Fax', 'Url', 'FurtherDetails'];
+  'delegatedResponsibilitySets', 'delegatedFrom', 'relatedOrganisations', 'CountryRef', 'Address', 'PrimaryMode', ...SUBMODES, 'ModeOfOperationRef',
+  'OperatorActivities', 'CustomerServiceContactDetails', 'departments', 'otherModes', 'authorityTypes'];
+/** The parts of `ContactDetails`, `PrivateContactDetails` and `CustomerServiceContactDetails` (`ContactStructure`), in the XSD's order. */
+export const CONTACT_ORDER = ['ContactPerson', 'Email', 'Phone', 'Fax', 'Url', 'FurtherDetails', 'ContactRef'];
 /** Validity limits: no limit means "always", so they are not information to fill in (spec §4). */
 export const LIMITS = new Set(['validityConditions', 'ValidBetween', 'ValidityPeriod']);
-const NESTED = new Set(['ContactDetails', 'PrivateContactDetails']);
+/** Fields made of contact parts: compared and merged part by part, named `Field / Part`. */
+export const NESTED = new Set(['ContactDetails', 'PrivateContactDetails', 'CustomerServiceContactDetails']);
 /** Start-tag attributes that may differ: producers number and date things differently. */
 const IGNORED_ATTRS = new Set(['id', 'version', 'created', 'changed', 'order']);
 
@@ -116,6 +122,11 @@ function level(order, o, g, prefix, picks, ind) {
   /** @type {string | null} */
   let unknown = null;
   for (const side of [o, g]) for (const name of side?.by.keys() ?? []) if (!order.includes(name)) unknown ??= `${prefix}${name}`;
+  // the submode is a choice: two different ones cannot both go into the record
+  if (!unknown && prefix === '') {
+    const modes = new Set(SUBMODES.filter((m) => o?.by.has(m) || g?.by.has(m)));
+    if (modes.size > 1) unknown = [...modes][1];
+  }
   if (unknown) return { rows, out, blocked: true, unknown };
   /** @param {string} field @returns {'nepos' | 'dataset' | null} */
   const pickOf = (field) => (picks[field] === 'nepos' || picks[field] === 'dataset' ? picks[field] : null);
@@ -192,6 +203,9 @@ export function mergeRecords(ownText, guestText, picks = {}) {
   if (!oRoot || !gRoot) return { text: null, rows: [], unknown: 'record' };
   const attr = differingAttribute(oRoot, gRoot);
   if (attr) return { text: null, rows: [], unknown: attr };
+  // The merged record has Nepos's start tag: a prefix the dataset's record declares on itself would be left undeclared in its fields
+  const prefixed = [...gRoot.attrs.keys()].find((k) => k.startsWith('xmlns:'));
+  if (prefixed) return { text: null, rows: [], unknown: prefixed };
   const o = sideOf(ownText, children(ownText, oRoot.innerStart, oRoot.innerEnd));
   const g = sideOf(guestText, children(guestText, gRoot.innerStart, gRoot.innerEnd));
   const rootInd = indentAt(ownText, oRoot.start) ?? '';

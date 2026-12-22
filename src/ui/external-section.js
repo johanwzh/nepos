@@ -7,7 +7,7 @@ import { app } from './state.js';
 import { $, runAction, showMessage, failureText } from './shell.js';
 import { t } from '../i18n/strings.js';
 import { EXTERNAL } from './features.js';
-import { loadExternal, readExternalSettings, setExternalExported, setExternalMerge, addExternal, removeExternal, backupExternal } from '../project/external-store.js';
+import { loadExternal, readExternalSettings, setExternalExported, setExternalMerge, addExternal, removeExternal, backupExternal, hasExternal } from '../project/external-store.js';
 
 /** @param {string} s */
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -25,6 +25,23 @@ const drafts = new Map();
 const pickFirst = new Map();
 /** Merged blocks the user has opened. @type {Set<string>} */
 const openMerged = new Set();
+/** The project the three above belong to: another project starts with none of them. @type {import('../project/fs.js').ProjectFs | null} */
+let stateFs = null;
+function ownState() {
+  if (stateFs === app.fs) return;
+  stateFs = app.fs;
+  drafts.clear();
+  pickFirst.clear();
+  openMerged.clear();
+}
+/** A zip was added, replaced or removed: what was picked or opened for the old one is not for the new. @param {string} name */
+function forget(name) {
+  for (const k of [...drafts.keys()]) if (k.startsWith(`${name}\u0000`)) drafts.delete(k);
+  pickFirst.delete(name);
+  openMerged.delete(name);
+}
+/** Saved picks go one after the other, each from what the one before saved. @type {Promise<void>} */
+let saving = Promise.resolve();
 
 /**
  * Something that changes what the export page checks happened here (a zip added, removed, switched, a merge made): the Export
@@ -83,7 +100,7 @@ export function renderExternalSettings() {
   const help = document.getElementById('ext-settings-help');
   if (help) help.textContent = t('extSettingsHelp', app.meta?.codespace ?? '');
   const list = mine();
-  if (!list.length) { box.innerHTML = reading ? `<p class="exp-desc">${esc(t('extReading'))}</p>` : ''; return; }
+  if (!list.length) { box.innerHTML = reading ? `<p class="ext-reading">${esc(t('extReading'))}</p>` : ''; return; }
   const problem = app.externalSettingsProblem ? `<div class="n2-issue warning"><span class="n2-issue-ico">⚠</span><span class="n2-issue-text">${esc(t('extSettingsUnreadable'))}</span></div>` : '';
   box.innerHTML = problem + list.map((e) => {
     const s = ownStatus(e);
@@ -123,7 +140,8 @@ function orgTable(dataset, org) {
   const rows = org.rows.map((r) => {
     if (r.kind === 'limit') return `<tr><td>${esc(r.field)}</td><td>${limitText(r.limit, 'nepos', r.nepos)}</td><td>${limitText(r.limit, 'dataset', r.dataset)}</td><td class="ext-new">${limitText(r.limit, 'result', null)}</td></tr>`;
     if (r.kind === 'filled') return `<tr><td>${esc(r.field)}</td><td>${dash(r.nepos)}</td><td>${dash(r.dataset)}</td><td class="ext-new">${dash(r.result)}</td></tr>`;
-    const pick = org.merged ? r.pick : (drafts.get(`${dataset}\u0000${org.id}\u0000${r.field}`) ?? null);
+    // before the merge: what the user picked just now, else what an earlier merge saved (a new clash asks for the new field only)
+    const pick = org.merged ? r.pick : (drafts.get(`${dataset}\u0000${org.id}\u0000${r.field}`) ?? r.pick ?? null);
     const name = esc(`pick|${dataset}|${org.id}|${r.field}`);
     const radio = (/** @type {'nepos' | 'dataset'} */ side, /** @type {string | null} */ value) => `<label><input type="radio" name="${name}" value="${side}" data-pick-ds="${esc(dataset)}" data-pick-id="${esc(org.id)}" data-pick-field="${esc(r.field)}"${pick === side ? ' checked' : ''}> ${dash(value)}</label>`;
     const result = pick === 'nepos' ? dash(r.nepos) : pick === 'dataset' ? dash(r.dataset) : '';
@@ -172,6 +190,7 @@ function checkedStatus(e, check) {
 export function renderExternal() {
   const box = document.getElementById('ext-datasets');
   if (!box) return;
+  ownState();
   const list = mine();
   box.hidden = !EXTERNAL || !app.meta || !list.length;
   if (box.hidden) return;
@@ -224,6 +243,7 @@ function setMergeInMemory(name, merge) {
 async function mergeDataset(name) {
   const fs = app.fs;
   const check = app.externalCheck;
+  ownState();
   if (!fs || !check || check.fs !== fs) return;
   const orgs = check.inBoth.filter((o) => o.dataset === name && !o.merged);
   /** @type {Record<string, Record<string, string>>} */
@@ -235,7 +255,7 @@ async function mergeDataset(name) {
     const picks = {};
     for (const r of o.rows) {
       if (r.kind !== 'clash') continue;
-      const p = drafts.get(`${name}\u0000${o.id}\u0000${r.field}`);
+      const p = drafts.get(`${name}\u0000${o.id}\u0000${r.field}`) ?? r.pick;
       if (p) picks[r.field] = p; else missing.push(r.field);
     }
     merge[o.id] = picks;
@@ -244,8 +264,7 @@ async function mergeDataset(name) {
   pickFirst.delete(name);
   const ok = await runAction(async () => { await setExternalMerge(fs, name, merge); });
   if (!ok || app.fs !== fs) return;
-  for (const k of [...drafts.keys()]) if (k.startsWith(`${name}\u0000`)) drafts.delete(k);
-  openMerged.delete(name);
+  forget(name);
   setMergeInMemory(name, merge);
   renderAll();
   changed();
@@ -254,17 +273,23 @@ async function mergeDataset(name) {
 /** A pick in the table: before the merge it waits in memory, after it it is saved at once. @param {HTMLInputElement} input */
 async function pick(input) {
   const fs = app.fs;
+  ownState();
   const name = input.dataset.pickDs ?? '', id = input.dataset.pickId ?? '', field = input.dataset.pickField ?? '';
   const side = input.value === 'nepos' || input.value === 'dataset' ? input.value : null;
   if (!fs || !side) return;
   const org = app.externalCheck?.inBoth.find((o) => o.dataset === name && o.id === id);
   if (org?.merged) {
-    const merge = { [id]: { ...(entryOf(name)?.dataset?.merge?.[id] ?? {}), [field]: side } };
-    const ok = await runAction(async () => { await setExternalMerge(fs, name, merge); });
-    if (!ok || app.fs !== fs) return;
-    setMergeInMemory(name, merge);
-    renderAll();
-    changed();
+    const run = async () => {
+      if (app.fs !== fs) return;
+      const merge = { [id]: { ...(entryOf(name)?.dataset?.merge?.[id] ?? {}), [field]: side } };
+      const ok = await runAction(async () => { await setExternalMerge(fs, name, merge); });
+      if (!ok || app.fs !== fs) return;
+      setMergeInMemory(name, merge);
+      renderAll();
+      changed();
+    };
+    saving = saving.then(run, run);
+    await saving;
     return;
   }
   drafts.set(`${name}\u0000${id}\u0000${field}`, side);
@@ -298,7 +323,7 @@ export function initExternalSection() {
     } else if (rm) {
       const name = rm.dataset.extRemove ?? '';
       if (!confirm(t('extRemoveQ', name))) return;
-      void runAction(async () => { await removeExternal(fs, name); await refreshExternal(); changed(); });
+      void runAction(async () => { await removeExternal(fs, name); forget(name); await refreshExternal(); changed(); });
     }
   });
   file.addEventListener('change', () => {
@@ -308,12 +333,14 @@ export function initExternalSection() {
     if (!f || !fs) return;
     void runAction(async () => {
       const name = f.name.split(/[\\/]/).pop() ?? f.name;
-      const exists = app.external.some((e) => e.name === name);
+      // ask the folder, not the list: the list may not have been read yet when Project settings was opened
+      const exists = await hasExternal(fs, name);
       if (exists && !confirm(t('extReplaceQ', name))) return;
       let bytes;
       try { bytes = new Uint8Array(await f.arrayBuffer()); } catch { showMessage(t('extAddFailed', name)); return; }
       if (exists) await backupExternal(fs, name);
       await addExternal(fs, name, bytes);
+      forget(name);
       await refreshExternal();
       changed();
     });

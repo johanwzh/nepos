@@ -147,6 +147,12 @@ export async function removeExternal(fs, name, now = new Date()) {
   }
 }
 
+/** Is there a zip of this name in the project? (the folder is asked, not a list read earlier) @param {import('./fs.js').ProjectFs} fs @param {string} name */
+export async function hasExternal(fs, name) {
+  const safe = name.split(/[\\/]/).pop() ?? name;
+  return (await fs.readBytes(`${EXTERNAL_DIR}/${safe}`)) !== null;
+}
+
 /** Back up a zip about to be replaced by one of the same name. @param {import('./fs.js').ProjectFs} fs @param {string} name @param {Date} [now] */
 export async function backupExternal(fs, name, now = new Date()) {
   const bytes = await fs.readBytes(`${EXTERNAL_DIR}/${name}`);
