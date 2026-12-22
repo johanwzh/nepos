@@ -4,11 +4,33 @@ Version 2.0
 
 ## The file
 
-A route is exported as many lines. The order in which the record types are described here is also the order in which they are written. The first field of a line says which record type the line is. Fields are separated by semicolons (`;`); a field never contains a semicolon or a line break. The text encoding is Windows-1252.
+A route is exported as many lines. The record types are described here in the order in which they are written, with the exceptions named in *Order of the records* below. The first field of a line says which record type the line is. Fields are separated by semicolons (`;`); a field never contains a semicolon or a line break. The text encoding is Windows-1252.
+
+Details that every reader and writer needs:
+
+- **Encoding.** Windows-1252, one byte per character (æ ø å are single bytes, not UTF-8; a UTF-8 file is misread). A character outside Windows-1252 is written as `?`. A byte order mark at the start of the file is not allowed.
+- **Lines.** A line ends with CRLF (`\r\n`). Readers also accept a bare LF. Spaces at the start and end of a line are ignored. Blank lines are skipped. A line that starts with `//` is a comment, and is skipped as well; no record keeps comments, so a writer drops them.
+- **Record names** are upper case: `#TRC`, not `#trc`.
+- **Fields.** A writer replaces `;` inside a text with `,` and a line break (with the spaces around it) with one space. A writer may leave off optional fields at the end of a record, and a reader treats a missing field as empty.
+- **Numbers.** Decimal numbers (the price in `#TRL`) use a full stop, never a comma: `12.500000`. `-1` means none, where the description says so.
+- **Dates** are YYYYMMDD (`20270131`); an empty field or `0` is no date. **Times** are HHMM (`0805`), hours 00–29 and minutes 00–59. Past midnight, a trip uses the day counter of `#TRC`. A pipe character (`|`) in place of a time means the trip passes without stopping.
+- **IDs** are text. Nepos writes NSR Quay IDs (`NSR:Quay:12345`) and NeTEx organisation IDs (`RUT:Authority:1`) in full; `:` is safe in a field.
+- **Languages** are three-letter ISO 639 codes (`nob`, `nno`, `eng`, …); empty means `nob`. The old values `0` (Norwegian) and `1` (English) are deprecated.
 
 ERN keeps three kinds of data, each in its own files: **routes** (one file per route), **places** (stops and the areas they belong to) and **companies**.
 
 A record or field marked **deprecated** is still part of the format, and files that use it are still valid. A record or field is deprecated when its information has moved to another place in the format, or when it only made sense for a use that no longer exists.
+
+## Order of the records
+
+Nepos writes a route file in this order. A reader should rely only on the rules marked *must*; the rest is what Nepos does.
+
+1. `#LEV`, `#RUT`, `#TRM`, `#MRK`, `#EKS`, `#OFF`, then the `#SEK` records, `#NTV`, and all the `#DST` records (a via before the destination that uses it).
+2. Each route pattern: `#TRA`, its `#UID`, its `#TAK` records, then each of its periods: `#PER`, its `#KAL` records, `#TAB`, and the table below.
+3. In the table: first all the trips, each as `#TUR`, its `#UID` and (if it has one) its `#INT`. Then the text rows with their cells (`#TTL` and `#TTC`: the trip-number row, the label row, the vehicle row), each only when the table has it. Then the rows, each as `#TRL` followed by its `#TRC` records.
+4. After the rows: in the first table of the route, the line's booking (`#BOD` at `-1;-1`) and the line's note (`#FOT` at `-1;-1`, one per language); then, trip by trip, `#FOT`, `#UNT`, `#INS`; then the same for each cell (`#FOT`, `#UNT`), row by row; then the trips' `#BOD` and `#BOF`; then all `#MVT`; then the cells' `#BOD` and `#BOF`; then `#KNP` for each row, `#KNL` for each cell; then the `#DSK` records, trip by trip.
+
+A reader *must* take `#UID` as belonging to the `#TRA` or `#TUR` directly before it, `#KAL` to the `#PER` directly before it, `#TAK` to the `#TRA` above it (after its `#UID`), `#TRC` to the `#TRL` before it, and `#TTC` to the `#TTL` before it. Every other record that names a column or a row by its position (`#FOT`, `#UNT`, `#INS`, `#INT`, `#BOD`, `#BOF`, `#MVT`, `#KNP`, `#KNL`, `#DSK`) may stand anywhere after the table's `#TUR` records. Nepos does not keep the order of a file it has read: it writes its own order when it saves.
 
 ## Route information
 
@@ -20,6 +42,8 @@ Delivery record. Groups routes into a single delivery package. The first record 
 |---|---|---|
 | 0 | text | Name of the delivery (the project). |
 | 1 | text | Codespace: three letters A–Z. Every NeTEx ID made from the file starts with it. |
+
+Version 1.9 had two more fields, the name and the e-mail address of whoever made the delivery. They are not part of 2.0: a writer must not write them, and Nepos removes them when it saves a file that has them.
 
 ### #RUT
 
@@ -34,6 +58,8 @@ Route record. Holds the route heading. One per route.
 | 4 | int | Transport type, from the table below. Deprecated and replaced by the Transmodel-based `#TRM`. |
 | 5 | int | Priority: International = `4`, National = `3`, Regional = `2`, Local = `1`, `0` = no priority. Deprecated: the Transmodel mode and submode in `#TRM` say this. |
 | 6 | text | Return name. Empty if the return name is the same as the route name. |
+
+Nepos 2 uses fields 0, 1, 2 and 4, and writes `#RUT;<private code>;<route number>;<name>;;<transport type>;`: fields 3 and 5 empty, no field 6. Field 4 is the ERN code that best fits the mode in `#TRM` (`0` if no code fits, for example for `coach`). A file with an extra name, a priority or a return name is opened read-only, because saving it would lose them.
 
 The original ERN transport types (field 4), for classic ERN datasets; Nepos 2 uses `#TRM`:
 
@@ -59,7 +85,9 @@ Transport mode record. The route's mode as Transmodel (NeTEx) values. One per ro
 | 0 | text | Transport mode (`bus`, `coach`, `rail`, `water`, …). |
 | 1 | text | Transport submode (`expressBus`, `regionalRail`, …). Empty if none. |
 
-A file without `#TRM` takes the mode from `#RUT` field 4.
+A file without `#TRM` takes the mode from `#RUT` field 4. A mode and submode that are not a Transmodel pair Nepos knows make the file damaged (opened read-only).
+
+Nepos's own files before ERN 2.0 called this record `#MOD`. In ERN 1.8 `#MOD` is a discount record, which route files never hold; Nepos reads `#MOD` as `#TRM` and writes `#TRM`.
 
 ### #MRK
 
@@ -69,6 +97,8 @@ Brand record. The name the route is known by (Valdresekspressen). At most one pe
 |---|---|---|
 | 0 | text | ID of the brand (a NeTEx Branding ID). |
 
+Nepos's own files before ERN 2.0 called this record `#BRA`; Nepos reads it and writes `#MRK`.
+
 ### #EKS
 
 Export record. Marks whether the route is to be included in or excluded from exports. One per route, after `#MRK`.
@@ -77,7 +107,7 @@ Export record. Marks whether the route is to be included in or excluded from exp
 |---|---|---|
 | 0 | int | `1` = exported, `0` = not exported. |
 
-A file without `#EKS` means `1`.
+A file without `#EKS` means `1`. Any other value than `0` or `1` makes the file damaged in Nepos. Nepos writes `#EKS` and `#OFF` always.
 
 ### #OFF
 
@@ -87,7 +117,7 @@ Public record. Whether the route is for public release. One per route, after `#E
 |---|---|---|
 | 0 | int | `1` = public, `0` = delivered, but not for public release. |
 
-A file without `#OFF` means `1`.
+A file without `#OFF` means `1`. Any other value than `0` or `1` makes the file damaged in Nepos.
 
 ### #AVG
 
@@ -113,7 +143,9 @@ Company record. The organisations responsible for the route and running it; one 
 | 4 | int | Percentage for invoicing. Deprecated. |
 | 5 | int | Fare flag. Deprecated. |
 
-When field 0 is a NeTEx ID, its middle part (`Authority`, `Operator`) gives the role, and fields 2 and 3 agree with it.
+When field 0 is a NeTEx ID, its middle part (`Authority`, `Operator`) gives the role, and fields 2 and 3 agree with it. A reader that finds them disagreeing goes by the ID. For an ID without that form (numbers in older files) the flags decide.
+
+Nepos writes fields 4 and 5 as `0`, and takes the name from the project's list of organisations when it has the ID there. A file with another value in field 4 or 5 is opened read-only: saving would lose it. A route with no organisation at all gets the record `#SEK;-1;;0;0;0;0`.
 
 ### #NTV
 
@@ -129,7 +161,7 @@ Network record. The route's own Network (a grouping of routes under one authorit
 
 ### #VAL
 
-Currency record. The currency of the prices in `#TRL`. Kept for older datasets with prices. At most one per route, after the `#SEK` records. Without it, prices are in NOK.
+Currency record. The currency of the prices in `#TRL`. Kept for older datasets with prices. At most one per route, after the `#SEK` records. Without it, prices are in NOK. Nepos 2 neither uses nor writes it, and drops it when it saves a file that has it. Nepos 1.x called it `#CUR`, which Nepos still reads.
 
 | Field | Type | Description |
 |---|---|---|
@@ -149,6 +181,8 @@ Destination sign record. What the vehicle's own display shows (front and side). 
 
 A via may not point to the record itself, directly or through other vias.
 
+Nepos does not keep signs: it drops the `#DSS` records, and the sign in `#DSK`, when it saves. The file check notes it, and the file stays editable.
+
 ### #DST
 
 Destination record. The destination a journey planner shows ("Line 1 towards Oslo"). It need not be a stop name. One per destination and language, defined once per route file and used by `#DSK` in any table; the records of one destination share its ID.
@@ -161,6 +195,8 @@ Destination record. The destination a journey planner shows ("Line 1 towards Osl
 | 3 … | text | Via: the IDs of other `#DST` records, in order. Any number. |
 
 A via may not point to the record itself, directly or through other vias.
+
+Nepos keeps the Bokmål destinations only (empty or `nob`); records in other languages are dropped when it saves (the file check notes it). It writes all the destinations of a file together, before the first `#TRA`, numbering the IDs `1`, `2`, … in the order of first use, each as `#DST;<id>;<text>;` (language empty), with the vias after the empty language field: `#DST;1;Oslo;;2`. A via that leads back to its own record is left out, and the file check notes it.
 
 The sign and the destination are kept apart on purpose: what a vehicle shows ("EKSPRESSEN") is not always what a traveller should be told it goes to.
 
@@ -181,7 +217,7 @@ Route pattern record. One per route pattern: a named set of tables, such as Berg
 | 8 | text | Submode of the route pattern's trips, a NeTEx submode value of the line's transport mode (for example `schoolBus` on a bus line). Optional; empty = the line's own submode. |
 | 9 | text | Operator of the route pattern's trips, a full organisation ID of the operator role (for example `NOG:Operator:123`). Optional; empty = the line's operator. |
 
-Fields 2–7 (Nepos 2.6.4) and 8–9 (Nepos 2.7) are optional and written only when set; a reader that does not know them ignores them. A field is written empty when a later one is set. A trip's number (`#TTC`) is stored as typed; the number exported is prefix + the typed digits padded to field 3 + the block digits.
+Field 1 (Nepos 2.2), fields 2–7 (Nepos 2.6.4) and 8–9 (Nepos 2.7) are optional and written only when set. A field is written empty when a later one is set. Nepos before the version that added a field opens a file that uses it read-only, since saving would lose the value (update Nepos first). A direction that is not one of the four values makes the file damaged. In fields 2–7 Nepos keeps a prefix of letters and digits only, at most 6; at most 8 digits in field 3 and 6 in field 4. A trip's number (`#TTC`) is stored as typed; the number exported is prefix + the typed digits padded to field 3 + the block digits.
 
 Fields 8–9 let one line carry trips that differ from it in submode or operator, never in transport mode. The submode must be one of the line's mode that is routed the same way as the line's own submode (a water taxi is a ferry, other taxis go by road). In NeTEx each ServiceJourney of such a route pattern gets `TransportMode` (the line's) and `TransportSubmode`, and/or an `OperatorRef`; a value the line has anyway is not repeated.
 
@@ -193,9 +229,11 @@ Stable ID record. Gives the record directly before it (`#TRA` or `#TUR`) an ID t
 |---|---|---|
 | 0 | text | A UUID. |
 
+Every `#UID` in a file is different. Nepos replaces a value that is not a UUID, or that is used twice (a copied trip), with a new UUID when it saves; a trip's `#UID` is the base of its NeTEx ServiceJourney ID. A `#UID` after any other record is an error.
+
 ### #TAK
 
-Fare product record (backlog 125, Nepos 2.7). A fare product that applies to the table set of the `#TRA` above it. One per product, after the set's `#UID` and before its first `#PER`.
+Fare product record (Nepos 2.7). A fare product that applies to the table set of the `#TRA` above it. One per product, directly after the set's `#UID` (or the previous `#TAK`) and before its first `#PER`; anywhere else it is an error.
 
 | Field | Type | Description |
 |---|---|---|
@@ -229,6 +267,8 @@ Period record. One per period; a period belongs to the `#TRA` above it.
 
 When `#KAL` records follow, they give the period's days, and fields 0–5 may be empty.
 
+Nepos writes `#PER;;;;;;` and does not read fields 0–5: a period's days come only from its calendars. A file whose `#PER` has a name or dates is therefore opened read-only; saving would lose them. A table (`#TAB`) must follow a `#PER`.
+
 ### #KAL
 
 Calendar record. A calendar the period runs on. One per calendar, directly after its `#PER`; the period's days are the days of all its calendars.
@@ -236,6 +276,8 @@ Calendar record. A calendar the period runs on. One per calendar, directly after
 | Field | Type | Description |
 |---|---|---|
 | 0 | text | ID of the calendar. |
+
+A `#KAL` that does not stand directly after its `#PER` (or another `#KAL`) is an error. Nepos takes the calendar's days from the project's own calendar list (`data/calendars.json`).
 
 ### #FRE
 
@@ -270,6 +312,8 @@ Comment record. A description of the period's table, in one language. Any number
 |---|---|---|
 | 0 | text | The description. |
 | 1 | text | Language, as a three-letter ISO 639 code (`nob`, `nno`, `eng`, `deu`, `sme`, …). Empty means `nob`. |
+
+Nepos reads `#KOM`, `#KON`, `#KOE` and `#KOT` as the note of the whole route (the text of the line's one note, with other languages kept beside it), and writes it as `#FOT` at `-1;-1`, once, in the route's first table. Reading one of these records marks the file outdated, and saving brings it up to date. More than one `#KOM` in the same language cannot be kept: such a file is opened read-only.
 
 ### #KON
 
@@ -306,6 +350,8 @@ Table record. One per table; a table belongs to the `#PER` above it.
 | 2 | text | Heading of the zone column (Zone, …). |
 | 3 | text | Heading of the price column (Kr, …). |
 
+Nepos writes `#TAB;0;;;;` and keeps one table for each period. A second table in a period (a return table, `#TAB;1`) or a heading in fields 1–3 cannot be kept: such a file is opened read-only.
+
 Across the table, each column is either a trip (`#TUR`) or a text column (`#TUT`), described next.
 
 ### #TUR
@@ -321,6 +367,8 @@ Trip record. One per trip: a column in the table. A trip's `#UID` follows direct
 | 4 | int | An abstract comfort factor. |
 | 5 | int | Replacement transport type, when the trip is a replacement service: `1` = bus, `5` = express boat, `7` = ferry, `18` = combi boat, `19` = taxi. Optional. |
 
+Nepos writes fields 2–5 as `0` and keeps no other value: a trip that is on demand, or a replacement service, makes the file read-only. The trips are numbered 0, 1, 2 … without gaps, and the rows of `#TRL` the same; Nepos opens a file that numbers them otherwise read-only. Version 1.9 had a seventh field (a vehicle reference); Nepos ignores it and removes it when it saves (a trip's vehicle is a vehicle row now, see `#TTL`).
+
 ### #INT
 
 Interval record (2.x). A virtual-interval block on a trip: the trip is the first of a clock-face series, and the table
@@ -335,18 +383,18 @@ know `#INT` sees only the first trip.
 | 2 | int | The last departure, in minutes after the trip's first departure: a multiple of the interval, at least 60 and at least twice the interval (120 for an hourly series), at most 1439. |
 
 Every trip of the series is the first trip moved by n × the interval (n = 1, 2, … up to field 2), with everything else
-the same. Example: a trip at 06:05, every 30 minutes, the last at 22:35: `#INT;4;30;990`.
+the same. Example: a trip at 06:05, every 30 minutes, the last at 22:35: `#INT;4;30;990`. A record that breaks the rules above is not kept: such a file is opened read-only.
 
 ### #MVT
 
 Maximum wait time record (2.x). How long a trip with a guaranteed interchange (`#TRC` mask bit 10) waits for the
-feeding trip, at most. One per guaranteed interchange; it belongs to the time cell at its position.
+feeding trip, at most. One per guaranteed interchange; it belongs to the time cell at its position. On a cell without a guaranteed interchange it is not kept (the file is opened read-only).
 
 | Field | Type | Description |
 |---|---|---|
 | 0 | int | X position (its column). |
 | 1 | int | Y position (its row). |
-| 2 | int | Minutes, 1–60. |
+| 2 | int | Minutes, 0–60. `0` = no waiting time given (the export check warns). |
 
 ### #KNP
 
@@ -371,6 +419,8 @@ field means not set.
 | 11 | text | The feeder's submode (Transmodel). |
 | 12 | text | The feeder's line number (public code). |
 | 13 | list | Stops the feeder must have called at before it arrives: NSR StopPlace IDs. |
+
+Empty fields mean: window 2 to 15 minutes, maximum wait time 5 minutes, walk 0, no radius (also when the radius is 0 or less), no criteria. A `#KNL` needs the `#KNP` of its row, and both need a row and a column that exist; one that does not is not kept (the file is opened read-only).
 
 ### #KNL
 
@@ -431,7 +481,7 @@ Trip row record. One per row of the table: a stop.
 | 7 | int | Flags: a bitmask, see below. |
 | 8 | text | Platform. `-1` if none. Deprecated: the Quay ID in field 1 gives the platform. |
 
-A stop on two rows in a row (the same stop ID) is one stop with an arrival row and a departure row.
+A stop on two rows in a row (the same stop ID) is one stop with an arrival row and a departure row. Nepos treats the two rows that way only when at least one trip has a time on both; otherwise they are two separate stops (a stop that one trip arrives at and another leaves from).
 
 Flags (field 7):
 
@@ -440,6 +490,14 @@ Flags (field 7):
 - Bit 9: the stop is a split stop: a converter makes two stops of it (A – B – C becomes A – B′B″ – C).
 
 The other bits are reserved.
+
+What Nepos does with `#TRL`:
+
+- It writes `#TRL;<row>;<stop ID>;<name>;<typography>;-1;-1;<price>;0;-1`. The price has six decimals (`12.500000`) or is `-1`. Nepos 2 does not show prices, but keeps them.
+- It keeps two typography bits: bold (bit 1) and underline (bit 3, drawn as a separator line under the row). Italic and a line above are dropped when it saves, without a warning.
+- Kilometres, zone, flags and platform are not kept: a value other than `-1`, `-1`, `0`, `-1` (empty counts as that) makes the file read-only.
+- The stop ID is text. Empty, `0` and a negative number mean no stop, and are written `-1`. A positive number from an older file is kept as the text it is.
+- Nepos's own files before ERN 2.0 had another layout: field 3 always `34`, the typography in field 4 (bit 0 bold, bit 1 separator), the price in field 5. Nepos reads that layout too, tells the two apart by the `34`, and marks the file outdated.
 
 ### #TTL
 
@@ -461,6 +519,16 @@ Typography, for both `#TRL` and `#TTL`:
 - Bit 1: bold.
 - Bit 2: a line above.
 - Bit 3: underline.
+
+Nepos 2 keeps three text rows, each at `-1` (above the first stop), and writes them before the first `#TRL`, each only when the table shows it. A text row at any other position, or its cells, cannot be kept: the file is opened read-only.
+
+| Row | Written as | Cells |
+|---|---|---|
+| Trip numbers | `#TTL;-1;0;;10;Turnummer;0` (`Tognummer` on a rail line) | `#TTC;<column>;;10;<number>;128` (`64` on a rail line) |
+| Labels | `#TTL;-1;0;;10;Etikett;1` | `#TTC;<column>;;10;<label>;256` |
+| Vehicles | `#TTL;-1;0;;10;Kjøretøy;2` | `#TTC;<column>;;10;<vehicle>;512` |
+
+One `#TTC` for each trip that has a value. On reading, Nepos goes by field 5 of the `#TTL` alone (`1` labels, `2` vehicles, anything else trip numbers): it ignores the text and font of the row and cells, the flags and the language of a cell. The row text is Norwegian whatever the language of the program.
 
 Each cell of the table is either a time cell (`#TRC`) or a text cell (`#TTC`), described next.
 
@@ -496,6 +564,14 @@ Mask (field 6):
 - Bit 10: a guaranteed interchange to the cell given by fields 4 and 5.
 - Bit 11: a stay-seated interchange to the cell given by fields 4 and 5.
 
+Bits 10 and 11 are not in the original ERN 1.8 (see *Origin of the records*). The target cell is in the same table; fields 4 and 5 are `0` when neither bit is set.
+
+What Nepos does with `#TRC`:
+
+- It keeps bits 0 (`a`), 1 (`p`), 8 (request stop), 10 and 11, and the day counter. Bit 3 in Nepos's own older files is read as a request stop (bit 8) and the file marked outdated. A cell with any other bit set, a cell with both bits 0 and 1, an hour counter other than `0`, or a time that is not `HHMM`, `|` or empty is not kept: the file is opened read-only.
+- Request stop (bit 8) may be combined with bit 0 or 1.
+- A cell with an empty time is not a cell: it is not written, and a file that has one is read-only.
+
 ### #TTC
 
 Text cell record. One per text cell and language.
@@ -519,6 +595,8 @@ Flags (field 4):
 - Bit 5: aircraft type.
 - Bit 6: train number.
 - Bit 7: trip number.
+- Bit 8: a column label (in the label row of `#TTL`).
+- Bit 9: a vehicle (in the vehicle row of `#TTL`).
 
 ### #FOT
 
@@ -531,6 +609,8 @@ Footnote record. A note on the whole table, on a trip or on a time cell; one per
 | 2 | text | The note. |
 | 3 | text | Language, as a three-letter ISO 639 code. Empty means `nob`. The old values `0` (Norwegian) and `1` (English) are deprecated. |
 
+Nepos keeps one note in Bokmål (`nob` or empty) on a trip and on a time cell, and writes it as `#FOT;<column>;<row>;<text>;nob`. A second note at the same position, a note in another language, and a note on a cell that has no time cannot be kept: the file is opened read-only. The note on the whole table (`-1;-1`) is the route's one note, kept once, in the route's first table, in every language (see `#KOM`); a note on the whole table in a later table is not kept. The old language value `0` is read as Bokmål and marks the file outdated; `1` (English) is a note in another language, so a cell or trip note with it makes the file read-only.
+
 ### #INS
 
 Cancelled (*innstilt*) record. A trip that is published but does not run on a date range; one per range. Written after the column's `#FOT` and `#UNT`, in the same table block.
@@ -538,11 +618,11 @@ Cancelled (*innstilt*) record. A trip that is published but does not run on a da
 | Field | Type | Description |
 |---|---|---|
 | 0 | int | X position of the trip (its column). |
-| 1 | int | Y position. `-1` = the trip (`#TUR`). A row of 0 or more is reserved and is ignored when read. |
+| 1 | int | Y position. `-1` = the trip (`#TUR`). A row of 0 or more is reserved and is ignored when read (Nepos then opens the file read-only, since saving would drop the record). |
 | 2 | text | From date, as YYYYMMDD. |
 | 3 | text | To date, as YYYYMMDD. The range includes both dates. |
 
-Unlike a `#UNT` that removes a day, a cancelled day is still part of the plan. In NeTEx it is written as that day's `DatedServiceJourney` with `ServiceAlteration` `cancellation`. A cancelled date on which the trip does not run is ignored.
+Unlike a `#UNT` that removes a day, a cancelled day is still part of the plan. In NeTEx it is written as that day's `DatedServiceJourney` with `ServiceAlteration` `cancellation`. A cancelled date on which the trip does not run is ignored. A date that is not a real date makes the file read-only. Nepos writes both dates (a single day has the same date twice). Nepos before 2.7.1 does not know the record and opens a file that has it read-only.
 
 ### #UNT
 
@@ -561,6 +641,8 @@ Exception record. Dates on which a trip or a time cell differs from its period; 
 | 8 | text | Name of the exception (a holiday name). |
 
 The period runs from the from date to the to date, both included. A from or to date that is empty or `0` is not a date.
+
+Nepos writes `#UNT;<column>;<row>;<from>;<mask>;<to>;<mask>;0;0;` where both masks are `8192` (the trip also runs on these days) or both `16384` (it does not run on these days), on a trip (row `-1`) or on a time cell. A trip or cell can have any number of them. Nepos reads the mask of field 3 only. A record with any other mask, a day mask, a deviation or a name, a date that is not a real date, or on a cell without a time, cannot be kept: the file is opened read-only.
 
 Period mask (fields 3 and 5):
 
@@ -592,7 +674,7 @@ Day mask (field 6):
 
 ### #BOD
 
-Booking data record. How a trip, or a stop on a trip, can or must be booked; at most one per position. The fields follow NeTEx's booking arrangements. The line's booking is the record at `-1;-1`, written once, in the line's first table (as the line's note, `#FOT -1;-1`). Nepos 2.4 reads the contact person (field 2) and writes it back, but does not show it.
+Booking data record. How a trip, or a stop on a trip, can or must be booked; at most one per position. The fields follow NeTEx's booking arrangements. The line's booking is the record at `-1;-1`, written once, in the line's first table (as the line's note, `#FOT -1;-1`). Nepos 2.4 reads the contact person (field 2) and writes it back, but does not show it. A `#BOD` or `#BOF` with a column `-1` and a row of 0 or more, or on a stop where the trip has no time, is not kept (the file is opened read-only).
 
 | Field | Type | Description |
 |---|---|---|
@@ -629,6 +711,8 @@ Buy when (field 10):
 - Bit 3: on checkout.
 - Bit 4: no ticket is required.
 
+Nepos does not accept two of the NeTEx values, because the Nordic profile does not: book when `timeOfTravelOnly`, and buy when bit 4. A record that has one cannot be kept, and the file is opened read-only. Every other value in fields 7 and 8 that is not in the lists is left out when Nepos saves, and the file is read-only for that reason too. Fields 11–13 are kept as text. A record with fewer than 14 fields is read with the missing ones empty; Nepos writes all of them.
+
 ### #BOF
 
 Booking note record. A note on how to book; one per position and language. It belongs to the `#BOD` at the same position. Either record may stand without the other.
@@ -639,6 +723,8 @@ Booking note record. A note on how to book; one per position and language. It be
 | 1 | int | Y position (its row). `-1` = the whole trip (`#TUR`). |
 | 2 | text | The note. |
 | 3 | text | Language, as a three-letter ISO 639 code. Empty means `nob`. |
+
+Nepos keeps Bokmål notes only; a note in another language cannot be kept, and the file is opened read-only.
 
 ### #DSK
 
@@ -658,6 +744,8 @@ Rules:
 - No `#DSK` on the last stop a trip serves.
 - On a stop shown as two rows (arrival and departure), the `#DSK` goes on the departure row; one found on the arrival row is read as being on the departure row.
 - A trip without a `#DSK` is incomplete: a file may hold such trips while it is being worked on, but every trip needs one before export.
+
+Nepos writes `#DSK;<column>;<row>;;<destination ID>`: the sign field is empty, and the sign of a record that has one is ignored (a `#DSK` that gives only a sign is dropped). Nepos opens a file read-only when a `#DSK` stands on the last stop a trip serves, since it would drop it. Nepos does not write a `#DSK` on a trip that has no destination.
 
 ### #DAG
 
@@ -1237,6 +1325,20 @@ A day code (`#TUR` field 1, and the fare records) says on which days something r
 
 A code with more than three weekdays left out is written the other way round: `567` (Friday to Sunday), not `DX1234`.
 
+Nepos accepts `D`, `H`, the digit forms and the `DX` forms above, in capital letters, and nothing else: a trip with another day code (`S`, `DX1234`) makes the file read-only. An empty day code is accepted, for a column not yet filled in. Public holidays are the Norwegian ones, calculated (the fixed dates and those that follow Easter); on a holiday a trip with `D`, digits or `DX` runs as on the weekday it falls on, unless the code has `H` (`DXH` and `DX…H` leave holidays out, `H` runs on holidays only).
+
+## Origin of the records
+
+Three layers make up this format. The original is the last NRI definition, version 1.8 (2013); the others were added for Nepos.
+
+**ERN 1.8, the original.** Every record in this document that is not named below, with the fields it had in 1.8: `#RUT`, `#AVG`, `#SEK`, `#TRA`, `#KOR`, `#PER`, `#FRE`, `#KOS`, `#KOM`, `#KON`, `#KOE`, `#KOT`, `#TAB`, `#TUR`, `#TUT`, `#HKP`, `#TRL`, `#TTL`, `#TRC`, `#TTC`, `#FOT`, `#UNT`, `#DAG`, `#MCT`, `#RIR`, `#PMK`, `#LAY`, `#STL`, the place records (`#FYL`, `#KOM` as municipality, `#REG`, `#STE`, `#PST`, `#HPL`, `#PAR`, `#STP`, `#GAN`, `#ALI`), `#SEL` (fields 0–17) and the fare records (`#TXR` to `#OVM`, and the record called `#MOD` there, a discount). The 1.8 definition of a route has no delivery record, no Transmodel mode and no calendars: its dates are in `#PER` and its day codes in `#TUR`.
+
+**ERN 1.9, added by Nepos 1.x.** `#LEV`; field 6 of `#TUR` (a vehicle reference, dropped again in 2.0); bits 10 (guaranteed interchange) and 11 (stay-seated interchange) of the `#TRC` mask.
+
+**ERN 2.0, added by Nepos 2.** The records `#TRM`, `#MRK`, `#EKS`, `#OFF`, `#NTV`, `#VAL` (Nepos 1.x: `#CUR`), `#DSS`, `#DST`, `#DSK`, `#UID`, `#TAK`, `#KAL`, `#INT`, `#MVT`, `#KNP`, `#KNL`, `#BOD`, `#BOF`, `#INS` and `#LND`. New fields: fields 1–9 of `#TRA`, fields 18–22 of `#SEL`, the flags (field 5, which 1.8 left unused) of `#TTL` with the values of the label and vehicle rows, the language field of `#KOM`, `#TUT`, `#TTL`, `#TTC` and `#ALI`, and the flags `256` and `512` of `#TTC`. New meaning of old fields: the name in field 0 of `#TRA` (1.8: the local route number), the private code and the route number of `#RUT` as text, organisation IDs in `#SEK` as text, stop IDs in `#TRL` as NSR Quay IDs, languages in `#FOT` and `#KOS` as ISO codes instead of `0` and `1`, a note on the whole table (`#FOT` at `-1;-1`), and the period of `#PER` given by `#KAL`. Deprecated in 2.0: the records and fields marked so in this document.
+
+Nepos 2 itself reads and writes only the records `#LEV` to `#OFF`, `#SEK`, `#NTV`, `#DST`, `#DSK`, `#TRA` to `#TAB`, `#TUR`, `#UID`, `#INT`, `#TRL`, `#TRC`, `#TTL`, `#TTC`, `#FOT`, `#INS`, `#UNT`, `#BOD`, `#BOF`, `#MVT`, `#KNP`, `#KNL`, reads and drops `#VAL` and `#DSS`, and reads the old names `#MOD`, `#BRA`, `#CUR`, `#KON`, `#KOE`, `#KOT` and `#KOM` for the route's note. A file with any other record (`#AVG`, `#KOR`, `#FRE`, `#KOS`, `#TUT`, `#HKP`, `#DAG`, `#MCT`, `#RIR`, `#PMK`, `#LAY`, `#STL`, and the place, company and fare records) is opened read-only: Nepos would drop the record when it saves. See the Nepos conventions in the format notes (`ern-format.md`).
+
 ## Record names
 
 ERN itself stands for *Elektronisk Rutebok for Norge* (Electronic Timetable Book for Norway).
@@ -1250,10 +1352,6 @@ What the record codes stand for, in alphabetical order. Most are Norwegian; a (?
 | `#BOD` | bookingdata | Booking data |
 | `#BOF` | bookingfotnote | Booking note |
 | `#DAG` | dag | Days |
-| `#INT` | intervall | Interval (virtual-interval block) |
-| `#MVT` | maks ventetid | Maximum wait time of a guaranteed interchange |
-| `#KNP` | knutepunkt | A hub: our trips wait here for feeders from other lines |
-| `#KNL` | knutepunktlenke | A trip waiting at a hub, and its approved feeder |
 | `#DSK` | destinasjonskobling | Destination link |
 | `#DSS` | destinasjonsskilt | Destination sign |
 | `#DST` | destinasjon | Destination |
@@ -1264,7 +1362,11 @@ What the record codes stand for, in alphabetical order. Most are Norwegian; a (?
 | `#GAN` | gangavstand | Walking distance |
 | `#HKP` | handikap | Accessibility |
 | `#HPL` | holdeplass | Stop |
+| `#INS` | innstilt | Cancelled |
+| `#INT` | intervall | Interval (virtual-interval block) |
 | `#KAL` | kalender | Calendar |
+| `#KNL` | knutepunktlenke | A trip waiting at a hub, and its approved feeder |
+| `#KNP` | knutepunkt | A hub: our trips wait here for feeders from other lines |
 | `#KOE` | kommentar, engelsk | Comment in English |
 | `#KOM` | kommentar | Comment (route information) |
 | `#KOM` | kommune | Municipality (place information) |
@@ -1283,6 +1385,8 @@ What the record codes stand for, in alphabetical order. Most are Norwegian; a (?
 | `#MOR` | moderasjon, rute | Discount link to a route |
 | `#MOS` | moderasjon, selskap | Discount link to a company |
 | `#MRK` | merkevare | Brand |
+| `#MVT` | maks ventetid | Maximum wait time of a guaranteed interchange |
+| `#NTV` | nettverk (?) | Network |
 | `#OFF` | offentlig | Public |
 | `#OVM` | overgangsmoderasjon | Transfer discount |
 | `#PAR` | parkering | Park and ride |
@@ -1298,6 +1402,7 @@ What the record codes stand for, in alphabetical order. Most are Norwegian; a (?
 | `#STL` | stil | Style |
 | `#STP` | stoppunkt | Stop point |
 | `#TAB` | tabell | Table |
+| `#TAK` | takst | Fare product |
 | `#TCF` | takstkobling, fylke (?) | Fare link to a county |
 | `#TCK` | takstkobling, kommune (?) | Fare link to a municipality |
 | `#TCR` | takstkobling, rute (?) | Fare link to a route |
@@ -1322,8 +1427,6 @@ What the record codes stand for, in alphabetical order. Most are Norwegian; a (?
 | `#TXD` | takst, diverse | Other fare |
 | `#TXE` | takst, enkelt | Single fare |
 | `#TXR` | takst, regulativ (?) | Fare scale |
-| `#TAK` | takst | Fare product |
 | `#UID` | unique ID | Stable ID |
-| `#INS` | innstilt | Cancelled |
 | `#UNT` | unntak | Exception |
 | `#VAL` | valuta | Currency |
