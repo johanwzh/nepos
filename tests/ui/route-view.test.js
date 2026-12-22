@@ -500,7 +500,7 @@ describe('the action bar on the map (backlog 165)', () => {
     expect(go().innerHTML.trim()).toBe('');
   });
 
-  it('a red or orange pattern: Route in the primary colour; a green one: Route, plain', async () => {
+  it('Route is always in the primary (blue) colour: red, orange and green patterns alike (user 2026-12-22)', async () => {
     await open();
     thumbs()[1].click();
     await settle();
@@ -513,7 +513,7 @@ describe('the action bar on the map (backlog 165)', () => {
     /** @type {HTMLButtonElement} */ (btn('.rv-accept')).click();
     await settle();
     expect(thumbs()[0].classList.contains('rv-green')).toBe(true);
-    expect(go().querySelector('.rv-route')?.classList.contains('primary')).toBe(false); // green now: a re-route is allowed, not pushed
+    expect(go().querySelector('.rv-route')?.classList.contains('primary')).toBe(true); // green now: still blue
   });
 
   it('with a proposal: Keep (primary) and Reject, no Route; Keep writes and Route is back', async () => {

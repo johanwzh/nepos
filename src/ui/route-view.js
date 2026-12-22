@@ -496,7 +496,7 @@ function goBar() {
   if (!st || !st.pattern.keys.some(Boolean)) return '';
   if (st.proposal?.legs.size) return b('rv-accept', 'rvAccept', true) + b('rv-reject', 'rvReject');
   // waypoints placed before Route make a proposal with no legs yet: Reject drops them
-  return b('rv-route', 'rvRoute', st.state !== 'green') + (st.proposal ? b('rv-reject', 'rvReject') : '');
+  return b('rv-route', 'rvRoute', true) + (st.proposal ? b('rv-reject', 'rvReject') : '');
 }
 
 /**
