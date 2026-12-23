@@ -26,6 +26,13 @@ export async function readRoute(fs, code) {
   return bytes === null ? null : decodeWin1252(bytes);
 }
 
+/** @param {Uint8Array} a @param {Uint8Array} b */
+function sameBytes(a, b) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
 /**
  * Save a route, backing up the previous version first (not with `backup: false`: the list's flag switches, 2.5).
  * @param {import('./fs.js').ProjectFs} fs
@@ -36,11 +43,13 @@ export async function readRoute(fs, code) {
 export async function writeRoute(fs, code, text, { now = new Date(), backup = true } = {}) {
   const path = `${ROUTES_DIR}/${code}.txt`;
   const existing = await fs.readBytes(path);
+  const bytes = encodeWin1252(text);
+  if (existing !== null && sameBytes(existing, bytes)) return; // nothing changed: no backup (it would push out the older versions) and no write
   if (backup && existing !== null && existing.length > 0) {
     await fs.writeBytes(await uniqueBackupPath(fs, `${BACKUPS_DIR}/${code}.${backupStamp(now)}`, '.txt'), existing);
     await pruneBackups(fs, code); // the 10 newest per line (user 2026-10-24)
   }
-  await fs.writeBytes(path, encodeWin1252(text));
+  await fs.writeBytes(path, bytes);
 }
 
 /**

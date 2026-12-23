@@ -47,4 +47,26 @@ describe('route files', () => {
     expect(decodeWin1252(await fs.readBytes('data/backups/10.2026-10-13T120000-2.txt'))).toBe('second');
     expect(await readRoute(fs, '10')).toBe('third');
   });
+
+  it('saving the same text again writes nothing and makes no backup (review 6)', async () => {
+    const fs = createMemoryFs({ 'data/routes/10.txt': encodeWin1252('same') });
+    for (let i = 0; i < 12; i++) await writeRoute(fs, '10', 'same', { now: new Date(2026, 9, 13, 12, 0, i) });
+    expect(fs.paths()).toEqual(['data/routes/10.txt']);
+  });
+
+  it('twelve presses of Ctrl+S after one real change leave the older versions in place (review 6)', async () => {
+    const fs = createMemoryFs({ 'data/routes/10.txt': encodeWin1252('v1') });
+    await writeRoute(fs, '10', 'v2', { now: new Date(2026, 9, 13, 12, 0, 0) });
+    await writeRoute(fs, '10', 'v3', { now: new Date(2026, 9, 13, 12, 0, 5) });
+    for (let i = 0; i < 12; i++) await writeRoute(fs, '10', 'v3', { now: new Date(2026, 9, 13, 12, 1, i) });
+    const backups = fs.paths().filter((p) => p.startsWith('data/backups/'));
+    expect(backups).toHaveLength(2);
+    expect(decodeWin1252(await fs.readBytes(backups[0]))).toBe('v1');
+  });
+
+  it('a change that only shows after encoding still counts as a change', async () => {
+    const fs = createMemoryFs({ 'data/routes/10.txt': encodeWin1252('Cahput') });
+    await writeRoute(fs, '10', 'Čahput', { now }); // saved as "?ahput": different from the old file
+    expect(fs.paths().filter((p) => p.startsWith('data/backups/'))).toHaveLength(1);
+  });
 });
