@@ -96,6 +96,7 @@ async function deleteCategory(c) {
   const f = currentFares();
   const users = f.products.filter((p) => p.baseCategoryId === c.id || p.discounts.some((d) => d.categoryIds.includes(c.id)));
   if (users.length) { alert(t('fareCatInUse', users.map((p) => p.name).join(', '))); return; }
+  if (!confirm(t('deleteUnusedAsk', c.name || t('tableSetUnnamed'), 1))) return;
   app.fareDrafts.delete(`c:${c.id}`);
   if (app.fares.categories.some((x) => x.id === c.id)) await writeFaresNow({ ...app.fares, categories: app.fares.categories.filter((x) => x.id !== c.id) });
   app.fareSelected = null;

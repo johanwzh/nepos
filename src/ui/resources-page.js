@@ -22,6 +22,7 @@ import { modeLabel } from '../i18n/modes.js';
 import { getLang } from '../i18n/strings.js';
 import { refreshRegister } from './org-register.js';
 import { tableSetOperatorIds } from '../core/set-own.js';
+import { liveRouteTexts } from './line-text.js';
 
 /**
  * @typedef {import('../project/brandings-store.js').Branding} Branding
@@ -29,7 +30,7 @@ import { tableSetOperatorIds } from '../core/set-own.js';
  * @typedef {import('../project/labels-store.js').Label} Label
  * @typedef {'label' | 'vehicle'} TagKind
  * @typedef {{ id: string, kind: 'branding', name: string, branding: Branding, used: number, usedBy: string[], unsaved: boolean, isNew: boolean }
- *   | { id: string, kind: TagKind, name: string, tag: Label, used: number, usedBy: string[], unsaved: boolean, isNew: boolean }
+ *   | { id: string, kind: TagKind, name: string, tag: Label, used: number, usedBy: string[], compounds?: string[], unsaved: boolean, isNew: boolean }
  *   | { id: string, kind: 'org', role: 'authority' | 'operator', name: string, company: Company, entry: any, used: number, usedBy: string[], unsaved: boolean, changed: boolean, gone: boolean }} Resource
  */
 
@@ -68,7 +69,7 @@ function tagUsage(kind) {
   /** @type {Map<string, string[]>} */
   const count = new Map();
   const flag = TAGS[kind].flag;
-  for (const r of app.routes) {
+  for (const r of liveRouteTexts()) {
     const names = new Set([...r.text.matchAll(/^[ \t]*#TTC;[^;\r\n]*;[^;\r\n]*;[^;\r\n]*;([^;\r\n]*);(\d+)\s*$/gm)].filter((m) => Number(m[2]) === flag).map((m) => m[1]));
     for (const n of names) count.set(n, [...(count.get(n) ?? []), r.code]);
   }
@@ -80,12 +81,15 @@ function tagUsage(kind) {
 function usage() {
   /** @type {Map<string, string[]>} */
   const count = new Map();
-  for (const r of app.routes) {
+  for (const r of liveRouteTexts()) {
     const ids = new Set([...[...r.text.matchAll(/^[ \t]*#(?:SEK|MRK|BRA);([^;\r\n]*)/gm)].map((m) => m[1].trim()), ...tableSetOperatorIds(r.text)]);
     for (const id of ids) count.set(id, [...(count.get(id) ?? []), r.code]);
   }
   return count;
 }
+
+/** The compound trains that have this vehicle among their trains. @param {string} id @returns {string[]} */
+const compoundsOf = (id) => (app.vehicles ?? []).filter((v) => v.vehicleKind === 'compoundTrain' && (v.trains ?? []).some((t) => t.vehicleId === id)).map((v) => v.name);
 
 // ─── The rows ───────────────────────────────────────────────────────────────
 /** @returns {Resource[]} */
@@ -109,7 +113,7 @@ export function allResources() {
     for (const l of TAGS[kind].list()) {
       const draft = drafts().get(tagKey(kind, l));
       const shown = draft ?? l;
-      rows.push({ id: tagKey(kind, l), kind, name: shown.name, tag: shown, used: (tused.get(l.name) ?? []).length, usedBy: tused.get(l.name) ?? [], unsaved: !!draft, isNew: false });
+      rows.push({ id: tagKey(kind, l), kind, name: shown.name, tag: shown, used: (tused.get(l.name) ?? []).length, usedBy: tused.get(l.name) ?? [], compounds: kind === 'vehicle' ? compoundsOf(l.id) : [], unsaved: !!draft, isNew: false });
     }
     for (const [id, d] of drafts()) {
       if (tagKindOf(id) === kind && !savedT.has(id)) rows.push({ id, kind, name: d.name, tag: d, used: 0, usedBy: [], unsaved: true, isNew: true });
@@ -226,7 +230,10 @@ async function deleteTags(kind, ids) {
   const picked = /** @type {Resource[]} */ (ids.map(resource).filter((r) => r && r.kind === kind));
   if (!picked.length || tag.error()) return;
   const users = picked.reduce((n, r) => n + r.used, 0);
-  if (users && !confirm(t(tag.deleteConfirm, picked.length, users))) return;
+  const compounds = [...new Set(picked.flatMap((r) => /** @type {any} */ (r).compounds ?? []))].filter((n) => !picked.some((r) => r.name === n)); // a compound deleted with its parts needs no warning about them
+  let ask = users ? t(tag.deleteConfirm, picked.length, users) : t('deleteUnusedAsk', picked.map((r) => r.name || t('tableSetUnnamed')).join(', '), picked.length);
+  if (compounds.length) ask += ` ${t('vehicleInCompound', compounds.join(', '))}`;
+  if (!confirm(ask)) return;
   const gone = new Set(picked.map((r) => r.id));
   const keep = tag.list().filter((l) => !gone.has(tagKey(kind, l)));
   const fs = app.fs;

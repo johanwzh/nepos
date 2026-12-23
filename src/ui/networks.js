@@ -133,6 +133,7 @@ function reportDamaged(result) {
 export function deleteNetwork(id) {
   const carriers = linesOfNetwork(id);
   app.networks.delete(id);
+  app.networkDrafts.delete(id); // an unapplied edit of it would bring it back
   if (carriers.length) reportDamaged(editLines(carriers, (rs) => { rs.network = null; }));
 }
 
