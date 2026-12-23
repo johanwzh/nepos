@@ -18,6 +18,7 @@ import { changesWithoutStart } from '../core/destinations.js';
 import { fileText, asSaved } from '../core/ern/win1252.js';
 import { confirmLostLetters } from './lost-letters.js';
 import { lineLabel } from './line-info.js';
+import { watchPopup, closePopup } from './popup.js';
 import { checkRouteFile } from '../core/integrity/check.js';
 import { orgNameList, findRole, addToCopy } from '../core/orgs.js';
 import { createOrgPicker } from './org-picker.js';
@@ -97,13 +98,6 @@ export function periodLabel(per) {
 }
 
 let saving = false;
-/** The last save was cancelled by the user (letters the file cannot hold), which is not a failure to report. */
-let declined = false;
-
-/**
- * Save the open route (backup first). Returns false when nothing was saved.
- * @param {HTMLButtonElement | null} [trigger]
- */
 /** @type {Set<string>} lines saved without a name in this session */
 const savedNameless = new Set();
 
@@ -143,7 +137,12 @@ function nameMenu(e, make) {
   setTimeout(() => document.addEventListener('mousedown', () => menu.remove(), { once: true }), 0);
 }
 
-export async function saveRoute(trigger = null) {
+/**
+ * Save the open route (backup first). Returns false when nothing was saved.
+ * @param {HTMLButtonElement | null} [trigger]
+ * @param {boolean} [lettersAsked] the caller has asked about letters the file cannot hold, for this line with others (Save all)
+ */
+export async function saveRoute(trigger = null, lettersAsked = false) {
   if (!app.fs || !app.meta || !app.activeRoute || !app.routeState || isReadOnly() || saving) return false;
   commitPending();
   const code = app.activeRoute;
@@ -157,8 +156,7 @@ export async function saveRoute(trigger = null) {
     showMessage(t('saveWouldDamage', issues.filter((i) => i.severity === 'damaged').map(issueMessage).join('\n')));
     return false;
   }
-  declined = !confirmLostLetters([{ label: lineLabel(code), text }]); // letters the file cannot hold: the user decides
-  if (declined) return false;
+  if (!lettersAsked && !confirmLostLetters([{ label: lineLabel(code), text }])) return false; // letters the file cannot hold: the user decides
   saving = true; // one save at a time (Ctrl+S held down, or Ctrl+S during a button save)
   const ok = await runAction(() => writeRoute(fs, code, text), trigger).finally(() => { saving = false; });
   if (!ok) return false;
@@ -219,12 +217,18 @@ export async function saveRoutes(codes, trigger = null) {
   const fs = app.fs, meta = app.meta;
   /** @type {string[]} */ const failed = [];
   /** @type {string[]} */ const why = [];
-  let cancelled = false;
-  declined = false;
-  if (app.routeState && app.dirty && codes.includes(/** @type {string} */ (app.activeRoute)) && !(await saveRoute(trigger))) { if (declined) cancelled = true; else failed.push(/** @type {string} */ (app.activeRoute)); }
+  const saveOpen = !!(app.routeState && app.dirty && codes.includes(/** @type {string} */ (app.activeRoute)));
   const parked = [...app.drafts].filter(([c]) => codes.includes(c)).map(([code, rs]) => ({ code, rs, text: fileText(serializeERN(rs, code, { delivery: { name: meta.name, codespace: meta.codespace }, orgs: orgNameList(app.orgs) })) }));
-  // letters the file cannot hold in the parked lines: one question for all of them
-  if (parked.length && !confirmLostLetters(parked.map((p) => ({ label: lineLabel(p.code), text: p.text })))) { cancelled = true; parked.length = 0; }
+  // Letters the file cannot hold: one question for every line about to be written, the open one and the parked ones (click test 1).
+  // "No" writes none of them. A damaged open line is refused by its own save, so it is not asked about.
+  const toAsk = parked.map((p) => ({ label: lineLabel(p.code), text: p.text }));
+  if (saveOpen && app.routeState) {
+    commitPending();
+    const openText = currentText();
+    if (checkRouteFile(openText).status !== 'damaged') toAsk.unshift({ label: lineLabel(/** @type {string} */ (app.activeRoute)), text: openText });
+  }
+  if (!confirmLostLetters(toAsk)) return false; // declined: nothing is written, and nothing is reported as failed
+  if (saveOpen && !(await saveRoute(trigger, true))) failed.push(/** @type {string} */ (app.activeRoute));
   for (const { code, rs, text } of parked) {
     const { status, issues } = checkRouteFile(text);
     if (status === 'damaged') { failed.push(code); const noStart = changesWithoutStartText(rs); if (noStart) why.push(`${code}:\n${noStart}`); continue; }
@@ -239,7 +243,7 @@ export async function saveRoutes(codes, trigger = null) {
   await pruneProjectCopy();
   if (failed.length) showMessage([t('saveAllFailed', failed.join(', ')), ...(why.length ? [t('saveChangeNoStart', why.join('\n'))] : [])].join('\n\n'));
   refreshAll();
-  return !failed.length && !cancelled;
+  return !failed.length;
 }
 
 /** Throw away every unsaved change, after asking (the shared list: lines, calendars, fares, resources and networks). */
@@ -423,14 +427,13 @@ function renderCalendarBar() {
 /** @type {HTMLElement | null} */
 let calPop = null;
 function closeCalendarPop() {
+  closePopup('line-calendar-pop'); // removes the list and clears calPop (below)
   calPop?.remove();
   calPop = null;
-  document.removeEventListener('mousedown', calPopOutside, true);
 }
-/** @param {MouseEvent} e */
-function calPopOutside(e) {
-  const target = /** @type {HTMLElement} */ (e.target);
-  if (calPop && !calPop.contains(target) && target.id !== 'cal-add') closeCalendarPop();
+/** The list closes on a press outside it (not on its button) and on Esc, which is then the list's alone; the focus goes back to the button (click test 53 E-20). @param {HTMLElement} pop */
+function watchCalendarPop(pop) {
+  watchPopup('line-calendar-pop', { el: pop, anchor: () => document.getElementById('cal-add'), onClose: () => { if (calPop === pop) calPop = null; } });
 }
 
 /** A list of every calendar with a tick box; ticking adds or removes it at once. @param {any} per */
@@ -455,7 +458,7 @@ function openCalendarPop(per) {
   });
   document.body.appendChild(calPop);
   placeCalendarPop();
-  document.addEventListener('mousedown', calPopOutside, true);
+  watchCalendarPop(calPop);
 }
 
 /** Under the "+ Kalender" button, measured now and once more after layout has settled. */
@@ -477,7 +480,7 @@ function renderCalendarBarKeepingPop(pop) {
   const keep = pop;
   pop?.remove();
   renderCalendarBar();
-  if (keep) { document.body.appendChild(keep); calPop = keep; placeCalendarPop(); document.addEventListener('mousedown', calPopOutside, true); }
+  if (keep) { document.body.appendChild(keep); calPop = keep; placeCalendarPop(); watchCalendarPop(keep); }
 }
 
 // ─── Comment bar (#KOM) ─────────────────────────────────────────────────────

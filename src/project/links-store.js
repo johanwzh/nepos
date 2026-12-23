@@ -25,8 +25,12 @@ export function emptyLineLinks(code) {
   return { version: 1, line: code, links: {}, snaps: {} };
 }
 
-/** @param {import('./fs.js').ProjectFs} fs @param {string} code @param {{ now?: Date }} [opts] @returns {Promise<LineLinks>} */
-export async function readLineLinks(fs, code, { now = new Date() } = {}) {
+/**
+ * @typedef {(broken: { code: string, backup: string }) => void} BrokenReport called when a file could not be read and was moved: the line, and where it is kept
+ */
+
+/** @param {import('./fs.js').ProjectFs} fs @param {string} code @param {{ now?: Date, onBroken?: BrokenReport }} [opts] @returns {Promise<LineLinks>} */
+export async function readLineLinks(fs, code, { now = new Date(), onBroken } = {}) {
   const text = await readText(fs, pathOf(code));
   if (text === null) return emptyLineLinks(code);
   try {
@@ -36,8 +40,10 @@ export async function readLineLinks(fs, code, { now = new Date() } = {}) {
     }
   } catch { /* unreadable: below */ }
   const bytes = /** @type {Uint8Array} */ (await fs.readBytes(pathOf(code)));
-  await fs.writeBytes(await uniqueBackupPath(fs, `${BACKUPS_DIR}/links-${code}.${backupStamp(now)}.broken`, '.json'), bytes);
+  const backup = await uniqueBackupPath(fs, `${BACKUPS_DIR}/links-${code}.${backupStamp(now)}.broken`, '.json');
+  await fs.writeBytes(backup, bytes);
   await fs.remove(pathOf(code));
+  onBroken?.({ code, backup });
   return emptyLineLinks(code);
 }
 
@@ -78,15 +84,15 @@ export async function renameLineLinks(fs, from, to) {
   await fs.remove(pathOf(from));
 }
 
-/** Every line's links, by code. @param {import('./fs.js').ProjectFs} fs @returns {Promise<Map<string, LineLinks>>} */
-export async function readAllLinks(fs) {
+/** Every line's links, by code. A file that cannot be read is moved to the backups and reported through `onBroken`. @param {import('./fs.js').ProjectFs} fs @param {{ onBroken?: BrokenReport }} [opts] @returns {Promise<Map<string, LineLinks>>} */
+export async function readAllLinks(fs, { onBroken } = {}) {
   /** @type {Map<string, LineLinks>} */
   const out = new Map();
   const names = (await fs.list(LINKS_DIR)).filter((e) => e.kind === 'file' && e.name.endsWith('.json')).map((e) => e.name).sort();
   for (const name of names) {
     const code = name.slice(0, -'.json'.length);
     try {
-      out.set(code, await readLineLinks(fs, code));
+      out.set(code, await readLineLinks(fs, code, { onBroken }));
     } catch (e) {
       throw new Error(`${LINKS_DIR}/${name}: ${/** @type {Error} */ (e).message}`); // which file, so the message can say it
     }

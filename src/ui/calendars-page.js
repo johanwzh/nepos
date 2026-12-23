@@ -6,7 +6,7 @@
 import { unsavedDot, unsavedState } from './components.js';
 import { showInEditor, redrawEditor, registerEditor } from './editor-host.js';
 import { app } from './state.js';
-import { onRefresh, currentPage, runAction } from './shell.js';
+import { onRefresh, currentPage, runAction, notifyLinesChanged } from './shell.js';
 import { t } from '../i18n/strings.js';
 import { writeCalendars, newCalendar } from '../project/calendars-store.js';
 import { calendarDays, setDays, shiftRanges, normalizeRanges } from '../core/calendars.js';
@@ -308,6 +308,7 @@ export function renderCalendarEditor(host, cal) {
     name.classList.toggle('invalid', !draft.name);
     /** @type {HTMLButtonElement} */ (main.querySelector('.ce-save')).disabled = !draft.name;
     { const st = main.querySelector('.ce-state'); if (st) st.innerHTML = unsavedState(); }
+    notifyLinesChanged(); // the status bar, the navigator and the lists follow what is typed (click test 52 E-11)
   });
   const s = span(cal);
   head.append(name, el('div', 'ce-span', s ? `${show(s[0])} – ${show(s[1])}` : t('calNoDates')));

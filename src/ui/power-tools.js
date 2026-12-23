@@ -119,10 +119,20 @@ export function jogStep(dir) {
   step(dir);
 }
 
-/** Turn a tool on ('' turns all off). @param {ToolName} name */
-export function setTool(name) {
+/**
+ * Whether the tool that is on may be left now. A tool holding work that leaving loses (Ruting with a proposal or an unsaved
+ * routing, Hubs with choices) asks here; the answer is its own. For what closes more than the tool: closing a project.
+ */
+export const toolMayLeave = () => !active || !leaveGuards[active] || !!leaveGuards[active]?.();
+
+/**
+ * Turn a tool on ('' turns all off).
+ * @param {ToolName} name
+ * @param {boolean} [force] leave the tool that is on without asking: the caller has asked already (a project closing)
+ */
+export function setTool(name, force = false) {
   if (active === name || TOOLS.find((x) => x.name === name)?.disabled || (name && unavailable.has(name))) return;
-  if (active && leaveGuards[active] && !leaveGuards[active]?.()) return;
+  if (!force && active && leaveGuards[active] && !leaveGuards[active]?.()) return;
   active = name;
   // While a tool is on, only the grid and the toolbox respond: the rest of the page is dimmed and locked (CSS)
   document.body.classList.toggle('pt-on', !!name);

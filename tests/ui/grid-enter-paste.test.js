@@ -118,3 +118,21 @@ describe('a paste that has cells that are not times (review 41)', () => {
     expect(msg()).toContain('2');
   });
 });
+
+// A paste where nothing is a time says so too, as a mixed paste does (click test 41, backlog 153)
+describe('a paste where no cell is a time', () => {
+  const msg = () => document.getElementById('msg-text')?.textContent ?? '';
+  const shown = () => document.getElementById('msg-dlg')?.hasAttribute('open');
+  it('one cell of text: the cell keeps its time and the message says 1 cell is not a time', () => {
+    click(td(1, 1)); paste('abc');
+    expect(times()[1]).toBe('0800 0810 0820 0830');
+    expect(shown()).toBe(true);
+    expect(msg()).toBe('1 innlimt celle er ikke et klokkeslett og beholder tiden den hadde.');
+  });
+  it('a block of text and numbers that are not times: one message with the number of cells, nothing changes', () => {
+    const before = times();
+    click(td(0, 0)); paste('abc\t5\n45\tx');
+    expect(times()).toEqual(before);
+    expect(msg()).toBe('4 innlimte celler er ikke klokkeslett og beholder tiden de hadde.');
+  });
+});

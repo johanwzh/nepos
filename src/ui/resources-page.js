@@ -8,7 +8,7 @@
 import { unsavedDot, unsavedState, usedByList, colourField, itemChipHtml } from './components.js';
 import { showInEditor, redrawEditor, registerEditor } from './editor-host.js';
 import { app } from './state.js';
-import { onRefresh, currentPage, runAction } from './shell.js';
+import { onRefresh, currentPage, runAction, notifyLinesChanged } from './shell.js';
 import { t } from '../i18n/strings.js';
 import { renderLists } from './lists-page.js';
 import { generatedAlias, aliasIssues } from '../core/orgs.js';
@@ -419,6 +419,7 @@ function touched(main, valid) {
   s.textContent = t('save');
   s.classList.add('dirty');
   /** @type {HTMLButtonElement} */ (main.querySelector('.re-discard')).disabled = false;
+  notifyLinesChanged(); // the status bar, the navigator and the lists follow what is typed (click test 52 E-11)
 }
 
 /** @param {HTMLElement} main @param {string} label @param {HTMLElement} field */

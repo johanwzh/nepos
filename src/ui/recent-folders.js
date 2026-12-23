@@ -88,7 +88,7 @@ function change(fn) {
  * Whether two handles are the same folder. Two folders can share a name ("Rutedata" in two places), so the browser's own
  * comparison is used; handles that cannot be compared (no `isSameEntry`) go by name. @param {any} a @param {any} b
  */
-async function sameFolder(a, b) {
+export async function sameFolder(a, b) {
   if (a === b) return true;
   try {
     if (typeof a?.isSameEntry === 'function') return !!(await a.isSameEntry(b));

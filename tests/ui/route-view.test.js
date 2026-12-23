@@ -27,6 +27,8 @@ const { app } = await import('../../src/ui/state.js');
 const { initShell, refreshAll } = await import('../../src/ui/shell.js');
 const { initNavigator } = await import('../../src/ui/navigator.js');
 const { initProjectUi, openFs } = await import('../../src/ui/project-ui.js');
+const { closeProject, pickAndOpen, openRecent, openNewDialog, copyProject } = await import('../../src/ui/project-ui.js');
+const { beforeLeave } = await import('../../src/ui/shell.js');
 const { initGrid } = await import('../../src/ui/grid.js');
 const { initFootnoteEditor } = await import('../../src/ui/footnote-editor.js');
 const { initRouteEditor, selectRoute } = await import('../../src/ui/route-editor.js');
@@ -885,5 +887,114 @@ describe('leaving, and NSR answering late (review 58 F-9 F-15, review 35)', () =
     await loadQuays(['NSR:Quay:1'], { refresh: true });
     await settle();
     expect(sessionsMade).toBe(made);
+  });
+});
+
+describe('closing or replacing the project with Routing open (click test 117, backlog 153)', () => {
+  /** The links file refuses to be written while `state.failing` is true. */
+  const failWrites = () => {
+    const state = { failing: true };
+    const write = fs.writeBytes;
+    fs.writeBytes = async (/** @type {string} */ p, /** @type {Uint8Array} */ b) => { if (state.failing && p.includes('data/links/')) throw new Error('disk full'); return write(p, b); };
+    return state;
+  };
+  const keepA = async () => {
+    thumbs()[0].click(); await settle();
+    /** @type {HTMLButtonElement} */ (btn('.rv-route')).click(); await settle();
+    /** @type {HTMLButtonElement} */ (btn('.rv-accept')).click(); await settle();
+  };
+  /** Pattern A routed and not kept yet: Keep / Reject is showing. */
+  const proposeA = async () => {
+    thumbs()[0].click(); await settle();
+    /** @type {HTMLButtonElement} */ (btn('.rv-route')).click(); await settle();
+  };
+  /** Nothing of the Routing view is left. */
+  const gone = () => {
+    expect(activeTool()).toBe('');
+    expect(document.body.classList.contains('route-on')).toBe(false);
+    expect(rv().children.length).toBe(0);
+  };
+  const QUESTION_UNSAVED = 'Rutingen ble ikke lagret. Gå ut uten å lagre den?';
+
+  it('Close project with a routing that could not be saved asks as leaving Routing does; Cancel keeps it all and Save again still works', async () => {
+    const w = failWrites();
+    await open(); await keepA();
+    window.confirm = vi.fn(() => false);
+    await closeProject(); await settle();
+    expect(window.confirm).toHaveBeenCalledTimes(1);
+    expect(window.confirm).toHaveBeenLastCalledWith(QUESTION_UNSAVED);
+    expect(app.meta).not.toBeNull(); expect(activeTool()).toBe('route'); expect(q('.rv-unsaved')).not.toBeNull();
+    w.failing = false;
+    /** @type {HTMLButtonElement} */ (btn('.rv-resave')).click(); await settle();
+    expect(JSON.parse(await readText(fs, 'data/links/50.json')).links[K1].distanceM).toBe(1500);
+  });
+  it('yes closes the project, asks once, and no Routing is left on screen', async () => {
+    failWrites();
+    await open(); await keepA();
+    await closeProject(); await settle();
+    expect(window.confirm).toHaveBeenCalledTimes(1);
+    expect(window.confirm).toHaveBeenLastCalledWith(QUESTION_UNSAVED);
+    expect(app.meta).toBeNull(); gone();
+    expect(session.close).toHaveBeenCalled();
+  });
+  it('an unsettled Keep / Reject asks too', async () => {
+    await open(); await proposeA();
+    expect(q('.rv-accept')).not.toBeNull();
+    window.confirm = vi.fn(() => false);
+    await closeProject(); await settle();
+    expect(window.confirm).toHaveBeenLastCalledWith('Gå ut uten å beholde rutingen?');
+    expect(app.meta).not.toBeNull(); expect(activeTool()).toBe('route'); expect(q('.rv-accept')).not.toBeNull();
+    window.confirm = vi.fn(() => true);
+    await closeProject(); await settle();
+    expect(app.meta).toBeNull(); gone();
+  });
+  it('Routing with nothing to lose closes with the project and asks nothing', async () => {
+    await open(); await keepA();
+    window.confirm = vi.fn(() => { throw new Error('no question expected'); });
+    await closeProject(); await settle();
+    expect(app.meta).toBeNull(); gone();
+  });
+  it('Open project, a recent project, New project and Copy project ask too, and do nothing when refused', async () => {
+    await open(); await proposeA();
+    window.confirm = vi.fn(() => false);
+    const picker = vi.fn(async () => { throw new DOMException('no', 'AbortError'); });
+    /** @type {any} */ (window).showDirectoryPicker = picker;
+    const handle = { name: 'Other', queryPermission: vi.fn(async () => 'granted'), requestPermission: vi.fn(), values: vi.fn() };
+    try {
+      await pickAndOpen(); await openRecent(handle); await openNewDialog(); await copyProject();
+    } finally { delete /** @type {any} */ (window).showDirectoryPicker; }
+    expect(window.confirm).toHaveBeenCalledTimes(4);
+    expect(picker).not.toHaveBeenCalled(); expect(handle.queryPermission).not.toHaveBeenCalled();
+    expect(/** @type {HTMLDialogElement} */ (document.getElementById('new-dlg')).open).toBe(false);
+    expect(app.meta).not.toBeNull(); expect(activeTool()).toBe('route'); expect(q('.rv-accept')).not.toBeNull();
+  });
+  it('a project opened over the open one takes its Routing away (nothing of it stays on screen, its session is closed, nothing was written into the new project)', async () => {
+    failWrites();
+    await open(); await keepA();
+    expect(q('.rv-unsaved')).not.toBeNull();
+    const other = createMemoryFs();
+    await createProject(other, { name: 'Other', codespace: 'OTH' });
+    await openFs(other); /** @type {any} */ (document.getElementById('check-dlg')).close(); await settle();
+    gone(); expect(session.close).toHaveBeenCalled();
+    expect(app.fs).toBe(other);
+    expect([...(await other.list('data/links'))]).toEqual([]);
+  });
+  it('Open project asks once, before the picker, not again after the folder is picked', async () => {
+    await open(); await proposeA();
+    window.confirm = vi.fn(() => true);
+    const handle = { name: 'Other', queryPermission: vi.fn(async () => 'granted'), requestPermission: vi.fn(), values: vi.fn(() => ({ next: async () => ({ done: true }) })) };
+    const picker = vi.fn(async () => handle);
+    /** @type {any} */ (window).showDirectoryPicker = picker;
+    try { await pickAndOpen(); await settle(); } finally { delete /** @type {any} */ (window).showDirectoryPicker; }
+    expect(picker).toHaveBeenCalledTimes(1);
+    expect(handle.queryPermission).toHaveBeenCalled(); // the folder was tried
+    expect(window.confirm).toHaveBeenCalledTimes(1); // one question, asked before the picker
+    expect(window.confirm).toHaveBeenLastCalledWith('Gå ut uten å beholde rutingen?');
+  });
+  it('an export does not ask about Routing (it leaves nothing, and what is not saved is not exported)', async () => {
+    await open(); await proposeA();
+    window.confirm = vi.fn(() => false);
+    expect(await beforeLeave('export')).toBe(true);
+    expect(window.confirm).not.toHaveBeenCalled();
   });
 });

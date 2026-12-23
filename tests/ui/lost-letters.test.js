@@ -10,6 +10,7 @@ import { initProjectUi, openFs } from '../../src/ui/project-ui.js';
 import { initGrid } from '../../src/ui/grid.js';
 import { initFootnoteEditor } from '../../src/ui/footnote-editor.js';
 import { initRouteEditor, selectRoute, saveRoute, saveRoutes } from '../../src/ui/route-editor.js';
+import { unsavedCodes } from '../../src/ui/drafts.js';
 import { duplicateLines } from '../../src/ui/line-batch.js';
 import { createMemoryFs } from '../../src/project/fs.js';
 import { createProject } from '../../src/project/create.js';
@@ -89,5 +90,40 @@ describe('Save all and Copy line', () => {
     await duplicateLines(['31']);
     expect(window.confirm).toHaveBeenCalledTimes(1);
     expect(await listRoutes(fs)).toEqual(['31']);
+  });
+});
+
+describe('Save all with several lines that hold such letters (click test 1, backlog 153)', () => {
+  /** Line 31 is open with a letter the file cannot hold; line 32 is parked with another. */
+  const twoLines = async () => {
+    await writeRoute(fs, '32', miniErn()); await openFs(fs);
+    /** @type {HTMLDialogElement} */ (document.getElementById('check-dlg')).close();
+    await selectRoute('32'); typeName('Oslo → Bergen');
+    await selectRoute('31'); typeName('Čáhput');
+    expect(unsavedCodes().sort()).toEqual(['31', '32']);
+  };
+  it('asks once for both, naming both lines, and "no" writes neither', async () => {
+    await twoLines();
+    const before = [await readRoute(fs, '31'), await readRoute(fs, '32')];
+    window.confirm = vi.fn(() => false);
+    expect(await saveRoutes(unsavedCodes())).toBe(false); await settle();
+    expect(window.confirm).toHaveBeenCalledTimes(1);
+    expect(askText()).toContain('Čáhput'); expect(askText()).toContain('→');
+    expect([await readRoute(fs, '31'), await readRoute(fs, '32')]).toEqual(before);
+    expect(app.dirty).toBe(true); expect(app.drafts.has('32')).toBe(true);
+    expect(document.getElementById('msg-dlg')?.hasAttribute('open')).toBeFalsy(); // declined is not "could not save"
+  });
+  it('"yes" to the one question saves both lines, with no second question', async () => {
+    await twoLines();
+    expect(await saveRoutes(unsavedCodes())).toBe(true); await settle();
+    expect(window.confirm).toHaveBeenCalledTimes(1);
+    expect(await readRoute(fs, '31')).toContain('?áhput');
+    expect(await readRoute(fs, '32')).toContain('Oslo ? Bergen');
+    expect(app.dirty).toBe(false); expect(app.drafts.has('32')).toBe(false);
+  });
+  it('the open line alone is asked about once, as before (Ctrl+S)', async () => {
+    typeName('Čáhput');
+    expect(await saveRoutes(unsavedCodes())).toBe(true);
+    expect(window.confirm).toHaveBeenCalledTimes(1);
   });
 });

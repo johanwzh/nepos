@@ -391,3 +391,21 @@ describe('fare products use calendars too (review 49)', () => {
     expect(rows().find((r) => r.textContent?.includes('Gammel'))?.querySelector('.lv-c-status')?.textContent).toContain('Ikke i bruk');
   });
 });
+
+describe('the status bar follows the calendar shown while it is typed in (click test 52 E-11, backlog 153)', () => {
+  const bar = () => document.getElementById('sb-save')?.textContent ?? '';
+  const typeName = (/** @type {string} */ v) => { const i = /** @type {HTMLInputElement} */ (other().querySelector('.ce-name')); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); };
+  beforeEach(() => { app.calendars = [{ id: 'c1', name: 'Vinter', ranges: [['20261201', '20261231']] }]; showInEditor('calendar', 'c1'); });
+  it('a name typed: "Ulagrede endringer" at once, not "Lagret"', () => {
+    expect(bar()).toBe('Lagret');
+    typeName('Vinter 2027');
+    expect(bar()).toBe('Ulagrede endringer');
+  });
+  it('a day clicked: unsaved too; saving puts "Lagret" back', async () => {
+    toggle('20261215');
+    expect(bar()).toBe('Ulagrede endringer');
+    /** @type {HTMLButtonElement} */ (q('.ce-save')).click();
+    await vi.waitFor(() => expect(app.calendarDrafts.size).toBe(0));
+    expect(bar()).toBe('Lagret');
+  });
+});

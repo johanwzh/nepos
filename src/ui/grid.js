@@ -2258,7 +2258,11 @@ function onPaste(e) {
   const block = textBlock(text).map((row) => row.map((v) => { const s = v.trim(); return s ? (parseCellInput(s) ?? false) : ''; }));
   let cols = 0, usedRows = 0, usedCols = 0;
   block.forEach((row, dr) => { cols = Math.max(cols, row.length); row.forEach((p, dc) => { if (p) { usedRows = dr + 1; usedCols = Math.max(usedCols, dc + 1); } }); });
-  if (!usedRows && !block.some((row) => row.includes(''))) return; // nothing that reads as a time
+  if (!usedRows && !block.some((row) => row.includes(''))) { // nothing reads as a time: nothing changes, and one message says how many cells were left out (click test 41)
+    const notTimes = block.flat().filter((p) => p === false).length;
+    if (notTimes) showMessage(t('pasteSkipped', notTimes));
+    return;
+  }
   let skipped = 0;
   const done = pasteBlock({ rows: block.length, cols, usedRows, usedCols }, (r, c, sr, sc) => {
     const p = block[sr][sc];

@@ -77,7 +77,7 @@ function groups() {
 }
 
 
-/** The project the list was last drawn for: another one clears the search, the finders and the selection (review 53, E-18). @type {any} */
+/** The project (folder) the list was last drawn for: another one clears the search, the finders and the selection (review 53, E-18). @type {any} */
 let drawnFor;
 
 /** Draw the list when its tab is shown. */
@@ -86,9 +86,10 @@ export function renderLists() {
   if (!el || !view) return;
   el.hidden = !app.meta;
   if (el.hidden || currentPage() !== 'lists') return;
-  const anotherProject = drawnFor !== undefined && app.fs !== drawnFor;
+  const project = app.projectKey ?? app.fs;
+  const anotherProject = drawnFor !== undefined && project !== drawnFor;
   if (anotherProject) clearListFilters();
-  drawnFor = app.fs;
+  drawnFor = project;
   view.render();
   if (anotherProject) view.refreshFinders();
 }

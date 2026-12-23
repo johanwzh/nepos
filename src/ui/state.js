@@ -6,6 +6,8 @@ export const app = {
   fs: null,
   /** @type {any} the folder handle, when opened from disk */
   handle: null,
+  /** @type {object | null} one token per project folder: opening the same folder again keeps it, another folder gets a new one (what must not follow into another project asks this, not `fs`, which is new at every opening) */
+  projectKey: null,
   /** @type {any} remembered handle from last session, offered as "Reopen" */
   lastHandle: null,
   /** @type {{ formatVersion: number, name: string, codespace: string, orgExportMode?: string, speedLimits?: Record<string, number> } | null} */

@@ -904,6 +904,14 @@ details.n2-group > summary { cursor: pointer; list-style: none; }
 details.n2-group > summary::-webkit-details-marker { display: none; }
 details.n2-group > summary::before { content: '▸'; margin-right: 6px; color: var(--text-m); }
 details.n2-group[open] > summary::before { content: '▾'; }
+/* The summary is an .n2-issue (a two-column grid: icon, text), and its arrow and its count are two more cells: without columns
+   of their own the arrow took the icon's column and the line's name was squeezed into a 16 px track. Arrow · icon · place above
+   text · count (trial 2026-12-23). */
+details.n2-group > summary.n2-issue { grid-template-columns: 14px 16px minmax(0, 1fr) auto; }
+details.n2-group > summary::before { grid-column: 1; grid-row: 1 / span 2; margin-right: 0; }
+details.n2-group > summary > .n2-issue-ico { grid-column: 2; }
+details.n2-group > summary > .n2-issue-where, details.n2-group > summary > .n2-issue-text { grid-column: 3; min-width: 0; }
+details.n2-group > summary > .n2-group-count { grid-column: 4; grid-row: 1 / span 2; margin-left: 8px; }
 details.n2-group > div.n2-issue { margin-left: 22px; opacity: .9; }
 .n2-group-count { margin-left: 8px; font-weight: 600; color: var(--text-m); }
 

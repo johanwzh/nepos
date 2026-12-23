@@ -1,6 +1,9 @@
 // Opening, creating and reopening projects, and the empty-state placeholder.
 import { app } from './state.js';
-import { $, onRefresh, refreshAll, showMessage, runAction, beforeLeave, applyTheme, setPage } from './shell.js';
+import { $, onRefresh, refreshAll, showMessage, runAction, beforeLeave, addLeaveGuard, applyTheme, setPage } from './shell.js';
+import { setTool, toolMayLeave } from './power-tools.js';
+import { mareyOn, toggleMarey } from './marey-view.js';
+import { fareViewOn, toggleFareView, discardFareViewEdits } from './fare-view.js';
 import { t } from '../i18n/strings.js';
 import { createHandleFs } from '../project/fs.js';
 import { hasFolderAccess } from '../project/folder-access.js';
@@ -14,7 +17,7 @@ import { writeRoute } from '../project/routes.js';
 import { writeBrandings } from '../project/brandings-store.js';
 import { writeOrgs } from '../project/orgs-store.js';
 import { writeProjectCodespace } from '../project/meta.js';
-import { loadRecentFolders, rememberFolder, forgetFolder, keepRecentFolders } from './recent-folders.js';
+import { loadRecentFolders, rememberFolder, forgetFolder, keepRecentFolders, sameFolder } from './recent-folders.js';
 
 /** @type {() => Promise<void>} the menu reloads its list */
 let onRecentChanged = async () => {};
@@ -27,11 +30,46 @@ import { loadProjectQuays } from './quays.js';
 import { syncProjectCopy } from './org-register.js';
 import { openFailureMessage, createFailureMessage, issueMessage, summaryMessage, fileNameMessage } from './messages.js';
 import { readAllLinks } from '../project/links-store.js';
+import { lineLabel } from './line-info.js';
+
+/**
+ * Routing and Hubs hold work that leaving loses (a proposal, a routing whose file write failed). Every way out of the project
+ * (close, open, recent, new, copy, rename, codespace) asks the tool's own question first, as leaving the tool does (click test 117).
+ * An export leaves nothing, and what is not saved is not exported: it asks nothing. @param {string} [reason]
+ */
+const toolLeaveGuard = async (reason) => reason === 'export' || toolMayLeave();
+
+/**
+ * The views of the project that goes away: nothing of it may stay on screen. The question was asked by beforeLeave, so Routing
+ * and Hubs close without asking again; the Fares view's typed prices were saved or counted there (a project leaves only after
+ * 'Save all' or a Cancel), so what is left of them is dropped with the view.
+ */
+function closeViews() {
+  setTool('', true);
+  if (mareyOn()) toggleMarey();
+  if (fareViewOn()) { discardFareViewEdits(); toggleFareView(); }
+}
 
 /** Notes to show in the next project check (settings reset, format upgraded). @type {string[]} */
 let pendingNotes = [];
 
 const supported = () => hasFolderAccess();
+
+/** The project folder opened last, and its token (`app.projectKey`); it outlives a close, so closing and opening the same folder is the same project. @type {{ fs: any, handle: any, key: object } | null} */
+let lastOpened = null;
+
+/**
+ * The token of the project folder being opened: the last one's when it is the same folder (told apart by the browser's own
+ * comparison, never by the name: two folders may both be called "Rutedata"), else a new one (click test 88, backlog 153).
+ * @param {any} fs @param {any} handle
+ */
+async function projectKeyFor(fs, handle) {
+  const last = lastOpened;
+  const same = !!last && (last.fs === fs || (!!handle && !!last.handle && (await sameFolder(last.handle, handle))));
+  const key = same && last ? last.key : {};
+  lastOpened = { fs, handle, key };
+  return key;
+}
 
 /**
  * Load a project folder into the app.
@@ -41,9 +79,11 @@ const supported = () => hasFolderAccess();
  */
 export async function openFs(fs, { handle = null, sample = false, landing = false } = {}) {
   let result, lineLinks, fileNameProblems;
+  /** @type {{ code: string, backup: string }[]} links files that could not be read: moved to the backups, said in the project check */
+  const brokenLinks = [];
   try {
     result = await openProject(fs);
-    if (result.ok) { lineLinks = await readAllLinks(fs); fileNameProblems = await findFileNameProblems(fs); }
+    if (result.ok) { lineLinks = await readAllLinks(fs, { onBroken: (b) => brokenLinks.push(b) }); fileNameProblems = await findFileNameProblems(fs); }
   } catch (e) {
     showMessage(t('open:error', /** @type {Error} */ (e).message));
     return false;
@@ -52,8 +92,10 @@ export async function openFs(fs, { handle = null, sample = false, landing = fals
     showMessage(openFailureMessage(result));
     return false;
   }
+  const projectKey = await projectKeyFor(fs, handle);
+  closeViews(); // the old project's Routing, Visual and Fares views go with it: nothing of them may write into the new one
   Object.assign(app, {
-    fs, handle, sampleMode: sample,
+    fs, handle, projectKey, sampleMode: sample,
     meta: result.meta, settings: result.settings,
     orgs: result.orgs, orgsError: result.orgsError,
     brandings: result.brandings, brandingsError: result.brandingsError,
@@ -67,6 +109,7 @@ export async function openFs(fs, { handle = null, sample = false, landing = fals
   pendingNotes = [];
   if (result.settingsRecovered) pendingNotes.push(t('settingsRecovered'));
   if (result.migrated) pendingNotes.push(t('migrated'));
+  for (const b of brokenLinks) pendingNotes.push(t('linksBroken', lineLabel(b.code), b.backup)); // the line opens without routes: the user is told (click test 40)
   if (handle) {
     await rememberFolder(handle);
     await onRecentChanged();
@@ -157,18 +200,18 @@ async function hasPermission(handle, ask) {
   return ask && (await handle.requestPermission(opts)) === 'granted';
 }
 
-/** @param {any} handle */
-async function openHandle(handle) {
-  return openRecent(handle);
-}
-
 /**
- * Open a remembered folder ("Åpne nylig", "Reopen"). A refused permission keeps the current
+ * Open a remembered folder ("Åpne nylig", "Reopen"). Asks first what would be lost; a refused permission keeps the current
  * project and says so.
  * @param {any} handle
  */
 export async function openRecent(handle) {
   if (!(await beforeLeave())) return false;
+  return openAsked(handle);
+}
+
+/** The rest of openRecent, for a caller that has asked already (Open project asks before its picker: once, not again after it). @param {any} handle */
+async function openAsked(handle) {
   let granted = false;
   try { granted = await hasPermission(handle, true); } catch { granted = false; }
   // A folder that was moved or deleted still has a handle; reading it fails.
@@ -190,7 +233,7 @@ export async function pickAndOpen() {
   if (!(await beforeLeave())) return;
   try {
     const handle = await /** @type {any} */ (window).showDirectoryPicker({ mode: 'readwrite', id: 'nepos-project' });
-    await openHandle(handle);
+    await openAsked(handle);
   } catch (e) {
     if (/** @type {Error} */ (e).name !== 'AbortError') showMessage(t('open:error', /** @type {Error} */ (e).message));
   }
@@ -199,6 +242,7 @@ export async function pickAndOpen() {
 /** Close the open project (after the unsaved-changes check). */
 export async function closeProject() {
   if (!app.meta || !(await beforeLeave())) return;
+  closeViews();
   setPage('edit'); // without a project the tabs are locked: back to the start screen
   Object.assign(app, { fs: null, handle: null, meta: null, routes: [], orgs: [], orgsError: null, brandings: [], brandingsError: null, labels: [], labelsError: null, vehicles: [], vehiclesError: null, groups: [], groupsError: null, fares: { categories: [], products: [] }, faresError: null, networks: new Map(), networksError: null, exports: {}, lineLinks: new Map(),
     calendars: [], calendarsError: null, activeRoute: null, routeState: null, dirty: false, drafts: new Map(), calendarDrafts: new Map(), calendarSelected: null, editorKind: 'line', fareDrafts: new Map(), fareSelected: null, resourceDrafts: new Map(), resourceSelected: null, networkDrafts: new Map(), networkSelected: null, fileNameProblems: [], sampleMode: false });
@@ -306,7 +350,7 @@ export function renderPlaceholder() {
   if (!app.meta) {
     $('grid-ph-h').textContent = 'Nepos';
     $('grid-ph-s').textContent = t('noProjectOpen');
-    if (app.lastHandle) actions.appendChild(button(t('reopen', app.lastHandle.name), () => openHandle(app.lastHandle), true));
+    if (app.lastHandle) actions.appendChild(button(t('reopen', app.lastHandle.name), () => openRecent(app.lastHandle), true));
     actions.appendChild(button(t('openProject'), pickAndOpen, !app.lastHandle));
     actions.appendChild(button(t('newProject'), openNewDialog));
     return;
@@ -360,6 +404,7 @@ async function applyCodespace() {
 }
 
 export async function initProjectUi({ restoreLast = true } = {}) {
+  addLeaveGuard(toolLeaveGuard); // before the first await: a test or the app may close a project at once
   $('cs-ok').addEventListener('click', () => { void applyCodespace(); });
   $('cs-cancel').addEventListener('click', () => $('cs-dlg').close());
   $('cs-new').addEventListener('keydown', (/** @type {KeyboardEvent} */ e) => { if (e.key === 'Enter') { e.preventDefault(); void applyCodespace(); } });
