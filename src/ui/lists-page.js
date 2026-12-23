@@ -87,7 +87,7 @@ export function renderLists() {
   el.hidden = !app.meta;
   if (el.hidden || currentPage() !== 'lists') return;
   const anotherProject = drawnFor !== undefined && app.fs !== drawnFor;
-  if (anotherProject) { clearListFilters(); app.linesFilterCal = null; }
+  if (anotherProject) clearListFilters();
   drawnFor = app.fs;
   view.render();
   if (anotherProject) view.refreshFinders();
@@ -102,10 +102,9 @@ export const listSelected = (kind) => (view ? view.selectedOf(kind) : []);
 
 /**
  * Open the Lists tab at a group: it becomes the current one, unfolded and scrolled to.
- * @param {string} kind a navigator ItemKind @param {{ filter?: { calendar?: string | null } }} [opts]
+ * @param {string} kind a navigator ItemKind
  */
-export function openList(kind, opts = {}) {
-  if (opts.filter && 'calendar' in opts.filter) app.linesFilterCal = opts.filter.calendar ?? null;
+export function openList(kind) {
   setPage('lists');
   if (!view) return;
   view.focusGroup(kind);

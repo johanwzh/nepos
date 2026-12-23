@@ -21,7 +21,6 @@ import { sourceField, vehicleBody, idRow } from './vehicle-form.js';
 import { modeLabel } from '../i18n/modes.js';
 import { getLang } from '../i18n/strings.js';
 import { refreshRegister } from './org-register.js';
-import { tableSetOperatorIds } from '../core/set-own.js';
 import { liveLineUse } from './line-use.js';
 
 /**

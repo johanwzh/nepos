@@ -45,9 +45,3 @@ export function s(tag, props, ...children) {
   return el;
 }
 
-/** Replace a container's contents. */
-export function mount(container, ...children) {
-  container.replaceChildren();
-  appendChildren(container, children);
-  return container;
-}

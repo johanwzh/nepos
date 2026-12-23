@@ -40,23 +40,11 @@ dialog.n2-dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
 .n2-badge.outdated { border-color: #b07a00; color: #b07a00; }
 .n2-badge.damaged { border-color: var(--g-dec-c); color: var(--g-dec-c); }
 
-.route-item .n2-route-mark { float: right; font-size: 11px; margin-left: 4px; }
-.route-item .n2-route-mark.outdated { color: #b07a00; }
-.route-item .n2-route-mark.damaged { color: var(--g-dec-c); }
-
 .n2-banner { background: var(--accent-bg); color: var(--text); font-size: 11px; padding: 3px 10px; border-bottom: 1px solid var(--border-lt); }
 .n2-ph-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; justify-content: center; }
 .n2-route-info { max-width: 640px; text-align: left; margin-top: 12px; font-size: 12px; }
 .n2-route-info ul { margin: 6px 0 0 18px; padding: 0; color: var(--text-m); }
 
-.asset-row.invalid .asset-id-in { border-color: var(--g-dec-c); }
-.asset-id-in {
-  width: 220px; height: 24px; padding: 0 6px; border: 1px solid var(--border); border-radius: 3px;
-  background: var(--bg-raised); color: var(--text); font: inherit; font-size: 12px; font-family: monospace;
-}
-.asset-role { width: 80px; color: var(--text-m); font-size: 11px; }
-.asset-msg { color: var(--g-dec-c); font-size: 11px; margin: -2px 0 6px 2px; }
-.assets-hint { color: var(--text-m); font-size: 11px; margin: 0 0 10px; }
 .assets-status { font-size: 11px; margin-top: 8px; color: var(--text-m); }
 .assets-status.bad { color: var(--g-dec-c); }
 
@@ -69,8 +57,6 @@ dialog.n2-dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
 
 #grid-status.n2-readonly { cursor: pointer; }
 #edit-footer .n2-readonly-note { color: var(--g-dec-c); font-size: 11px; }
-.ef-org-chip.n2-missing .ef-org-name { color: var(--g-dec-c); }
-.ef-org-role { font-size: 10px; color: var(--text-m); margin: 0 4px; }
 
 /* A Quay NSR does not know yet (spec §7.2): allowed, but worth a second look. */
 .g-td-name.n2-quay-notseen { font-style: italic; text-decoration: underline dotted; }
@@ -102,22 +88,7 @@ dialog.n2-dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
 .map-layers button.on { background: var(--accent); color: var(--accent-text, #fff); border-color: var(--accent); }
 
 /* Search window (spec §7.1): search and results beside a large map */
-.n2-ws-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--border); }
-.n2-ws-body { flex: 1; display: flex; min-height: 0; }
-.n2-ws-left { width: 380px; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-right: 1px solid var(--border); min-height: 0; }
-.n2-ws-left input[type="text"] { width: 100%; padding: 6px 8px; font-size: 13px; }
-.n2-ws-status { font-size: 11px; color: var(--text-m); min-height: 14px; }
-.n2-ws-list { flex: 1; overflow: auto; }
-.n2-ws-row { padding: 6px 8px; border-bottom: 1px solid var(--border-lt); cursor: pointer; }
-.n2-ws-row:hover { background: var(--bg-page); }
-.n2-ws-row small { display: block; color: var(--text-m); font-size: 11px; }
-.n2-ws-row .n2-ws-warn { color: var(--g-dec-c); }
-.n2-ws-back { padding: 6px 8px; cursor: pointer; color: var(--accent); }
-.n2-ws-place { padding: 6px 8px; font-weight: 600; }
-.n2-ws-map { flex: 1; position: relative; }
-.n2-ws .n2-check[hidden] { display: none; }
 
-.ef-orgs { display: flex; align-items: center; gap: 8px; }
 .org-pick { position: relative; }
 .org-pick-btn { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .org-pick.invalid .org-pick-btn { border-color: var(--g-dec-c); color: var(--g-dec-c); }
@@ -137,24 +108,13 @@ dialog.n2-dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
 .org-status { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
 .org-status.bad { color: var(--g-dec-c); }
 .org-missing-note { color: var(--text-m); font-size: 12px; }
-.org-row { border-top: 1px solid var(--border-lt); padding: 6px 0; }
-.org-row-head { display: flex; gap: 12px; align-items: baseline; cursor: pointer; }
-.org-num, .org-used { color: var(--text-m); font-size: 12px; }
+
 .org-mark { font-size: 11px; color: var(--text-m); border: 1px solid var(--border); padding: 0 4px; }
 .org-mark.bad { color: var(--g-dec-c); border-color: var(--g-dec-c); }
-.org-role-line { display: flex; gap: 8px; align-items: center; margin: 4px 0 0 12px; }
-.org-role { width: 70px; font-size: 12px; }
-.org-alias-in { width: 240px; }
-.org-alias-in.invalid { border-color: var(--g-dec-c); }
+
 .org-alias-msg { color: var(--g-dec-c); font-size: 12px; }
-.org-details { margin: 4px 0 0 12px; font-size: 12px; color: var(--text-m); }
-.assets-subtitle { font-weight: 600; margin-top: 12px; }
 
 .mode-icon { width: 1em; height: 1em; vertical-align: -0.125em; }
-
-.brand-row { display: flex; gap: 6px; margin: 4px 0; }
-.brand-in { flex: 1; min-width: 0; }
-.brand-in.invalid { border-color: var(--g-dec-c); }
 
 /* Line header (plan 4b): Part A on the left, the period controls (Part B) on the right */
 #route-hdr { display: flex; gap: 16px; align-items: flex-start; height: auto; flex-wrap: nowrap; }
@@ -169,12 +129,12 @@ dialog.n2-dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
 .rh-public { font-size: 28px; font-weight: 600; width: 6em; border: none; background: transparent; color: var(--text); }
 .rh-public::placeholder { color: transparent; }
 .rh-public:hover::placeholder, .rh-public:focus::placeholder { color: var(--text-f); }
-.rh-private-l { margin-left: auto; font-size: 11px; color: var(--text-f); }
+
 .rh-private { width: 7em; font-size: 11px; background: var(--bg-panel); color: var(--text); border: 1px solid var(--border-lt); border-radius: 3px; }
 .rh-branding { align-self: flex-start; border-radius: 999px; padding: 2px 10px; }
 .rh-branding.empty { color: var(--text-f); border-style: dashed; }
 .rh-orgs { display: flex; gap: 8px; align-items: center; border-top: 1px solid var(--border-lt); padding-top: 4px; }
-.rh-partb { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border-left: 1px solid var(--border-lt); padding-left: 12px; max-width: 50%; }
+
 .mode-menu { position: fixed; z-index: 60; display: flex; background: var(--bg-panel); border: 1px solid var(--border);
   box-shadow: 0 4px 16px rgba(0,0,0,.2); max-height: 70vh; color: var(--text); }
 .mode-col { overflow-y: auto; min-width: 180px; padding: 4px 0; }
@@ -184,7 +144,6 @@ dialog.n2-dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
 .mode-sub.current { font-weight: 600; }
 
 .rl-top { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--accent); line-height: 1.4; }
-.rl-name { font-size: 12px; color: var(--text); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Table sets and calendars (plan 4c) */
 .ts-tabs { display: flex; gap: 2px; align-items: flex-end; padding: 4px 8px 0; border-bottom: 1px solid var(--border-lt); background: var(--bg-raised); }
@@ -193,17 +152,6 @@ dialog.n2-dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
 .ts-tab.active { background: var(--bg-panel); color: var(--text); font-weight: 600; }
 .ts-del, .ts-add { border: none; background: transparent; color: var(--text-m); cursor: pointer; }
 .ts-add { padding: 4px 10px; font-size: 14px; }
-.per-cals { gap: 4px; flex-wrap: wrap; }
-.per-cal { border: 1px solid var(--border); border-radius: 999px; padding: 0 4px 0 8px; font-size: 11px; display: inline-flex; align-items: center; gap: 2px; }
-.per-cal.n2-missing { border-color: var(--g-dec-c); color: var(--g-dec-c); }
-.per-cal-x { border: none; background: transparent; color: var(--text-m); cursor: pointer; padding: 0 2px; }
-.cal-row { border-top: 1px solid var(--border-lt); padding: 6px 0; }
-.cal-head { display: flex; gap: 8px; align-items: center; }
-.cal-name { flex: 1; max-width: 320px; }
-.cal-name.invalid { border-color: var(--g-dec-c); }
-.cal-days { color: var(--text-m); font-size: 12px; }
-.cal-range { display: flex; gap: 6px; align-items: center; margin: 2px 0 0 12px; }
-.cal-range-add { margin: 4px 0 0 12px; }
 
 /* Calendar year view (plan 4d) */
 .yv { display: grid; grid-template-columns: repeat(3, minmax(220px, 1fr)); gap: 16px; user-select: none; }
@@ -219,17 +167,9 @@ dialog.n2-dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
 .yv-day.pending { outline: 2px solid var(--accent); }
 .yv-hol { font-size: 10px; color: var(--text-m); padding: 2px 6px; }
 
-.cal-page { display: flex; gap: 16px; align-items: flex-start; }
-.cal-list { width: 220px; flex-shrink: 0; }
-.cal-item { padding: 4px 8px; cursor: pointer; border-radius: 4px; display: flex; justify-content: space-between; gap: 6px; }
-.cal-item.active { background: var(--accent-bg); font-weight: 600; }
-.cal-editor { flex: 1; min-width: 0; }
 .cal-toolbar { display: flex; gap: 8px; align-items: center; margin: 6px 0 10px; }
-.cal-year { min-width: 3em; text-align: center; }
-.yv-day.on.sun, .yv-day.on.hol { color: #b00000; }
 
-.rh-save-state { border: none; background: transparent; color: var(--text-m); cursor: pointer; font-size: 12px; }
-.rh-save-state.unsaved { color: var(--accent); font-weight: 600; }
+.yv-day.on.sun, .yv-day.on.hol { color: #b00000; }
 
 /* Menu bar (plan 4e) */
 #menubar { display: flex; gap: 2px; align-items: center; }
@@ -245,58 +185,27 @@ dialog.n2-dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
 .mb-sep { height: 1px; background: var(--border-lt); margin: 4px 0; }
 
 /* Line flags in the header (plan 4f) */
-.rh-flags { display: flex; gap: 12px; font-size: 12px; }
+
 .n2-issue-live { color: var(--text-f); font-size: 12px; margin-bottom: 6px; }
 
 /* Lines pane, mini view (plan 4f) */
-.rl-warn { margin-left: auto; font-size: 11px; color: var(--warn, #b26a00); }
-.rl-warn.has-errors { color: var(--danger, #c62828); }
+
 .route-item.rl-not-exported .rl-code { opacity: .55; text-decoration: line-through; }
 
 /* Lines pane, maxi view (plan 4f) */
 .line-table { position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--bg-panel); color: var(--text);
   box-shadow: 4px 0 16px rgba(0,0,0,.25); }
 .line-table[hidden] { display: none; }
-.lt-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--border-lt); }
-.lt-bar input[type=search] { flex: 0 1 280px; height: 26px; padding: 0 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-raised); color: var(--text); font: inherit; }
-.lt-bar select { height: 26px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-raised); color: var(--text); font: inherit; font-size: 12px; }
-.lt-spacer { flex: 1; }
+
 .lt-orgs { display: inline-flex; gap: 6px; }
-#lt-count { font-size: 12px; color: var(--text-f); min-width: 60px; }
-.lt-scroll { flex: 1; overflow: auto; }
-.lt-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.lt-table th { position: sticky; top: 0; background: var(--bg-panel); text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); cursor: pointer; user-select: none; white-space: nowrap; }
-.lt-table th.sorted[data-dir="1"]::after { content: ' ▲'; font-size: 9px; }
-.lt-table th.sorted[data-dir="-1"]::after { content: ' ▼'; font-size: 9px; }
-.lt-table td { padding: 4px 8px; border-bottom: 1px solid var(--border-lt); white-space: nowrap; }
-.lt-table tr[data-code] { cursor: default; }
-.lt-table tr[data-code]:hover { background: var(--bg-raised); }
-.lt-table tr.selected { background: var(--accent-bg); }
-.lt-table tr.active .lt-name { font-weight: 600; }
-.lt-table .mode-icon { width: 18px; height: 18px; vertical-align: middle; }
-.lt-status.has-errors { color: var(--danger, #c62828); }
-.lt-empty { color: var(--text-f); font-style: italic; }
 
 /* Stop picking in the map pane (plan 4g) */
 #panel-map { display: flex; flex-direction: column; }
 #panel-map #map-inner { flex: 1 1 40%; min-height: 240px; }
 .sp { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-bottom: 1px solid var(--border-lt); max-height: 60%; min-height: 0; overflow: hidden; font-size: 12px; flex: 0 1 auto; }
-.sp-head { order: 1; } #sp-q { order: 2; } .sp-mode { order: 3; } .sp-status { order: 4; } .sp-card { order: 5; } .sp-list { order: 6; } #sp-clear { order: 7; }
+      #sp-clear { order: 7; }
 .sp[hidden] { display: none; }
-.sp-head { font-weight: 600; }
-#sp-q { height: 26px; padding: 0 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-raised); color: var(--text); font: inherit; }
-.sp-mode { display: flex; margin: 0; }
-.sp-status { color: var(--text-f); }
-.sp-status:empty { display: none; }
-.sp-list { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-.sp-row { padding: 4px 6px; cursor: pointer; border-radius: 3px; }
-.sp-row:hover, .sp-row.on { background: var(--accent-bg); }
-.sp-row.kb { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--accent-bg); }
-.sp-row small, .sp-place small { display: block; color: var(--text-f); }
-.sp-place { padding: 4px 6px; font-weight: 600; }
-.sp-card { border: 1px dashed var(--accent); border-radius: 4px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; }
-.sp-card[hidden] { display: none; }
-.sp-card button { align-self: flex-start; }
+
 #sp-clear { align-self: flex-start; }
 
 /* Map symbols while picking (stop picking spec §5): stop places round with the mode icon, Quays
@@ -339,7 +248,7 @@ dialog.n2-dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
 }
 :where(#page-lists, #page-export, #page-fares, #edit-other, .n2-dialog, .line-table, .sp) :where(button):hover:not(:disabled) { background: var(--accent-bg); }
 :where(#page-lists, #page-export, #page-fares, #edit-other, .n2-dialog, .line-table, .sp) :where(button):disabled { opacity: .5; cursor: default; }
-.brand-add { margin-top: 8px; }
+
 .n2-field { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
 /* Dialog fields read as live, not disabled: the label and its control in the normal text colour */
 .n2-dialog label.n2-field, .n2-dialog label.n2-check { color: var(--text); }
@@ -349,9 +258,7 @@ dialog.n2-dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
 .n2-org-mode .n2-check { display: flex; margin: 4px 0; }
 .n2-org-mode-help { display: block; color: var(--text-m); font-size: 11px; margin-top: 4px; }
 
-.rh-add-per { width: auto; padding: 0 8px; font-size: 12px; }
 .n2-dlg-help { color: var(--text-m); font-size: 12px; max-width: 420px; }
-.lt-table td.lt-flag { text-align: center; }
 
 /* ── Polish after the user test (2026-10-15): chips, one type scale on the resource pages, the
    problem list on the Export page. ─────────────────────────────────────────────────────────── */
@@ -369,28 +276,13 @@ dialog.n2-dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
 .rh-branding { height: 28px; font-size: 13px; }
 
 /* Resource pages */
-.assets-body { font-size: 13px; line-height: 1.45; }
-.assets-hint { font-size: 12px; }
-.assets-subtitle { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-m); margin: 18px 0 4px; }
+
 .org-status { font-size: 13px; }
 .org-missing-note { font-size: 12px; margin: 0 0 6px; }
-.org-row { padding: 10px 0; }
-.org-row-head { align-items: baseline; gap: 10px; }
-.org-row-head b { font-size: 14px; font-weight: 600; }
-.org-num, .org-used { font-size: 12px; }
-.org-role-line { margin: 6px 0 0 0; gap: 10px; }
-.org-role { width: 80px; font-size: 12px; color: var(--text-m); }
-.org-alias-label { font-size: 12px; color: var(--text-m); }
-.org-alias-in { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+
 .org-mark { font-size: 11px; border: none; border-radius: 999px; padding: 2px 8px; background: var(--bg-raised); }
 .org-mark.bad { color: var(--g-dec-c); background: color-mix(in srgb, var(--g-dec-c) 10%, transparent); }
-.org-details { font-size: 12px; }
-.brand-row { gap: 8px; margin: 6px 0; }
-.cal-list { border: 1px solid var(--border-lt); border-radius: 6px; padding: 4px; }
-.cal-item { padding: 6px 8px; align-items: baseline; }
-.cal-item .cal-days { font-size: 11px; }
-.cal-list > button { margin: 6px 4px 2px; }
-.cal-editor > .assets-hint { margin-top: 8px; font-size: 13px; }
+
 .cal-toolbar { flex-wrap: wrap; }
 
 /* Export page: a problem is icon · where · text, the place as a quiet tag above the text */
@@ -403,18 +295,9 @@ dialog.n2-dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
 /* Pages and panels (2026-10-16): the map left of the timetable, the lines right of it; the line
    table is its own page; Alt+1 is a toggle for the map. */
 .line-table { box-shadow: none; }
-#tabbar .tab-toggle { margin-right: 6px; }
-#tabbar .tab-toggle.on { color: var(--accent); }
-#tabbar .tab-toggle.on .fk { color: var(--accent); }
-.rh-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.rh-meta .rh-branding { align-self: auto; }
+
 /* One row for branding, authority and operator: the chips shrink (with …) rather than wrap. */
-.rh-meta { flex-wrap: nowrap; min-width: 0; }
-.rh-meta #rh-orgs { flex-wrap: nowrap; min-width: 0; flex: 0 1 auto; }
-.rh-meta .rh-branding { flex: 0 0 auto; }
-.rh-meta .org-pick { min-width: 0; flex: 0 1 auto; }
-.rh-meta .org-pick-btn { max-width: 100%; min-width: 0; }
-.rh-partb { max-width: 42%; }
+
 /* The map stacks its own layers and controls. Keep that inside the map, so menus,
    pickers and pop-ups always draw above it. */
 #map-inner { position: relative; isolation: isolate; z-index: 0; }
@@ -479,9 +362,8 @@ dialog.n2-dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
 .tl-months { position: relative; height: 13px; font-size: 9px; color: var(--text-f); }
 .tl-month { position: absolute; top: 1px; padding-left: 2px; border-left: 1px solid var(--border); line-height: 11px; }
 .tl-now-label { position: absolute; top: 1px; transform: translateX(-50%); color: var(--accent); font-weight: 600; background: var(--bg-panel); padding: 0 2px; }
-.tl-legend { font-size: 10px; color: var(--text-m); display: flex; gap: 4px; align-items: center; margin-top: 1px; }
-.tl-key { display: inline-block; width: 10px; height: 8px; border-radius: 2px; margin-left: 6px; }
-.tl-key.column { background: var(--cal-valid); } .tl-key.removed { background: var(--cal-removed); }
+
+ 
 /* The public code field is as wide as its text, so the private code sits right beside it. */
 #route-hdr .rh-public { field-sizing: content; width: auto; min-width: 2ch; max-width: 10em; padding: 0 4px; }
 
@@ -524,33 +406,30 @@ dialog.n2-dialog { margin: auto; max-width: min(720px, calc(100vw - 48px)); }
 .yv-day.past.on { opacity: .6; }
 
 /* Kalendere: the list, and the editor with its switcher (calendars page spec) */
-.calendars-body { position: absolute; inset: 0; overflow: auto; padding: 0; display: flex; flex-direction: column; }
-.calendars-body > .lt-bar { flex: none; }
-.cl-table tbody tr { cursor: pointer; }
+
 .cl-editor { display: flex; flex: 1; min-height: 0; }
 .ce-switch { width: 190px; flex: none; border-right: 1px solid var(--border-lt); padding: 8px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
-.ce-back { margin-bottom: 8px; align-self: flex-start; }
+
 .ce-item { padding: 6px 8px; border-radius: 4px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ce-item:hover { background: var(--bg-raised); }
 .ce-item.active { background: var(--accent-bg); font-weight: 600; }
 .ce-add { margin-top: 8px; align-self: flex-start; }
 .ce-main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 12px 16px 0; overflow: auto; }
 .ce-head { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
-:is(#calendars-body, #edit-other) .ce-name { font-size: 16px; font-weight: 600; height: 32px; min-width: 240px; }
+#edit-other .ce-name { font-size: 16px; font-weight: 600; height: 32px; min-width: 240px; }
 .ce-name.invalid { border-color: var(--g-dec-c); }
 .ce-span { font-size: 18px; color: var(--text-m); font-variant-numeric: tabular-nums; }
 .ce-gap { flex: 1; }
 .ce-foot { position: sticky; bottom: 0; display: flex; align-items: center; gap: 6px; padding: 8px 0; margin-top: 8px; background: var(--bg-panel); border-top: 1px solid var(--border-lt); }
 .ce-foot .ef-spacer { flex: 1; }
-:is(#calendars-body, #edit-other) .ce-prev, :is(#calendars-body, #edit-other) .ce-next { min-width: 34px; font-size: 16px; line-height: 1; padding: 4px 8px; }
+#edit-other .ce-prev, #edit-other .ce-next { min-width: 34px; font-size: 16px; line-height: 1; padding: 4px 8px; }
 /* Kalendere: the editor's heading */
-:is(#calendars-body, #edit-other) .ce-name { font-size: 18px; font-weight: 600; height: 36px; padding: 0 10px; min-width: 260px; }
-:is(#calendars-body, #edit-other) .cal-toolbar button { height: 30px; }
-:is(#calendars-body, #edit-other) .ce-del { color: var(--g-dec-c); }
-:is(#calendars-body, #edit-other) .cl-new { height: 30px; }
+#edit-other .ce-name { font-size: 18px; font-weight: 600; height: 36px; padding: 0 10px; min-width: 260px; }
+#edit-other .cal-toolbar button { height: 30px; }
+#edit-other .ce-del { color: var(--g-dec-c); }
 
 /* The run of months is always three across, so ‹ › move it one row (three months) up or down */
-:is(#calendars-body, #edit-other) .yv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; }
+#edit-other .yv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; }
 /* Today: a ring, so it is clear where the greyed past ends */
 .yv-day.today { box-shadow: inset 0 0 0 2px var(--accent); border-radius: 50%; font-weight: 700; }
 /* The validity bar in the list pages */
@@ -561,25 +440,15 @@ dialog.n2-dialog { margin: auto; max-width: min(720px, calc(100vw - 48px)); }
 .vb-before { left: -8px; } .vb-after { right: -8px; }
 
 /* Lists: calendar chips, the filter chip */
-.lt-cals { white-space: normal; }
+
 .lt-calchip { display: inline-block; margin: 1px 4px 1px 0; padding: 1px 8px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
   background: var(--accent-bg); color: var(--text); font: inherit; font-size: 11px; cursor: pointer; }
 .lt-calchip:hover { border-color: var(--accent); }
-.lt-fchip { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 4px 0 10px; border-radius: 999px; background: var(--accent-bg);
-  border: 1px solid var(--accent); font-size: 12px; }
-.lt-fchip button { border: none; background: transparent; cursor: pointer; color: var(--text-m); font-size: 14px; padding: 0 4px; min-height: 0; }
 /* A disabled main button looks disabled too */
 .pop-btn.primary:disabled { opacity: .45; cursor: default; }
 /* "Brukes av" in the calendar list: a quiet link */
-.cl-used a { color: var(--accent); text-decoration: none; }
-.cl-used a:hover { text-decoration: underline; }
 
 /* Brandings: column headers over the fields */
-.brand-head { margin-bottom: 0; }
-.brand-h { flex: 1; min-width: 0; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-m); padding: 0 2px; }
-.brand-h-del { width: 32px; flex: none; }
-.brand-row { max-width: 720px; }
-.brand-del { width: 32px; flex: none; }
 
 /* ── The shared list frame (Linjer, Kalendere, Ressurser) ─────────────────────────────── */
 .lv { display: flex; height: 100%; min-height: 0; background: var(--bg-panel); color: var(--text); }
@@ -649,8 +518,8 @@ dialog.n2-dialog { margin: auto; max-width: min(720px, calc(100vw - 48px)); }
 .lt-orgs { display: flex; flex-direction: column; gap: 6px; }
 .lt-orgs .org-pick-btn { width: 100%; max-width: none; }
 #lists-root { position: absolute; inset: 0; }
-.cl-list-host { flex: 1; min-height: 0; }
-:is(#calendars-body, #edit-other) .ce-switch { border-right: none; border-left: 1px solid var(--border-lt); order: 2; }
+
+#edit-other .ce-switch { border-right: none; border-left: 1px solid var(--border-lt); order: 2; }
 /* The Lists tab: every group in one list, each with a navigator-style band (2.8 step 5) */
 #lists-root { display: flex; flex-direction: column; background: var(--bg-panel); color: var(--text); }
 #lists-root[hidden] { display: none; }
@@ -672,19 +541,12 @@ dialog.n2-dialog { margin: auto; max-width: min(720px, calc(100vw - 48px)); }
 .re-label { color: var(--text-m); font-size: 12px; }
 .re-static { color: var(--text-m); font-size: 12px; overflow-wrap: anywhere; }
 .re-facts { display: flex; flex-direction: column; gap: 6px; color: var(--text-m); }
-.re-role { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--border-lt); border-radius: 6px; max-width: 680px; }
-.re-role-h { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--text-m); }
+
 .re-note { color: var(--text-m); font-size: 12px; }
 .re-in.invalid, .re-alias.invalid { outline: 2px solid var(--g-dec-c); outline-offset: -1px; }
 .re-main .ce-foot { margin-top: auto; }
 .re-del { margin-right: auto; }
-.re-nav { width: 210px; flex: none; border-right: 1px solid var(--border-lt); padding: 8px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
-.re-back { margin-bottom: 8px; align-self: flex-start; border: none !important; background: transparent !important; color: var(--accent); padding: 4px 6px; }
-.re-item { padding: 6px 8px; border-radius: 4px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.re-item:hover { background: var(--bg-raised); }
-.re-item.active { background: var(--accent-bg); font-weight: 600; }
-.re-item.re-org { color: var(--text-m); }
-.re-item.re-org.active { color: var(--text); }
+
 /* Prosjektinnstillinger → Entur-tilkobling */
 #settings-dlg .set-section { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border-lt); font-size: 12px; }
 #settings-dlg .set-h { font-weight: 600; margin-bottom: 6px; }
@@ -695,9 +557,9 @@ dialog.n2-dialog { margin: auto; max-width: min(720px, calc(100vw - 48px)); }
 #settings-dlg .set-urls dd { margin: 0; font-family: ui-monospace, monospace; font-size: 11px; overflow-wrap: anywhere; }
 .re-alias-field { display: flex; align-items: center; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-raised); overflow: hidden; }
 .re-alias-prefix { padding: 0 2px 0 8px; color: var(--text-m); font-family: ui-monospace, monospace; font-size: 12px; white-space: nowrap; }
-:is(#page-assets, #edit-other) .re-alias-field .re-alias { border: none; background: transparent; flex: 1; min-width: 0; padding-left: 0; font-family: ui-monospace, monospace; font-size: 12px; }
+#edit-other .re-alias-field .re-alias { border: none; background: transparent; flex: 1; min-width: 0; padding-left: 0; font-family: ui-monospace, monospace; font-size: 12px; }
 .re-alias-field:has(.re-alias.invalid) { border-color: var(--g-dec-c); }
-:is(#page-assets, #edit-other) .re-alias.invalid { outline: none; }
+#edit-other .re-alias.invalid { outline: none; }
 /* The map pane tools */
 .map-tools { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--border-lt); flex-wrap: wrap; }
 /* The map pane: the stop at the top, search and map in the middle, tools at the bottom */
@@ -730,13 +592,11 @@ dialog.n2-dialog { margin: auto; max-width: min(720px, calc(100vw - 48px)); }
   border: 1px solid var(--border); background: var(--bg-raised); color: var(--text); cursor: pointer; text-decoration: none; }
 .sc-chip:hover { border-color: var(--accent); }
 .sc-chip.sc-nsr { border-color: color-mix(in srgb, var(--accent) 35%, transparent); background: var(--accent-bg); color: var(--accent); font-weight: 600; }
-.sp-row.sp-off { opacity: .45; cursor: not-allowed; }
+
 /* The search list: at most 7 stops tall (it scrolls), so the map keeps its room */
-#panel-map .sp-list { max-height: calc(7 * 41px); overflow-y: auto; }
+
 /* Under the map: the Quay viewed on the map, and what to do with it */
-.map-viewbar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--border-lt); flex-wrap: wrap; }
-.map-viewed { flex: 1; min-width: 120px; font-weight: 600; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.map-viewed.none { font-weight: 400; color: var(--text-m); font-style: italic; }
+
 /* The right-click menu on a Quay */
 .map-ctx { position: fixed; z-index: 1000; display: flex; flex-direction: column; min-width: 150px; padding: 4px; background: var(--bg-panel);
   border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,.2); }
@@ -766,7 +626,7 @@ dialog.n2-dialog { margin: auto; max-width: min(720px, calc(100vw - 48px)); }
 .sp-here { fill: none; stroke: var(--text); stroke-width: 2.5; pointer-events: none; }
 /* The line name: blank, outlined in red once the line is saved without one */
 #route-hdr .rh-name.missing { border: 1px solid var(--g-dec-c); border-radius: 4px; }
-.map-viewbar[hidden] { display: none; }
+
 /* Floating helper boxes over the grid (day codes, copy at an interval, notes, dates) */
 .float-box { position: fixed; z-index: 1100; background: var(--bg-panel); color: var(--text); border: 1px solid var(--border); border-radius: 8px;
   box-shadow: 0 8px 28px rgba(0,0,0,.22); min-width: 280px; font-size: 13px; }
@@ -785,10 +645,7 @@ dialog.n2-dialog { margin: auto; max-width: min(720px, calc(100vw - 48px)); }
 .dch-code { margin-top: 10px; height: 18px; font-weight: 600; }
 .dch-code.bad { color: var(--g-dec-c); font-weight: 400; }
 /* The mini-jog for shifting times, floating over the column */
-.nudge-box { position: fixed; z-index: 1100; display: flex; align-items: center; gap: 10px; padding: 6px 10px; background: var(--bg-panel); color: var(--text);
-  border: 1px solid var(--border); border-radius: 999px; box-shadow: 0 6px 20px rgba(0,0,0,.2); font-size: 12px; }
-.nudge-read { min-width: 52px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.nudge-hint { color: var(--text-m); font-size: 11px; }
+
 .jd { color: var(--text-m); display: inline-grid; place-items: center; line-height: 0; border-radius: 50%; flex: none; }
 .jd:focus { outline: 2px solid var(--accent-bg); outline-offset: 2px; }
 .jd-face { cursor: ns-resize; touch-action: none; display: block; }
@@ -825,8 +682,6 @@ td.has-dates { box-shadow: inset -3px 0 0 #3a9b5b; }
 .g-tn-cell { text-align: center; font-size: 12px; font-style: italic; color: var(--text-m); cursor: cell; }
 .g-tn-cell.tn-sel { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--accent-bg); }
 .g-tn-cell.tn-edit { outline: 2px solid var(--accent); outline-offset: -2px; color: var(--text); }
-.nudge-x { border: none; background: transparent; color: var(--text-m); cursor: pointer; font-size: 12px; padding: 2px 4px; }
-.nudge-x:hover { color: var(--text); }
 
 /* Destination columns (destination displays spec): narrow tinted columns after each trip column */
 #tbl { --dest-w: 64px; --dest-font: 7px; --dest-bg: rgba(120, 90, 200, .07); --dest-c0: #2e8b57; --dest-c1: #2f6fb5; --dest-c2: #c0392b; }
@@ -878,9 +733,6 @@ select option { background: var(--bg-panel); color: var(--text); }
 #tbl tr.g-row-ins td.cw-dest, #tbl tr.g-row-foot td.cw-dest, #tbl tr.g-row-dc td.cw-dest, #tbl tr.g-row-tn td.cw-dest { background: var(--bg-hdr); }
 
 /* The table set's direction, at the end of the calendar row (61) */
-.cal-dir-label { margin-left: 16px; }
-.cal-dir { height: 24px; font-size: 12px; }
-.cal-dir.empty { color: var(--text-f); }
 
 /* A stop's platform code after its name, tinted in the Nepos colour (63) */
 :is(.g-td-name, .ss-quay) .g-plat { display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 3px; font-size: 10px; font-weight: 600;
@@ -962,7 +814,7 @@ select option { background: var(--bg-panel); color: var(--text); }
 .re-field { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .re-hint { font-size: 11px; color: var(--text-m); }
 .ce-note { margin: 8px 0; font-size: 12px; color: var(--text); }
-.re-check { width: 16px; height: 16px; margin: 0; justify-self: start; }
+
 /* Vehicles, trains and compound trains (backlog 108 + 123): switches, the source radios, the train's element grid */
 .re-switch { appearance: none; -webkit-appearance: none; position: relative; width: 30px; height: 16px; margin: 0; border-radius: 8px; background: var(--border); cursor: pointer; justify-self: start; flex: none; transition: background .12s; }
 .re-switch::before { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--bg-raised); transition: left .12s; }
@@ -1046,7 +898,6 @@ select option { background: var(--bg-panel); color: var(--text); }
 .home-mark { position: absolute; transform: translateX(-50%); top: 0; }
 .home-mark-line { position: absolute; top: 16px; width: 0; height: 2000px; border-left: 1px dashed var(--border); pointer-events: none; }
 .home-validity { position: relative; overflow: hidden; }
-.home-map { height: 420px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border-lt); }
 
 /* The export page: a kind of problem with a count, opening to the single issues (user 2026-10-21) */
 details.n2-group > summary { cursor: pointer; list-style: none; }
@@ -1055,7 +906,6 @@ details.n2-group > summary::before { content: '▸'; margin-right: 6px; color: v
 details.n2-group[open] > summary::before { content: '▾'; }
 details.n2-group > div.n2-issue { margin-left: 22px; opacity: .9; }
 .n2-group-count { margin-left: 8px; font-weight: 600; color: var(--text-m); }
-
 
 /* The stop search window at the stop cell (stop picking 2, 2.5): stop places as headings, their Quays as a tree */
 .ss-box { width: 380px; }
@@ -1197,9 +1047,7 @@ details.n2-group > div.n2-issue { margin-left: 22px; opacity: .9; }
 .imp-facts dd { margin: 0; }
 .imp-facts small { color: var(--text-m); font-size: 11px; margin-left: 4px; }
 .imp-facts .imp-submode-btn { white-space: nowrap; margin: 2px 0 0 4px; padding: 2px 8px; font-size: 12px; }
-.imp-sets { width: 100%; border-collapse: collapse; }
-.imp-sets th { text-align: left; font-size: 11px; font-weight: 600; color: var(--text-m); padding: 4px 8px; border-bottom: 1px solid var(--border); }
-.imp-sets td { padding: 5px 8px; border-bottom: 1px solid var(--border-lt); }
+
 .imp-issues { list-style: none; padding: 0; margin: 0; }
 .imp-issues li { display: flex; align-items: baseline; padding: 4px 6px; border-radius: 4px; }
 .imp-issues li.imp-red { color: var(--g-dec-c); }
@@ -1335,8 +1183,8 @@ details.n2-group > div.n2-issue { margin-left: 22px; opacity: .9; }
 .fr-zone-add { margin: 2px 0 4px; }
 .fr-zone-applied { margin: 0 0 8px; padding-left: 18px; color: var(--text); font-size: 12px; }
 .fr-row-label { min-width: 64px; font-size: 12px; color: var(--muted, #666); }
-.fr-checks, .fv-pop { display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-raised); padding: 8px 10px; margin: 4px 0; }
-.fr-checks[hidden] { display: none; }
+.fv-pop { display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-raised); padding: 8px 10px; margin: 4px 0; }
+
 .fr-check { display: flex; align-items: center; gap: 6px; color: var(--text); font-size: 12px; }
 .fare-eye { border: 1px solid var(--border); border-radius: 4px; background: var(--bg-raised); cursor: pointer; padding: 1px 6px; user-select: none; touch-action: none; }
 .fare-eye:active { background: var(--accent-bg); border-color: var(--accent); }
@@ -1414,7 +1262,7 @@ details.n2-group > div.n2-issue { margin-left: 22px; opacity: .9; }
 .nav-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 2px; }
 .nav-issues { height: 14px; padding-left: 22px; font-size: 10.5px; line-height: 14px; color: var(--warn, #b26a00); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nav-issues.has-errors { color: var(--danger, #c62828); }
-.lv-tag + .n-unsaved, .lv-cell .n-unsaved { margin-left: 4px; }
+.lv-tag + .n-unsaved { margin-left: 4px; }
 .nav-line .nav-ic { width: 18px; height: 18px; border-radius: 4px; background: var(--text); color: var(--bg-raised); opacity: 1; }
 .nav-line .nav-ic svg { width: 14px; height: 14px; }
 .nav-line .nav-issues { padding-left: 24px; }
@@ -1444,7 +1292,7 @@ button.ic:hover { border-color: var(--accent); }
 .ic-sm.ic-label { clip-path: polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 0 100%); }
 .used-by { margin-top: 14px; }
 .used-by-row { margin: 4px 0; }
-.nt-colour-preview { cursor: pointer; border: none; background: transparent; padding: 0; }
+
 .colour-preview { position: relative; display: inline-flex; cursor: pointer; }
 .colour-preview input[type="color"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: none; padding: 0; }
 .re-facts .re-fact-v { color: var(--text); font-size: 13px; }

@@ -7,7 +7,7 @@
 // hovering a leg shows just its km/h, with the details in the status bar — no tooltips. 2.6 (user 2026-10-31): on a
 // bus line a routed leg is measured along the road (a leg whose stop has moved since stays a straight line).
 import { app } from './state.js';
-import { onRefresh, currentPage, setStatusHover } from './shell.js';
+import { onRefresh, setStatusHover } from './shell.js';
 import { editingLine } from './editor-host.js';
 import { t } from '../i18n/strings.js';
 import { grid, selectedColumn, selectedRowIndex, selectRow, onGridRender } from './grid.js';

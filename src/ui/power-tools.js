@@ -7,7 +7,6 @@
 // routed on roads) and Knutepunkt (2.6: interchanges with other lines).
 import { t } from '../i18n/strings.js';
 import { jogDial } from './jog/jogDial.js';
-import { currentPage } from './shell.js';
 import { editingLine } from './editor-host.js';
 import { HUBS } from './features.js';
 

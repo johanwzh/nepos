@@ -26,11 +26,6 @@ export function loadLineSort() {
   return { col: 'code', dir: 1 };
 }
 
-/** @param {LineSort} sort */
-export function saveLineSort(sort) {
-  try { localStorage.setItem(SORT_KEY, JSON.stringify(sort)); } catch { /* not remembered */ }
-}
-
 const today = () => { const n = new Date(); return `${n.getFullYear()}${String(n.getMonth() + 1).padStart(2, '0')}${String(n.getDate()).padStart(2, '0')}`; };
 
 /** @param {string} id */

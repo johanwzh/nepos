@@ -11,13 +11,13 @@ import { canonicalDayCode } from '../core/day-codes.js';
 import { parseCellInput, normalizeCell } from '../core/grid-input.js';
 import { pastePlan, textBlock, dayCodeList } from '../core/paste-plan.js';
 import { noteMarks } from '../core/note-letters.js';
-import { currentPage, showMessage, addOnce, setStatusInfo } from './shell.js';
+import { showMessage, addOnce, setStatusInfo } from './shell.js';
 import { editingLine } from './editor-host.js';
 import { tripFacts } from '../core/trip-facts.js';
 import { stopMark, loadQuays, quayInfo, onQuaysLoaded } from './quays.js';
 import { NSR_QUAY_PATTERN } from '../core/quays.js';
 import { openFnEditor, closeFnEditor, updateFnPreview } from './footnote-editor.js';
-import { interpolateTime, extrapolateTime, speedUnit, toKmh, interpolateSpan, fixDayOffsets, missingPasses } from '../core/interpolate.js';
+import { extrapolateTime, speedUnit, toKmh, interpolateSpan, fixDayOffsets, missingPasses } from '../core/interpolate.js';
 import { openDayCodeHelper } from './day-code-helper.js';
 import { sortColumns } from '../core/column-sort.js';
 import { closeFloatBox } from './float-box.js';
@@ -32,7 +32,7 @@ import { jogDial } from './jog/jogDial.js';
 import { shiftTimes } from '../core/time-shift.js';
 import { openDatePicker } from './date-picker.js';
 import { placeMenu } from './place-menu.js';
-import { unionDays, tripDays, dateCounts } from '../core/calendars.js';
+import { unionDays, tripDays } from '../core/calendars.js';
 import { app } from './state.js';
 import { itemChip } from './components.js';
 import { normalizeDests, servedRows, setDestAt, moveChange, viaDrag, applySuggestion, copyDests, pasteDests, snapshotDests, restoreDests, destLabel } from '../core/destinations.js';
@@ -2326,11 +2326,6 @@ function pasteStopList(ids) {
     if (inStopEdit) { updateStopMarks(); return; }
     render();
   });
-}
-
-/** Dates as a tooltip: how many ranges added, removed and cancelled. @param {{ from: string, to: string, on: boolean }[]} dates @param {{ from: string, to: string }[]} [cancelled] */
-function datesSummary(dates, cancelled = []) {
-  return t('datesSummary', ...dateCounts(dates, cancelled));
 }
 
 /** The days of the open period (its calendars). */

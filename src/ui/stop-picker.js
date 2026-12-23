@@ -3,9 +3,8 @@
 // the row, Shift+click: a new row below, Alt+Shift+click: a new row above; right-click: a menu. The changed stop cell
 // flashes. Map picking only works while a stop cell is selected. Services and the map are injectable for tests.
 import { app } from './state.js';
-import { $, onRefresh, autoMap, currentPage } from './shell.js';
+import { $, onRefresh, autoMap } from './shell.js';
 import { editingLine } from './editor-host.js';
-import { t } from '../i18n/strings.js';
 import { searchStopPlaces, nearbyStopPlaces } from '../services/geocoder.js';
 import { getStopPlace, getStopPlaces, lookupQuays } from '../services/nsr.js';
 import { modeMatches, lineModeOf } from '../core/quays.js';

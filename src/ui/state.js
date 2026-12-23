@@ -75,14 +75,10 @@ export const app = {
   editorKind: 'line',
   /** @type {string | null} the calendar shown in the calendar editor */
   calendarSelected: null,
-  /** @type {number} (unused since the run of months; kept for old state) */
-  calendarYear: 0,
   /** @type {string} the first month shown in the calendar editor, YYYYMM ('' = from the calendar) */
   calendarMonth: '',
   /** @type {Map<string, import('../core/calendars.js').Calendar>} unsaved calendar edits */
   calendarDrafts: new Map(),
-  /** @type {string | null} Linjer shows only the lines using this calendar */
-  linesFilterCal: null,
   /** @type {string | null} the resource open in its editor on Ressurser (b:… a merkevare, o:… an organisation) */
   resourceSelected: null,
   /** @type {Map<string, any>} unsaved resource edits: a merkevare, or an organisation's aliases by NOG ID */

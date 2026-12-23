@@ -67,7 +67,7 @@ export function genLineXml(routeCode, rs, data, { timestamp } = {}) {
 
     // Per-direction: routes, routePoints, journeyPatterns
     const routePointsMap = new Map(); // stopId → used as RoutePoint
-    const routesXml = [], jpsXml = [], noticeSvcXml = [];
+    const routesXml = [], jpsXml = [];
     const sjs = []; // ServiceJourney XML for the TimetableFrame
     const sjIds = new Set(); // the ServiceJourneys actually written
     const ixs = []; // interchanges: written only when both journeys exist
@@ -76,7 +76,6 @@ export function genLineXml(routeCode, rs, data, { timestamp } = {}) {
     /** @param {any} col @param {number} di @param {any} per @param {number} ci */
     const sjIdOf = (col, di, per, ci) => sjIdFor(cs, routeCode, col, di, per, ci);
 
-    const jpRegistry = new Map(); // "dirIdx:stopSeqKey" → jpId
     /** @param {string} base @param {{ calls: any[], main: boolean }} v */
     const variantSjId = (base, v) => variantSjIdOf(cs, base, v);
 

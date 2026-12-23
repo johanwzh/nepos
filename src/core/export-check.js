@@ -24,7 +24,7 @@ import { hubState } from './interchanges/hub.js';
 import { proposals } from './interchanges/proposals.js';
 import { networkIsValid, duplicateCodes } from './networks.js';
 import { setSubmodeProblem } from './set-own.js';
-import { matrixStops, squareMate, requiredCells, matrixStatus, pairKey } from './fares.js';
+import { matrixStops, squareMate, matrixStatus } from './fares.js';
 
 /** Every code the check can give; each has a text 'chk:<code>' in both languages. */
 export const CHECK_CODES = [

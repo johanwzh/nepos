@@ -37,7 +37,6 @@ const click = (/** @type {HTMLElement} */ el, opts = {}) => el.dispatchEvent(new
 let wired = false;
 beforeEach(async () => {
   resetListStates(); resetGroupedStates();
-  app.linesFilterCal = null;
   loadAppMarkup();
   initShell();
   setPage('edit');
@@ -205,17 +204,12 @@ describe('Linjer on the shared list frame', () => {
     expect(rows().filter((r) => r.classList.contains('selected'))).toHaveLength(1);
   });
 
-  it('a calendar chip opens the calendar in the Editor; the calendar filter can be removed', () => {
+  it('a calendar chip opens the calendar in the Editor', () => {
     setPage('lists');
     /** @type {HTMLElement} */ (rows()[0].querySelector('.lt-calchip')).click();
     expect(currentPage()).toBe('edit');
     expect(app.editorKind).toBe('calendar');
     expect(app.calendarSelected).toBe('cal-old');
-    openList('line', { filter: { calendar: 'cal-old' } }); // as the calendar's "lines using it" does
-    expect(currentPage()).toBe('lists');
-    expect(names()).toEqual(['Alta']);
-    /** @type {HTMLElement} */ (document.querySelector('#lt-f-cal button')).click();
-    expect(names()).toHaveLength(3);
   });
 
   it('follows a language switch, keeping the search', () => {

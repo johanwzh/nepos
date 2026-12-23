@@ -6,10 +6,10 @@ import { app } from './state.js';
 import { $, onRefresh, currentPage, setPage } from './shell.js';
 import { t, getLang } from '../i18n/strings.js';
 import { lineRows } from './line-rows.js';
-import { lineIssues, lineState, lineLabel } from './line-info.js';
+import { lineIssues, lineLabel } from './line-info.js';
 import { lineFingerprint } from './line-fingerprint.js';
 import { buildDashboard, VALIDITY_MARKS } from '../core/dashboard.js';
-import { quayInfo, onQuaysLoaded } from './quays.js';
+import { onQuaysLoaded } from './quays.js';
 import { selectRoute } from './route-editor.js';
 
 /** @param {string} s */

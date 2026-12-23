@@ -12,7 +12,7 @@ import { modeIconSvg } from './mode-icons.js';
 import { modeLabel } from '../i18n/modes.js';
 import { lineRows } from './line-rows.js';
 import { editLines, setOrg, duplicateLines, deleteLines } from './line-batch.js';
-import { selectRoute, newRoute } from './route-editor.js';
+import { selectRoute } from './route-editor.js';
 import { newNetworkDraft } from './network-editor.js';
 import { createOrgPicker } from './org-picker.js';
 import { replaceCalendarInState } from '../core/calendar-replace.js';
@@ -22,7 +22,7 @@ import { renderLists, listSelect, listSelected, listOrder } from './lists-page.j
 import { todayYmd } from './validity-bar.js';
 import { toggleLineFlag } from './line-flags.js';
 import { lineRouting } from './line-info.js';
-import { chipHtml, chipClick, groupsOfLine, applyNetwork, allNetworks, openNetworkOrGroupDialog, addToGroup, removeFromGroup, dropLinesFromGroups, saveNetwork, warnInvalidNetworks } from './networks.js';
+import { chipHtml, chipClick, groupsOfLine, applyNetwork, allNetworks, openGroupDialog, addToGroup, removeFromGroup, dropLinesFromGroups, saveNetwork, warnInvalidNetworks } from './networks.js';
 import { networkIsValid } from '../core/networks.js';
 import { GROUPS_UI } from './features.js';
 
@@ -102,7 +102,6 @@ function editLine(code) {
 /** @param {HTMLElement} box @param {Record<string, any>} state @param {() => void} changed */
 function renderFinders(box, state, changed) {
   box.innerHTML = `
-    <span id="lt-f-cal"></span>
     <select id="lt-f-mode"></select>
     <select id="lt-f-org"></select>
     <select id="lt-f-status"><option value="">${esc(t('ltAllStatus'))}</option><option value="valid">${esc(t('lvValid'))}</option><option value="future">${esc(t('lvFuture'))}</option>
@@ -113,12 +112,6 @@ function renderFinders(box, state, changed) {
   const all = rows();
   fillSelect(field('lt-f-mode'), [['', t('ltAllModes')], ...[...new Set(all.map((r) => r.mode).filter(Boolean))].sort().map((m) => /** @type {[string, string]} */ ([m, modeLabel(m, lang())]))]);
   fillSelect(field('lt-f-org'), [['', t('ltAllOrgs')], ...[...new Set(all.flatMap((r) => [r.authority, r.operator]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'nb')).map((o) => /** @type {[string, string]} */ ([o, o]))]);
-  // the calendar filter (from Calendars' "lines using it"), shown as a removable chip in Find
-  const chip = box.querySelector('#lt-f-cal');
-  if (chip) {
-    chip.innerHTML = app.linesFilterCal ? `<span class="lt-fchip">${esc(t('ltFilterCal', calName(app.linesFilterCal)))}<button title="${esc(t('ltFilterClear'))}">×</button></span>` : '';
-    chip.querySelector('button')?.addEventListener('click', () => { app.linesFilterCal = null; chip.innerHTML = ''; changed(); });
-  }
   for (const id of ['lt-f-mode', 'lt-f-org', 'lt-f-status', 'lt-f-exp', 'lt-f-pub']) {
     const el = field(id);
     if (state[id] != null) el.value = state[id];
@@ -128,7 +121,6 @@ function renderFinders(box, state, changed) {
 
 /** @param {Row} r @param {Record<string, any>} st */
 function matches(r, st) {
-  if (app.linesFilterCal && !r.calendarIds.includes(app.linesFilterCal)) return false;
   const mode = st['lt-f-mode'], org = st['lt-f-org'], stat = st['lt-f-status'], exp = st['lt-f-exp'], pub = st['lt-f-pub'];
   if (mode && r.mode !== mode) return false;
   if (org && r.authority !== org && r.operator !== org) return false;
@@ -193,7 +185,7 @@ ${GROUPS_UI ? `<select id="lt-add-grp"${none || !app.groups.length ? ' disabled'
   const field = (/** @type {string} */ id) => /** @type {HTMLSelectElement} */ (box.querySelector('#' + id));
   const done = () => renderLists();
   box.querySelector('#lt-new-net')?.addEventListener('click', () => newNetworkDraft(sel));
-  if (GROUPS_UI) box.querySelector('#lt-new-grp')?.addEventListener('click', () => openNetworkOrGroupDialog('grp', null, { codes: sel, onDone: done }));
+  if (GROUPS_UI) box.querySelector('#lt-new-grp')?.addEventListener('click', () => openGroupDialog(null, { codes: sel, onDone: done }));
   field('lt-set-net').addEventListener('change', () => {
     const v = field('lt-set-net').value;
     if (!v) return;

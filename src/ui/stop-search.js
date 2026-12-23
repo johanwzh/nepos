@@ -27,8 +27,6 @@ let wired = false;
 /** @param {string} s */
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-export const isStopSearchOpen = () => !!open;
-
 /** Close the window without picking (Esc, a click on the map, a power tool turned on). */
 export function closeStopSearch() {
   if (!open) return;

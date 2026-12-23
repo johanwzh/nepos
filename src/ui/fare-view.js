@@ -8,7 +8,7 @@ import { t } from '../i18n/strings.js';
 import { FARES } from './features.js';
 import { onGridRender, setPriceColumn, render as renderGrid } from './grid.js';
 import { lineState } from './line-info.js';
-import { markDirty, refreshAll, setPage } from './shell.js';
+import { markDirty, setPage } from './shell.js';
 import { isRouteReadOnly } from './route-editor.js';
 import { mareyOn, toggleMarey } from './marey-view.js';
 import { renderMatrix, fillEmpty, parsePrice } from './fare-matrix.js';

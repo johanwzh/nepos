@@ -7,7 +7,7 @@ import { unsavedState, itemChipHtml } from './components.js';
 import { editingLine, renderEditorContent, onLineShownAgain } from './editor-host.js';
 import { registerSaver } from './editor-saver.js';
 import { app } from './state.js';
-import { $, onRefresh, refreshAll, runAction, markDirty, setBeforeLeave, beforeLeave, showMessage, currentPage, onBeforeViewChange, notifyLinesChanged } from './shell.js';
+import { $, onRefresh, refreshAll, runAction, markDirty, setBeforeLeave, showMessage, currentPage, onBeforeViewChange, notifyLinesChanged } from './shell.js';
 import { t } from '../i18n/strings.js';
 import { grid, loadGrid, gridData, markGridClean, clearGrid, render as renderGrid, onGridChange, commitPending, onGridRender, onStopInfo } from './grid.js';
 import { newRouteState, fillMissingPeriod, gridKey, periodsOf } from './route-state.js';
@@ -319,7 +319,6 @@ function renderHeader() {
   if (!rs) { hdr.innerHTML = '<span class="rh-hint" id="rh-hint"></span>'; return; }
   const ro = isReadOnly();
   const lang = app.settings.lang === 'en' ? 'en' : 'no';
-  const per = rs.periods.find((/** @type {any} */ p) => p.id === rs.activePer);
   const dis = ro ? ' disabled' : '';
   const modeTitle = rs.mode ? [modeLabel(rs.mode, lang), rs.submode ? submodeLabel(rs.submode, lang) : ''].filter(Boolean).join(' · ') : t('pickMode');
   const brandKnown = app.brandings.some((b) => b.id === rs.brandingId);

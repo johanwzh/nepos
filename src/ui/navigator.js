@@ -2,14 +2,10 @@
 // a folding group per kind (rows from the shared item model, project-items.js), a New menu above Tools.
 // Rows: icon or calendar marker, name, the unsaved dot right after the name; issues in small print under the name.
 import { app } from './state.js';
-import { $, onRefresh, onLinesChanged, notifyLinesChanged, setPage } from './shell.js';
-import { newRoute } from './route-editor.js';
+import { $, onRefresh, onLinesChanged } from './shell.js';
 import { t } from '../i18n/strings.js';
 import { hasFolderAccess } from '../project/folder-access.js';
 import { projectItems, openItem } from './project-items.js';
-import { newDraft } from './calendars-page.js';
-import { newBrandingDraft, newTagDraft } from './resources-page.js';
-import { openNetworkOrGroupDialog } from './networks.js';
 import { unsavedDot } from './components.js';
 import { onEditorShown } from './editor-host.js';
 import { openList } from './lists-page.js';

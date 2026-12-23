@@ -2,7 +2,7 @@
 // Positron in light mode and Dark in dark mode). Positions come from the NSR lookups; stops without one are listed
 // under the map. Created only when the panel is first opened.
 import { app } from './state.js';
-import { $, onRefresh, currentPage, panelOpen, onPanelToggle, runAction, persistSettings } from './shell.js';
+import { $, onRefresh, panelOpen, onPanelToggle, runAction, persistSettings } from './shell.js';
 import { editingLine } from './editor-host.js';
 import { t } from '../i18n/strings.js';
 import { grid, selectedColumn, selectedRowIndex, onGridRender } from './grid.js';

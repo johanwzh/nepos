@@ -221,28 +221,22 @@ function dialog() {
 }
 
 /**
- * The one dialog, for a Network or a group, new or edit: name, short code, Authority or PurposeOfGrouping, colour,
- * colour; Delete on the left, Cancel and OK on the right.
- * @param {'net' | 'grp'} kind @param {string | null} id null = new @param {DialogOpts} [opts]
+ * The dialog for a group, new or edit: name, short code, PurposeOfGrouping, colour; Delete on the left, Cancel and OK on
+ * the right. (A Network has its own editor in the Editor; its half of this dialog had no caller left.)
+ * @param {string | null} id null = new @param {DialogOpts} [opts]
  */
-export function openNetworkOrGroupDialog(kind, id, { codes = [], onDone } = {}) {
-  const isNet = kind === 'net';
+export function openGroupDialog(id, { codes = [], onDone } = {}) {
   const nets = allNetworks();
-  const existing = id ? (isNet ? nets.get(id) : app.groups.find((g) => g.id === id)) : null;
+  const existing = id ? app.groups.find((g) => g.id === id) : null;
   if (id && !existing) return;
-  const auths = authorityList();
-  const selAuth = [...new Set(lineRows().filter((r) => codes.includes(r.code)).map((r) => r.authorityId).filter(Boolean))];
-  const colour = existing?.colour || LABEL_COLOURS[(isNet ? nets.size : app.groups.length) % LABEL_COLOURS.length];
-  const authId = isNet ? (/** @type {Network | undefined} */ (existing))?.authorityId ?? (selAuth.length === 1 ? selAuth[0] : auths[0]?.id ?? '') : '';
+  const colour = existing?.colour || LABEL_COLOURS[app.groups.length % LABEL_COLOURS.length];
   const others = [...nets.values(), ...app.groups];
   const dlg = dialog();
-  dlg.innerHTML = `<h2>${esc(t(isNet ? 'ntNetwork' : 'ntGroup'))}</h2>
+  dlg.innerHTML = `<h2>${esc(t('ntGroup'))}</h2>
     <label>${esc(t('ntName'))}<input id="nt-name" value="${esc(existing?.name ?? '')}" autocomplete="off"></label>
     <label>${esc(t('ntCode'))}<input id="nt-code" value="${esc(existing?.code ?? '')}" autocomplete="off"></label>
     <div class="nt-warn" id="nt-dup" hidden>${esc(t('ntDuplicate'))}</div>
-    ${isNet
-    ? `<label>${esc(t('ntAuthority'))}<select id="nt-auth">${auths.map((a) => `<option value="${esc(a.id)}"${a.id === authId ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}${authId && !auths.some((a) => a.id === authId) ? `<option value="${esc(authId)}" selected>⚠ ${esc(authId)}</option>` : ''}</select></label>`
-    : `<label>${esc(t('ntPog'))}<input id="nt-pog" value="${esc(/** @type {Group | undefined} */ (existing)?.pog ?? '')}" autocomplete="off" placeholder="${esc(t('ntPogPh'))}"></label><div class="nt-hint" id="nt-pog-as"></div>`}
+    <label>${esc(t('ntPog'))}<input id="nt-pog" value="${esc(/** @type {Group | undefined} */ (existing)?.pog ?? '')}" autocomplete="off" placeholder="${esc(t('ntPogPh'))}"></label><div class="nt-hint" id="nt-pog-as"></div>
     <div class="nt-look"><label>${esc(t('ntColour'))}<input type="color" id="nt-colour" value="${esc(colour)}"></label>
     </div>
     <div class="n2-actions nt-actions">${existing ? `<button class="pop-btn danger" id="nt-del">${esc(t('ltDelete'))}</button>` : ''}<span class="nt-gap"></span>
@@ -252,26 +246,22 @@ export function openNetworkOrGroupDialog(kind, id, { codes = [], onDone } = {}) 
     const code = f('nt-code').value.trim().toLowerCase();
     const dup = !!code && others.some((o) => o.id !== existing?.id && o.code.trim().toLowerCase() === code);
     /** @type {HTMLElement} */ (dlg.querySelector('#nt-dup')).hidden = !dup;
-    f('nt-ok').disabled = !f('nt-name').value.trim() || !f('nt-code').value.trim() || (isNet && !f('nt-auth').value);
-    if (!isNet) /** @type {HTMLElement} */ (dlg.querySelector('#nt-pog-as')).textContent = f('nt-pog').value.trim() ? `→ ${camelPog(f('nt-pog').value)}` : '';
+    f('nt-ok').disabled = !f('nt-name').value.trim() || !f('nt-code').value.trim();
+    /** @type {HTMLElement} */ (dlg.querySelector('#nt-pog-as')).textContent = f('nt-pog').value.trim() ? `→ ${camelPog(f('nt-pog').value)}` : '';
   };
-  for (const i of ['nt-name', 'nt-code', isNet ? 'nt-auth' : 'nt-pog']) f(i).addEventListener('input', sync);
-  for (const i of ['nt-name', 'nt-code', ...(isNet ? [] : ['nt-pog'])]) f(i).addEventListener('keydown', (e) => e.stopPropagation());
+  for (const i of ['nt-name', 'nt-code', 'nt-pog']) f(i).addEventListener('input', sync);
+  for (const i of ['nt-name', 'nt-code', 'nt-pog']) f(i).addEventListener('keydown', (e) => e.stopPropagation());
   f('nt-cancel').addEventListener('click', () => dlg.close());
   f('nt-ok').addEventListener('click', () => {
     const base = { id: existing?.id ?? crypto.randomUUID(), name: f('nt-name').value.trim(), code: f('nt-code').value.trim(), colour: f('nt-colour').value };
     dlg.close();
-    if (isNet) saveNetwork({ ...base, authorityId: f('nt-auth').value }, existing ? [] : codes);
-    else {
-      saveGroup({ lines: existing ? [] : [...codes], .../** @type {Group | {}} */ (existing ?? {}), ...base, pog: camelPog(f('nt-pog').value) });
-    }
+    saveGroup({ lines: existing ? [] : [...codes], .../** @type {Group | {}} */ (existing ?? {}), ...base, pog: camelPog(f('nt-pog').value) });
     onDone?.();
   });
   f('nt-del')?.addEventListener('click', () => {
-    const n = isNet ? linesOfNetwork(/** @type {string} */ (id)).length : /** @type {Group} */ (existing).lines.length;
-    if (!confirm(t(isNet ? 'ntDeleteNetwork' : 'ntDeleteGroup', existing?.name ?? '', n))) return;
+    if (!confirm(t('ntDeleteGroup', existing?.name ?? '', /** @type {Group} */ (existing).lines.length))) return;
     dlg.close();
-    if (isNet) deleteNetwork(/** @type {string} */ (id)); else deleteGroup(/** @type {string} */ (id));
+    deleteGroup(/** @type {string} */ (id));
     onDone?.();
   });
   sync();
@@ -288,7 +278,7 @@ export function chipClick(e, onDone) {
   e.stopPropagation();
   const [kind, id] = /** @type {string} */ (chip.dataset.nt).split(/:(.*)/s);
   if (kind === 'net') showInEditor('network', id); // a group still has its dialog
-  else openNetworkOrGroupDialog('grp', id, { onDone });
+  else openGroupDialog(id, { onDone });
   return true;
 }
 

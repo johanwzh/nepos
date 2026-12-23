@@ -4,7 +4,7 @@
 import { app } from './state.js';
 import { showInEditor } from './editor-host.js';
 import { openList } from './lists-page.js';
-import { $, onRefresh, refreshAll, runAction, currentPage, setPage, addLeaveGuard, addTabGuard, numberTabs, showMessage } from './shell.js';
+import { $, onRefresh, refreshAll, runAction, currentPage, addLeaveGuard, addTabGuard, numberTabs, showMessage } from './shell.js';
 import { t } from '../i18n/strings.js';
 import { IMPORT } from './features.js';
 import { confirmLostLetters } from './lost-letters.js';
@@ -56,7 +56,6 @@ let batchView = null;
  */
 export function issueText(i, draft = null) {
   const setName = (/** @type {number} */ id) => { const s = draft?.tree.sets.find((x) => x.id === id); return s ? setNameOf(s, orgFor) : ''; };
-  const calName = (/** @type {string} */ id) => chosenCalendars().find((c) => c.id === id)?.name || t('impCalUnnamed');
   const list = (/** @type {string[]} */ xs, n = 4) => `${xs.slice(0, n).join(', ')}${xs.length > n ? ` …` : ''}`;
   switch (i.code) {
     case 'fork': return t('impIss_fork', setName(i.set));

@@ -13,7 +13,6 @@ import { calendarDays, setDays, shiftRanges, normalizeRanges } from '../core/cal
 import { renderMonthsView } from './year-view.js';
 import { openCalendarReplace } from './calendar-replace-ui.js';
 import { lineState, lineLabel } from './line-info.js';
-import { validityBar, todayYmd } from './validity-bar.js';
 import { validityOf } from './list-view.js';
 import { renderLists, listSelect, listOrder } from './lists-page.js';
 import { selectRoute, switchTableSet } from './route-editor.js';
@@ -105,15 +104,6 @@ async function openLineAt(code, index) {
 /** A chip per line; the tables using the calendar on hover. @param {Use[]} uses */
 function lineChips(uses) {
   return byLine(uses).map((sets) => `<button class="lt-calchip cl-linechip" data-code="${esc(sets[0].code)}" data-index="${sets[0].index}" title="${esc(sets.map((u) => t('calTable', u.set || '—')).join('\n'))}">${esc(shortLabel(sets[0].code))}</button>`).join('');
-}
-
-/** @param {Calendar} cal @param {number} nUses */
-function statusOf(cal, nUses) {
-  const s = span(cal);
-  if (!s) return t('calStatusEmpty');
-  if (s[1] < today()) return t('lineExpired');
-  if (!nUses) return t('calStatusUnused');
-  return '';
 }
 
 /** Open a calendar in the Editor; null leaves it for the line. @param {string | null} id */

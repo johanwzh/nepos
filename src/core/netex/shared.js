@@ -3,9 +3,7 @@ import { xe, pubDelivery, compositeFrame } from './xml.js';
 import { stopLocalId, quayRef } from '../quays.js';
 import { decodePolyline } from '../../routing/geometry.js';
 import { authorityNetworkLocalId } from '../orgs.js';
-import { uuid5 } from '../uuid5.js';
 import { vehicleTypesXml } from './vehicle-types.js';
-import { isoDate } from '../calendars.js';
 
 /**
  * The ServiceLinks the line files use (2.3, Lasse's spec): the routed link as a gml:LineString in lat lon order,
