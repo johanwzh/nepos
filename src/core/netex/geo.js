@@ -1,4 +1,4 @@
-// Geometry helpers. haversineM is ported from Nepos 1.5.7 (nepos.html lines 5216–5221).
+// Geometry helpers. haversineM is ported from Nepos 1.5.7 (that file is not in this repository).
 
 /**
  * Great-circle distance in metres.

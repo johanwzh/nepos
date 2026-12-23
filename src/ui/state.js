@@ -52,7 +52,7 @@ export const app = {
   networks: new Map(),
   /** @type {null | 'unreadable'} data/networks.json could not be read (it is then never overwritten) */
   networksError: null,
-  /** @type {import('../project/exports-store.js').ExportRecords} when each line was last exported (Oversikt) */
+  /** @type {import('../project/exports-store.js').ExportRecords} when each line was last exported (Tasks) */
   exports: {},
   /** @type {Map<string, import('../project/links-store.js').LineLinks>} routed links by line code, from data/links/ (2.6;
    *  a project's 2.3 data/shapes.json is never read) */

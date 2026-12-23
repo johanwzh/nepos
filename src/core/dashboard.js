@@ -1,4 +1,4 @@
-// Oversikt (dashboard design 2026-10-21): what needs the planner today, what soon, and what is fine, from the lines of
+// Tasks (formerly Oversikt; dashboard design 2026-10-21): what needs the planner today, what soon, and what is fine, from the lines of
 // the open project. Entur wants data valid 120 days at delivery: a line ending within 30 days is for today, within 120
 // days soon. Lines set not to be exported are left out (they are not delivered).
 import { groupIssues } from './issue-groups.js';

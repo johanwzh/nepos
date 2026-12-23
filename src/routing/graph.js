@@ -43,13 +43,13 @@ export function buildGraph(entries, profile = 'bus') {
     const local = new Uint32Array(tile.lon.length);
     for (let i = 0; i < tile.lon.length; i++) {
       // node byte: bit 0 on the tile border, bit 1 a level crossing of tracks (routing for all modes)
-      if (tile.border[i] & 2) cross[n] = 1;
       if (tile.border[i] & 1) {
         const k = `${tile.lon[i]},${tile.lat[i]}`, known = border.get(k);
-        if (known !== undefined) { local[i] = known; open[known] = 0; continue; }
+        if (known !== undefined) { local[i] = known; open[known] = 0; if (tile.border[i] & 2) cross[known] = 1; continue; }
         border.set(k, n);
         open[n] = 1;                                 // on the edge of the loaded tiles until a neighbour joins
       }
+      if (tile.border[i] & 2) cross[n] = 1;
       lon[n] = tile.lon[i]; lat[n] = tile.lat[i]; local[i] = n++;
     }
     const e0 = e;

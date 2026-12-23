@@ -1,4 +1,4 @@
-// The shared list frame for Linjer, Kalendere and Ressurser (list pages, decided 2026-10-16):
+// The shared list frame for the groups of the Lists tab: lines, calendars, resources and the rest (list pages, decided 2026-10-16):
 // - a left pane (a toolkit, resizable) with "Finn" (search, filters) above and "Verktøy" (actions)
 //   below a clear line; the only thing above the list itself is the row of sortable column headers;
 // - each row is a record line, and — where a calendar is involved — a timeline band under it across

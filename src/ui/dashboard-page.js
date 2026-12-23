@@ -1,4 +1,4 @@
-// Oversikt (dashboard design 2026-10-21): a project's first page, calm and in plain sentences, like a day view: what
+// Tasks (formerly Oversikt; dashboard design 2026-10-21): a project's first page, calm and in plain sentences, like a day view: what
 // needs the planner today (a line ending within 30 days, a line with errors, lines changed since their export), what
 // soon (ending within Entur's 120 days, not exported for a long time, warnings), that the rest is fine, every line's
 // validity against the 30/60/90/120-day marks, and the network.

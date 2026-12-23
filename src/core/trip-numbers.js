@@ -1,4 +1,4 @@
-// Trip numbers per table set (backlog 83, spec work/specs/2026-11-06-trip-numbers-design.md).
+// Trip numbers per table set (backlog 83; its spec is not in this repository).
 // A table set may hold a numbering: a prefix, A digits for the typed (real) number and B digits Nepos generates for
 // the trips of a timeband block, an even/odd limit and two duplicate checks. The typed number is stored as typed
 // (`col.tripNo`); the effective number is worked out here, so a changed template renumbers consistently.

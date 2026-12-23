@@ -1,5 +1,5 @@
 // Problems grouped by kind (user 2026-10-21): "20 trips without a destination on line 34" instead of 20 lines, on the
-// Oversikt page and the export page, so hundreds of columns do not bury the rest.
+// Tasks page and the export page, so hundreds of columns do not bury the rest.
 
 /**
  * @typedef {import('./export-check.js').CheckIssue} CheckIssue

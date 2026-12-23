@@ -1,4 +1,4 @@
-// The map panel (F6, spec §7.3): the selected trip's stops on a MapLibre map (2.3: OpenFreeMap vector tiles,
+// The map panel (Alt+M, spec §7.3): the selected trip's stops on a MapLibre map (2.3: OpenFreeMap vector tiles,
 // Positron in light mode and Dark in dark mode). Positions come from the NSR lookups; stops without one are listed
 // under the map. Created only when the panel is first opened.
 import { app } from './state.js';

@@ -1,8 +1,8 @@
-// The Linjer page (Alt+2), on the shared list frame (list-view.js): every line with its timeline
-// band (all its valid days), a validity strip, and drafts (not exported) hatched. Finn: search and
-// filters; Verktøy: + Ny linje, Rediger, Dupliser, the batch edits, Slett. Rediger (or double-click,
-// or Enter) opens the line in Rediger rutetabell. Batch edits leave the lines unsaved (§2); the Offentlig and
-// Eksporteres switches on the rows are saved at once (line-flags.js, 2.5).
+// The Lines group of the Lists tab (Alt+3), on the shared list frame (list-view.js): every line with its timeline
+// band (all its valid days), a validity strip, and drafts (not exported) hatched. Find: search and
+// filters; Tools: + New line, Edit, Duplicate, the batch edits, Delete. Edit (or double-click,
+// or Enter) opens the line in the Editor. Batch edits leave the lines unsaved (§2); the Public and
+// Exported switches on the rows are saved at once (line-flags.js, 2.5).
 import { unsavedDot } from './components.js';
 import { app } from './state.js';
 import { showInEditor } from './editor-host.js';
@@ -93,7 +93,7 @@ function fillSelect(sel, options) {
   sel.value = options.some(([v]) => v === keep) ? keep : options[0][0];
 }
 
-/** Edit a line: open it in Rediger rutetabell. @param {string} code */
+/** Edit a line: open it in the Editor. @param {string} code */
 function editLine(code) {
   void selectRoute(code);
   setPage('edit');

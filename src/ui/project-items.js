@@ -89,7 +89,7 @@ function calendarItems() {
 const byName = (a, b) => a.localeCompare(b, 'nb');
 
 /**
- * Brandings, vehicles, labels and organisation roles: the rows the Resources page builds.
+ * Brandings, vehicles, labels and organisation roles: the rows the Resources group builds.
  * @param {'branding'|'vehicle'|'label'|'org'} kind @returns {Item[]}
  */
 function resourceItems(kind) {

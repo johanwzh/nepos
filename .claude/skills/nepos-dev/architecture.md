@@ -10,7 +10,7 @@ The user picks a project folder. `src/project/` reads it into the shared `app` o
 
 | Path | What it holds |
 |---|---|
-| `index.html` | All page markup. One `<div id="page-<id>" class="page">` per main tab (`tasks`, `edit`, `lines`, `calendars`, `assets`, `export`, `home`); tabs carry `data-page`. Texts carry `data-lk="<string key>"` |
+| `index.html` | All page markup. One `<div id="page-<id>" class="page">` per main tab (`tasks`, `edit`, `lists`, `fares`, `import`, `export`, `home`; `home` is the Analysis page); tabs carry `data-page`. Texts carry `data-lk="<string key>"` |
 | `src/main.js` | Starts every UI part (`initXxx()`), in order |
 | `src/core/` | Pure logic: no DOM, no file access, no network, no `import.meta.env`. Tested without a browser |
 | `src/core/ern/` | The ERN line-file parser (`parse.js`), writer (`serialize.js`), `validate.js`, `win1252.js` (the encoding), modes and flags |

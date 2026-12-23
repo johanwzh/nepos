@@ -68,10 +68,6 @@ export function deletePeriod(rs) {
 }
 
 /**
- * A new table set copying the active set's periods (with their calendars) and stops, without trips.
- * @param {any} rs @param {string} name @param {{ reversed: boolean }} opts @returns {number}
- */
-/**
  * Stops in the other direction. A divider (sep) and a waiting stop's arrival mark (isDwellArr) belong to the gap
  * below their row, not to the stop: reversed, they go on the row that is now above the same gap, so the divider
  * stays between the same two stops (user 2026-10-18: the old Reggi problem).
@@ -93,6 +89,10 @@ function tabName(rs) {
   return `Tab${n}`;
 }
 
+/**
+ * A new table set copying the active set's periods (with their calendars) and stops, without trips.
+ * @param {any} rs @param {string} name @param {{ reversed: boolean, from?: any }} opts @returns {number}
+ */
 export function addTableSet(rs, name, { reversed, from = rs.activeSet }) {
   const setId = rs.nextId++;
   rs.tableSets.push({ id: setId, name: name.trim() || tabName(rs), uid: crypto.randomUUID(), numbering: newNumbering(), fareIds: [] });

@@ -1,4 +1,4 @@
-// Stop picking 2 (2.5, docs/superpowers/specs/2026-10-29-stop-picking-2-design.md): typing in a stop cell opens a
+// Stop picking 2 (2.5; its spec is not in this repository): typing in a stop cell opens a
 // small floating window right at the cell, as Reggi did, so the eye stays in the spreadsheet. The hits are a tree:
 // each stop place a heading with its Quays under it. A stop place is never picked, only a Quay, so a Quay can't be
 // forgotten. Arrows move over the Quays, Enter (or a click) puts one on the row; Esc closes. A click on the map closes

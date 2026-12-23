@@ -1,7 +1,7 @@
-// A line's fingerprint for "changed since its last export" (Oversikt, review 37): its ERN text AND what the export reads for it
+// A line's fingerprint for "changed since its last export" (Tasks, review 37): its ERN text AND what the export reads for it
 // besides the text — its calendars' days, its branding, its vehicles, the organisations it names and its routed links. The text holds
 // only their ids (#KAL, #MRK, #TTC, #SEK), so a change to the thing itself left the line "as exported". Records written by earlier versions
-// (no v) are compared by the text alone, as they always were. The one function Oversikt and the export page both use.
+// (no v) are compared by the text alone, as they always were. The one function Tasks and the export page both use.
 import { app } from './state.js';
 import { lineState } from './line-info.js';
 import { lineErn } from './line-text.js';

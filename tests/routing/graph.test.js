@@ -20,6 +20,15 @@ const east = () => decodeTile(encodeTile({
 const outOf = (G, v) => Array.from(G.out.de.subarray(G.out.start[v], G.out.start[v + 1]));
 
 describe('routing graph', () => {
+  it('a level crossing exactly on the tile border marks the shared node, not the node after it (review 70, F-18c)', () => {
+    // flag 3 = on the tile border and a level crossing of tracks
+    const w = decodeTile(encodeTile({ nodes: [[10.74, LAT], [10.75, LAT, 3]], attrs: [{ cls: 2 }], names: ['', 'Storgata'], edges: [{ from: 0, to: 1, len: 557, name: 1, way: 10 }] }));
+    const e = decodeTile(encodeTile({ nodes: [[10.75, LAT, 3], [10.76, LAT]], attrs: [{ cls: 2 }], names: ['', 'Storgata'], edges: [{ from: 0, to: 1, len: 557, name: 1, way: 10 }] }));
+    const G = buildGraph([{ key: '43_479', tile: w }, { key: '44_479', tile: e }]);
+    expect(G.nodes).toBe(3);
+    expect(Array.from(G.cross)).toEqual([0, 1, 0]);
+  });
+
   it('joins two tiles at their shared border node', () => {
     const G = buildGraph([{ key: '43_479', tile: west() }, { key: '44_479', tile: east() }]);
     expect(G.nodes).toBe(4);

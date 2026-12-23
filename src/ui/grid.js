@@ -1,4 +1,4 @@
-// The timetable grid, ported from Nepos 1.5.7 (nepos.html lines 3914–4672). Rows are stops,
+// The timetable grid, ported from Nepos 1.5.7 (that file is not in this repository). Rows are stops,
 // columns are departures. Differences from 1.5.7:
 // - no price column (the Kr column shows the fare products' prices, backlog 125, never edited) and no vehicle row (hidden in Nepos 2; the data stays in the file);
 // - no stop search list: a stop is a name, and an existing stop ID is kept when the name is
@@ -247,7 +247,6 @@ function keepMarks(prev, p) {
   if (prev.booking) p.booking = prev.booking;
 }
 
-/** @param {any} cell @param {boolean} isEdit @param {string} buf */
 /**
  * A band column's cell: the minutes past the hour; a collapsed band says "every N min" on its first time.
  * @param {any} col @param {number} ri @param {string} [letter] the first trip's note letter
@@ -271,6 +270,7 @@ function blockFrame(td, ci) {
   if (col.virt) td.classList.add('g-locked');
 }
 
+/** @param {any} cell @param {boolean} isEdit @param {string} buf @param {string} [letter] */
 function cellHTML(cell, isEdit, buf, letter = '') {
   // The time in its own fixed slot and its marks (a/p/x, day offset) in a slot to the right, so every time
   // in a column starts at the same place (user 2026-10-17, as in Reggi)
@@ -325,10 +325,6 @@ const JOG_REST = 400;
  * @param {number} r0 @param {number} r1 @param {number} c0 @param {number} c1
  */
 /**
- * Virtual intervals (power tools spec 2026-10-24): each block's band and end columns are rebuilt from their parent before
- * every drawing, so an edit to the parent shows in the whole block, and a deleted parent takes its block along.
- */
-/**
  * a and p only on the stops in between (user 2026-10-27): a trip's first and last time lose theirs, however they became
  * the ends (a deleted first time, a paste, a file from before). Run before every drawing and when a table opens.
  */
@@ -367,6 +363,10 @@ function workingColumns() {
   return out;
 }
 
+/**
+ * Virtual intervals (power tools spec 2026-10-24): each block's band and end columns are rebuilt from their parent before
+ * every drawing, so an edit to the parent shows in the whole block, and a deleted parent takes its block along.
+ */
 function syncBlocks() {
   if (!grid.cols.some((c) => c.block || c.virt)) return;
   grid.cols = withBlocks(withoutBlocks(grid.cols));
@@ -595,6 +595,7 @@ function drawChains(tbl) {
   wrap.appendChild(svg);
 }
 
+/** Repaint the time cells of a rectangle in place (and the row after: its "earlier than above" mark), then redraw whole once the jog rests. @param {number} r0 @param {number} r1 @param {number} c0 @param {number} c1 */
 function patchTimes(r0, r1, c0, c1) {
   const linked = linkedNow();
   for (let c = c0; c <= c1; c++) {
@@ -1130,9 +1131,9 @@ function projectDestTexts() {
   return [...out].filter(Boolean).sort((a, b) => a.localeCompare(b));
 }
 
-/** What an undo step belongs to: the columns (by ID) and the number of rows. */
 /** Counts the rows added and deleted: an undo step taken before that no longer fits the stops (review 44). */
 let rowChanges = 0;
+/** What an undo step belongs to: the columns (by ID) and the number of rows. */
 const undoKey = () => `${rowChanges}|${grid.stops.length}|${grid.cols.map((c) => c.uid).join(',')}`;
 
 /** Run a destination action with one step of undo, then show it. @param {() => void} fn */
@@ -1863,7 +1864,6 @@ function scrollTo(r, c) {
 }
 
 // ─── Keyboard ───────────────────────────────────────────────────────────────
-/** @param {KeyboardEvent} e */
 /** Keys a power tool keeps from the grid: typing and the editing keys. @param {KeyboardEvent} e */
 function toolBlocksKey(e) {
   if (e.altKey) return false;
@@ -1874,6 +1874,7 @@ function toolBlocksKey(e) {
 /** The visual timetable or the Fares view is open: the table is hidden, and nothing may change it from the keyboard (review 11). */
 export const tableHidden = () => document.body.classList.contains('marey-on') || document.body.classList.contains('fare-on');
 
+/** @param {KeyboardEvent} e */
 function onKeyDown(e) {
   if (!grid.active || !editingLine() || tableHidden()) return;
   // A floating box (note, dates, helpers) or a dialog has the keyboard
@@ -2433,7 +2434,6 @@ function selRect() {
   return { r0: Math.min(ancR, endR), r1: Math.max(ancR, endR), c0: Math.min(ancC, endC), c1: Math.max(ancC, endC) };
 }
 
-/** The timed cells (not |) in the selection. */
 /**
  * Whether a time is its trip's first or last stop (the first or last time in the column): there a and p are either
  * impossible or say nothing — only the stops in between can have them (user 2026-10-27). @param {number} r @param {number} c
@@ -2457,6 +2457,7 @@ function markableInSelection() {
   return out;
 }
 
+/** The timed cells (not |) in the selection. */
 function timedInSelection() {
   const { r0, r1, c0, c1 } = selRect();
   const out = [];

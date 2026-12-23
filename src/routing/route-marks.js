@@ -1,4 +1,4 @@
-// Turn marks and direction arrows for the Routing map (backlog 164, spec work/specs/2026-12-21-route-turns-arrows-design.md).
+// Turn marks and direction arrows for the Routing map (backlog 164; its spec is not in this repository).
 // Pure (no DOM, no MapLibre): the pattern's legs are joined into one path in stop order, resampled every STEP_M metres on a
 // flat projection, and then (1) the places where the route runs back on itself (red) or turns very sharply (orange) are
 // found, and (2) arrows are placed along the path, sparse on straights, closer in bends, thinned by zoom level.

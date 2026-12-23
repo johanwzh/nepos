@@ -1,6 +1,6 @@
 // The open route: loading it into the grid, the route header (name, line, mode, periods and
 // dates), the comment bar, the footer (direction, organisations, save, delete), saving, new and
-// delete. Ported from Nepos 1.5.7 (nepos.html lines 2556–2643, 2694–2706, 3008–3048, 3153–3405)
+// delete. Ported from Nepos 1.5.7 (that file is not in this repository)
 // with the Nepos 2 project layer, read-only damaged routes and a guard for unsaved changes.
 import { justCreatedLines } from './line-rows.js';
 import { unsavedState, itemChipHtml } from './components.js';

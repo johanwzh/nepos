@@ -387,16 +387,18 @@ export function createRoutingSession({ code, rs, setId, calendars, lineLinks, qu
         const links = { ...file.links };
         let changed = false;
         for (const [key, link] of want) {
-          const coords = /** @type {[number, number][]} */ (decodePolyline(link.polyline, link.precision ?? 6));
-          const points = coords.filter((_, i) => i % 20 === 0 || i === coords.length - 1).map(([lon, lat]) => ({ lon, lat }));
-          const opened = await tiles.open(points, { latest: true, onProgress });
-          manifest = opened.manifest; newer = opened.newer;
-          const missing = tilesForChain(manifest, points, 1).filter((k) => !router.has(k));
-          if (missing.length) await router.addTiles(await Promise.all(missing.map(async (k) => ({ key: k, buf: await loadTile(k) }))));
-          const placed = await /** @type {any} */ (router).place(coords);
-          if (!placed?.matched) continue;
-          links[key] = { ...link, limits: { ...placed.limits, built: manifest.built } };
-          changed = true;
+          try { // one link that cannot be placed leaves its own limits unknown; the others are still recorded (review 70, F-18d)
+            const coords = /** @type {[number, number][]} */ (decodePolyline(link.polyline, link.precision ?? 6));
+            const points = coords.filter((_, i) => i % 20 === 0 || i === coords.length - 1).map(([lon, lat]) => ({ lon, lat }));
+            const opened = await tiles.open(points, { latest: true, onProgress });
+            manifest = opened.manifest; newer = opened.newer;
+            const missing = tilesForChain(manifest, points, 1).filter((k) => !router.has(k));
+            if (missing.length) await router.addTiles(await Promise.all(missing.map(async (k) => ({ key: k, buf: await loadTile(k) }))));
+            const placed = await /** @type {any} */ (router).place(coords);
+            if (!placed?.matched) continue;
+            links[key] = { ...link, limits: { ...placed.limits, built: manifest.built } };
+            changed = true;
+          } catch { /* this link stays as it was */ }
         }
         if (!changed) return null;
         file = { ...file, links };

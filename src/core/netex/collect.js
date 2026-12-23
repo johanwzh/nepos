@@ -1,4 +1,4 @@
-// NeTEx data collection, ported from Nepos 1.5.7 (nepos.html lines 5818–6040).
+// NeTEx data collection, ported from Nepos 1.5.7 (that file is not in this repository).
 // Pure: takes the parsed routes and stop database as input instead of reading app state.
 import { journeyIndex } from './hub-interchanges.js';
 import { journeyStops, routeHasTrips } from './journeys.js';

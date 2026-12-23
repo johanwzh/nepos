@@ -36,6 +36,8 @@ export const CHECK_CODES = [
   'link-missing', 'link-imported', 'hub-lost', 'hub-stale', 'hub-missing-feeder', 'vehicle-limit', 'vehicle-limit-close', 'vehicle-route-check', 'tripno-overflow', 'tripno-parity', 'tripno-duplicate',
   'network-authority-mismatch', 'network-code-duplicate', 'network-copies-differ', 'set-submode', 'set-operator', 'mode-refused', 'submode-refused', 'set-submode-refused', 'route-never-runs', 'duplicate-trip-ids',
   'same-stop-twice', 'fares-unreadable', 'fare-price-missing', 'fare-not-accepted', 'fare-product-missing', 'fare-zones-empty', 'fare-no-base-price', 'fare-calendar-missing', 'ix-wait-long',
+  // given by the check or by the booking rules (booking.js), and for a long time missing here (review 69)
+  'trip-duplicate', 'block-empty', 'stop-no-use', 'ix-no-wait', 'booking-no-contact', 'booking-latest', 'booking-both', 'booking-neither', 'booking-ahead-order',
 ];
 
 /**

@@ -1,6 +1,6 @@
 // The frame around the pages: theme, language, tabs, side panels, keyboard shortcuts, status
 // bar, the empty-state placeholder, the project name popover and the message dialog.
-// Ported from Nepos 1.5.7 (nepos.html lines 2014–2066, 3407–3568, 3824–3908) and adapted.
+// Ported from Nepos 1.5.7 (that file is not in this repository) and adapted.
 import { unsavedState } from './components.js';
 import { shownSaver } from './editor-saver.js';
 import { toggleDestColumns } from './dest-columns.js';

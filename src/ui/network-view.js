@@ -100,7 +100,7 @@ function build() {
     const dark = document.documentElement.getAttribute('data-theme') === 'dark';
     view = createMapView(host, { style: styleUrlFor(app.settings, dark ? 'dark' : 'light'), dark });
     const most = Math.max(...net.segments.map((s) => s.trips), 1);
-    // Drawn as on Oversikt before (2026-10-31): width by trips, main stops only, small
+    // Drawn as on the old Oversikt page before (2026-10-31): width by trips, main stops only, small
     view.setNetwork({
       lines: net.segments.map((s) => ({ coords: s.coords, w: 2 + 6 * Math.log1p(s.trips) / Math.log1p(most), c: '#9aa7b4', tooltip: `${esc(s.lines.map(lineLabel).join(', '))} · ${s.trips}` })),
       stops: net.stops.filter((p) => p.main).map((p) => ({ lon: p.lon, lat: p.lat, r: p.lines > 1 ? 3 : 2.5, tooltip: esc(p.name) })),

@@ -65,7 +65,7 @@ export function createMapView(el, { style, dark = false }) {
     // the direction arrow (backlog 164): a style change drops images, so it is added with the layers each time
     if (!map.hasImage('nepos-arrow')) map.addImage('nepos-arrow', arrowImage(), { pixelRatio: 2 });
     for (const [id, value] of Object.entries(data)) map.addSource(id, { type: 'geojson', data: value });
-    // The network (Oversikt): stretches with their own width and colour, and the stops
+    // The network (Analysis): stretches with their own width and colour, and the stops
     map.addLayer({ id: 'network', type: 'line', source: 'network', layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: { 'line-color': ['get', 'c'], 'line-width': ['get', 'w'], 'line-opacity': 0.85 } });
     map.addLayer({ id: 'netstops', type: 'circle', source: 'netstops', paint: { 'circle-radius': ['get', 'r'], 'circle-color': isDark ? '#d8d0c0' : '#ffffff',
@@ -150,7 +150,7 @@ export function createMapView(el, { style, dark = false }) {
       put('dots', collection(trip.dots.map((d) => pointFeature([d.lon, d.lat], { r: d.r, tooltip: d.tooltip, ...(d.c ? { c: d.c } : {}) }))));
       put('ring', collection(trip.ring ? [pointFeature(trip.ring, { ink: trip.ink ?? '#000' })] : []));
     },
-    /** The network (Oversikt): lines { coords, w, c, tooltip } and stops { lon, lat, r, tooltip }. @param {{ lines: { coords: LonLat[], w: number, c: string, tooltip?: string }[], stops: { lon: number, lat: number, r: number, tooltip?: string }[] }} net */
+    /** The network (Analysis): lines { coords, w, c, tooltip } and stops { lon, lat, r, tooltip }. @param {{ lines: { coords: LonLat[], w: number, c: string, tooltip?: string }[], stops: { lon: number, lat: number, r: number, tooltip?: string }[] }} net */
     setNetwork(net) {
       put('network', collection(net.lines.map((l) => lineFeature(l.coords, { w: l.w, c: l.c, tooltip: l.tooltip ?? '' }))));
       put('netstops', collection(net.stops.map((p) => pointFeature([p.lon, p.lat], { r: p.r, tooltip: p.tooltip ?? '' }))));

@@ -1,5 +1,5 @@
 // Value rules for ERN fields. The day-code and time rules match what the Nepos 1.5.7 grid
-// accepted (nepos.html gValDC lines 4005–4010 and gParse lines 4011–4024).
+// accepted (that file is not in this repository).
 
 import { isAllowedDayCode } from '../day-codes.js';
 

@@ -1,4 +1,4 @@
-// What the user types into a time cell, ported from Nepos 1.5.7 (nepos.html gParse, lines 4011–4024).
+// What the user types into a time cell, ported from Nepos 1.5.7 (that file is not in this repository).
 
 /**
  * @param {string} raw

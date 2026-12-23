@@ -1,5 +1,4 @@
-// Filling empty time cells from stop positions, ported from Nepos 1.5.7 (nepos.html lines
-// 5080–5211). Distances are straight lines between stops (spec §7.3; no routing in 2.0). Pure:
+// Filling empty time cells from stop positions, ported from Nepos 1.5.7 (that file is not in this repository). Distances are straight lines between stops (spec §7.3; no routing in 2.0). Pure:
 // positions come in through posOf.
 import { haversineM } from './netex/geo.js';
 import { ERN_MODES } from './ern/modes.js';

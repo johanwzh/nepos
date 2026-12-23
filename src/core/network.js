@@ -1,4 +1,4 @@
-// The network on Oversikt (dashboard design 2026-10-21): every stretch between two stops a trip calls at, drawn once
+// The network on Analysis (formerly on Oversikt; dashboard design 2026-10-21): every stretch between two stops a trip calls at, drawn once
 // however many lines and patterns use it, with the number of trips on it and whether a line with errors uses it.
 // A stretch follows the line's routed link where a bus line has one (user 2026-10-31), else a straight line between
 // the stops' NSR positions; stops without a position are left out. Main stops (bold in a timetable) are marked: the

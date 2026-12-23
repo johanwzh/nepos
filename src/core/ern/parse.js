@@ -1,4 +1,4 @@
-// ERN parser, ported from Nepos 1.5.7 (nepos.html lines 2812–3005). See docs/ern/ern-format.md.
+// ERN parser, ported from Nepos 1.5.7 (that file is not in this repository). See docs/ern/ern-format.md.
 import { decodeHub, decodeLink } from '../interchanges/hub.js';
 import { orgRole } from '../orgs.js';
 import { modeFromErn } from '../modes.js';

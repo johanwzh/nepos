@@ -37,7 +37,7 @@ For anything the app writes (NeTEx XML, ERN text, JSON), compare the output with
 
 - Every visible text is a key in **both** `STRINGS.en` and `STRINGS.no` in `src/i18n/strings.js`, with the same kind of value (`tests/i18n/strings.test.js` fails otherwise). A text with values is a function: `(n) => n + ' lines'`.
 - In `index.html` a text is `data-lk="key"` (tooltip: `data-lk-title="key"`); in code, `t('key', ...args)`.
-- **English UI names.** English text (UI, comments, PR text, changelog) names screens by the English block of `strings.js`. Today the main tabs are **Tasks**, **Edit timetable**, **Manage lines**, **Calendars**, **Resources**, **Export** and **Analysis**; the tab layout may change, so look a name up before you write it.
+- **English UI names.** English text (UI, comments, PR text, changelog) names screens by the English block of `strings.js`. Today the main tabs are **Tasks**, **Editor**, **Lists**, **Fares**, **Import**, **Export** and **Analysis**; Lines, Calendars, Resources and Networks are groups on the Lists tab and open in the Editor; the tab layout may change, so look a name up before you write it.
 - **Norwegian:** reuse the term the Norwegian block already uses for the same thing (search the English text, read the `no` entry). Technical terms such as "codespace" stay as they are.
 - **Calm tone.** Plain statements of what is wrong and what to do; no exclamation marks, no blame ("Must be filled in", not "Required!").
 - **Dialogs and forms: normal text colour.** Labels and fields in a `<dialog class="n2-dialog">` use `var(--text)`, never `var(--text-m)` (grey reads as disabled; an `<input>` inherits its label's colour, so a grey label greys the typed text too). Grey is for hints only (`.n2-hint`). Build a field as `<label class="n2-field"><span>…</span> <input></label>`, buttons as `pop-btn` (`primary` for OK), `n2-actions` for the button row. Copy an existing dialog in `index.html` or `src/ui/line-table.js` instead of inventing classes; `tests/ui/dialog-colours.test.js` guards the colours. Look at the real dialog in the app (screenshot) before calling it done: jsdom tests cannot see colours.
@@ -93,7 +93,7 @@ Only if you were asked to. `CHANGELOG.md` is newest first.
 - A feature behind a flag is not described as live; ask what to write.
 
 ```
-- **Name of the feature:** what the user can now do, in a sentence or two, using the English UI names (**Edit timetable**, **Export**).
+- **Name of the feature:** what the user can now do, in a sentence or two, using the English UI names (**Editor**, **Export**).
 ```
 
 ## Documents

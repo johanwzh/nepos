@@ -1,4 +1,4 @@
-// The vehicle editor's body on the Resources page (backlog 108 + 123, design 2026-11-09 §3): the data source, the vehicle's
+// The vehicle editor's body in the Resources group (the Editor, backlog 108 + 123, design 2026-11-09 §3): the data source, the vehicle's
 // own fields, a train's elements, a compound train's trains. resources-page.js hands over what it owns (the drafts,
 // the row helper, the redraw), so this file only builds the fields.
 import { t, getLang } from '../i18n/strings.js';

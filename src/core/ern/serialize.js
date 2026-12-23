@@ -1,4 +1,4 @@
-// ERN serializer, ported from Nepos 1.5.7 (nepos.html lines 2720–2809). See docs/ern/ern-format.md.
+// ERN serializer, ported from Nepos 1.5.7 (that file is not in this repository). See docs/ern/ern-format.md.
 import { encodeHub, encodeLink } from '../interchanges/hub.js';
 import { ernCodeFor } from '../modes.js';
 import { servedRows, destKey } from '../destinations.js';

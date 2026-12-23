@@ -1,4 +1,4 @@
-// Line timetable file generator, ported from Nepos 1.5.7 (nepos.html lines 6223–6483).
+// Line timetable file generator, ported from Nepos 1.5.7 (that file is not in this repository).
 import { xe, passingTime, ernModeNeTEx, pubDelivery, compositeFrame } from './xml.js';
 import { authorityNetworkLocalId } from '../orgs.js';
 import { stopLocalId } from '../quays.js';

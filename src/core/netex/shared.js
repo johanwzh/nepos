@@ -1,4 +1,4 @@
-// _shared_data.xml generator, ported from Nepos 1.5.7 (nepos.html lines 6076–6220).
+// _shared_data.xml generator, ported from Nepos 1.5.7 (that file is not in this repository).
 import { xe, pubDelivery, compositeFrame } from './xml.js';
 import { stopLocalId, quayRef } from '../quays.js';
 import { decodePolyline } from '../../routing/geometry.js';

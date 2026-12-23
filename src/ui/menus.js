@@ -1,4 +1,4 @@
-// The application menus (navigation spec §6): Prosjekt, Linjer and Visning.
+// The application menus (navigation spec §6): Project, Edit, View and Help.
 import { app } from './state.js';
 import { $, refreshAll, runAction, persistSettings, applyTheme, onRefresh, openProjectSettings, currentPage, setPage } from './shell.js';
 import { t } from '../i18n/strings.js';

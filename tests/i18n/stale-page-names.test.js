@@ -2,6 +2,7 @@
 // longer pages of their own: they are groups on the Lists tab, opened in the Editor. A text must not send the user to a
 // page that is gone (user 2026-12-22, after the validation report; the report's own texts: check-texts.test.js).
 import { describe, it, expect, afterEach } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { STRINGS, setLang } from '../../src/i18n/strings.js';
 
 afterEach(() => setLang('no'));
@@ -107,5 +108,21 @@ describe('texts that point at things by name (review 54, E-26 / G-11)', () => {
     expect(STRINGS.no.impSetViaHint).toContain('Kontrollen');
     expect(STRINGS.no.impCalHint_discard).toContain('eksportkontrollen');
     expect(STRINGS.no.anUnknownProfile).toBe('Ukjent (ingen ruting)');
+  });
+});
+
+// Review 68 (G-9): the handbook for outside builders and the release checklist name the pages as they are today.
+describe('the builders\' handbook and the release checklist name no page that is gone', () => {
+  const FILES = ['.claude/skills/nepos-dev/conventions.md', '.claude/skills/nepos-dev/architecture.md', '.claude/skills/nepos-dev/SKILL.md', '.claude/skills/nepos-dev/pr-checklist.md', 'docs/RELEASING.md'];
+  const gone = /\bEdit timetable\b|\bManage lines\b|\*\*Calendars\*\*, \*\*Resources\*\*|`lines`, `calendars`, `assets`|Update outdated\s+files|\bResources page\b|\bCalendars page\b|\bLines page\b/;
+  for (const file of FILES) {
+    it(file, () => {
+      const text = readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
+      expect(text.match(new RegExp(gone.source, 'g')) ?? []).toEqual([]);
+    });
+  }
+  it('RELEASING.md lists every store of the project in the JSON-shape item', () => {
+    const text = readFileSync(new URL('../../docs/RELEASING.md', import.meta.url), 'utf8');
+    for (const store of ['fares', 'groups of lines', 'networks', 'external datasets']) expect(text).toContain(store);
   });
 });

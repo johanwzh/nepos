@@ -1,4 +1,4 @@
-// When each line was last exported (user 2026-10-21, for Oversikt): data/exports.json, written after every finished
+// When each line was last exported (user 2026-10-21, for Tasks): data/exports.json, written after every finished
 // export. A line's record holds the time and a fingerprint of its ERN as exported, so Nepos can tell later whether it
 // changed since. Older projects have no records until their next export; a broken file reads as none.
 import { readText, writeJson } from './fs.js';

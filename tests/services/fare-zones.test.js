@@ -21,6 +21,14 @@ describe('fetchFareZones', () => {
     expect(calls[0].headers['ET-Client-Name']).toBe('test-nepos');
     expect(zones[0]).toEqual({ id: 'AKT:FareZone:1', name: 'Sone 1', authority: 'AKT:Authority:AKT_ID', neighbours: ['AKT:FareZone:2'] });
   });
+  it('stops when a server ignores skip and sends the same full page again (review 70, F-18e)', async () => {
+    let calls = 0;
+    const page = Array.from({ length: 200 }, (_, i) => zone(i + 1));
+    const fn = async () => { calls++; if (calls > 20) throw new Error('never ends'); return { ok: true, status: 200, json: async () => page }; };
+    const zones = await fetchFareZones({ baseUrl: 'https://x.test', clientName: 'c', fetch: fn });
+    expect(zones).toHaveLength(200);
+    expect(calls).toBe(2);
+  });
   it('fails on an error answer', async () => {
     await expect(fetchFareZones({ baseUrl: 'https://x.test', clientName: 'c', fetch: async () => ({ ok: false, status: 500 }) })).rejects.toThrow('500');
   });

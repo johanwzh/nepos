@@ -122,7 +122,7 @@ export function createTileSource({ fs, baseUrl, set = 'road', fetch = globalThis
     return bytes;
   }
 
-  /** Download these tiles of the session's build, a few at a time, reporting progress; then cache them in the background. @param {string[]} keys */
+  /** Download these tiles of the session's build, all at once (the browser queues them), reporting progress; then cache them in the background (a few at a time). @param {string[]} keys */
   async function fetchAll(keys, /** @type {((d: number, n: number) => void) | undefined} */ onProgress, writeManifest = false) {
     const m = /** @type {Manifest} */ (session);
     let done = 0;

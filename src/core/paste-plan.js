@@ -1,4 +1,4 @@
-// Where a pasted block goes, Excel's way (backlog 102, spec 2026-11-04-paste-everywhere-design.md). Pure: no grid, no DOM.
+// Where a pasted block goes, Excel's way (backlog 102; its spec is not in this repository). Pure: no grid, no DOM.
 import { canonicalDayCode, isAllowedDayCode } from './day-codes.js';
 
 /**

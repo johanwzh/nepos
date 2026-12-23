@@ -1,4 +1,4 @@
-// Ressurser (list pages, decided 2026-10-16): merkevarer and organisations in one list on the shared
+// The Resources group of the Lists tab (list pages, decided 2026-10-16): merkevarer and organisations in one list on the shared
 // frame, mixed and sorted by name. An organisation is listed once per role (Autoritet, Operatør): in
 // NeTEx the role is the thing referred to, with its own ID. Each opens its own editor with the
 // navigator on the right: a merkevare is edited in full (name, website); a role comes from Entur's

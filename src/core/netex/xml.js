@@ -1,4 +1,4 @@
-// NeTEx XML helpers, ported from Nepos 1.5.7 (nepos.html lines 5742–5815).
+// NeTEx XML helpers, ported from Nepos 1.5.7 (that file is not in this repository).
 import { ERN_MODES } from '../ern/modes.js';
 import { VERSION } from '../../version.js';
 
