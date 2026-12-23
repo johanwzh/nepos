@@ -115,6 +115,16 @@ describe('the calendar editor', () => {
     expect(titles()[0]).toContain('Juni 2026');
   });
 
+  it('review 53 (E-21): a day clicked redraws the editor, which keeps its scroll; another calendar starts at the top', () => {
+    app.calendars = [{ id: 'c1', name: 'V', ranges: [['20261201', '20270301']] }, { id: 'c2', name: 'W', ranges: [['20261201', '20261231']] }];
+    showInEditor('calendar', 'c1');
+    other().querySelector('.ce-main').scrollTop = 150;
+    toggle('20261201');
+    expect(other().querySelector('.ce-main').scrollTop).toBe(150);
+    showInEditor('calendar', 'c2');
+    expect(other().querySelector('.ce-main').scrollTop).toBe(0);
+  });
+
   it('opens an empty calendar at the current month', () => {
     newVia('calendar');
     expect(titles()[0]).toContain('Oktober 2026');

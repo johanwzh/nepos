@@ -7,6 +7,7 @@ import { newRoute } from './route-editor.js';
 import { newDraft } from './calendars-page.js';
 import { newBrandingDraft, newTagDraft } from './resources-page.js';
 import { newNetworkDraft } from './network-editor.js';
+import { watchPopup, closePopup } from './popup.js';
 
 /** @returns {{ kind: string, label: string, enabled: boolean, run: () => void }[]} */
 export function newEntries() {
@@ -21,11 +22,12 @@ export function newEntries() {
   ];
 }
 
-export function closeNewMenu() { document.querySelector('.nav-new-menu')?.remove(); }
+export function closeNewMenu() { closePopup('new-menu'); document.querySelector('.nav-new-menu')?.remove(); }
 
 /** Open (or close) the menu at a button: above it (the navigator's button is at the bottom of its pane) or below it. @param {HTMLElement} btn @param {'above' | 'below'} [side] */
 export function toggleNewMenu(btn, side = 'above') {
   if (document.querySelector('.nav-new-menu')) { closeNewMenu(); return; }
+  closePopup('new-menu'); // a menu removed from the page by hand leaves its watcher behind
   if (!app.meta) return;
   const menu = document.createElement('div');
   menu.className = 'map-ctx nav-new-menu';
@@ -41,5 +43,6 @@ export function toggleNewMenu(btn, side = 'above') {
   const r = btn.getBoundingClientRect();
   menu.style.left = `${Math.round(r.left)}px`;
   menu.style.top = side === 'above' ? `${Math.max(8, Math.round(r.top - menu.offsetHeight - 2))}px` : `${Math.round(r.bottom + 2)}px`;
-  setTimeout(() => document.addEventListener('mousedown', (ev) => { if (!menu.contains(/** @type {Node} */ (ev.target))) menu.remove(); }, { once: true }), 0);
+  // closes on a press outside (its own button toggles it), on Escape, and a press inside that chooses nothing leaves it open (review 53, E-20)
+  watchPopup('new-menu', { el: menu, anchor: () => btn });
 }

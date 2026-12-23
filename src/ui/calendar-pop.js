@@ -3,21 +3,16 @@
 import { app } from './state.js';
 import { t } from '../i18n/strings.js';
 import { byDate } from '../core/calendars.js';
+import { watchPopup, closePopup } from './popup.js';
 
 /** @type {HTMLElement | null} */
 let pop = null;
 let anchorId = '';
 
 export function closeCalendarPop() {
+  closePopup('calendar-pop');
   pop?.remove();
   pop = null;
-  document.removeEventListener('mousedown', outside, true);
-}
-
-/** @param {MouseEvent} e */
-function outside(e) {
-  const target = /** @type {HTMLElement} */ (e.target);
-  if (pop && !pop.contains(target) && target.id !== anchorId) closeCalendarPop();
 }
 
 /** Under the button (looked up by id, so it survives a redraw of the page), measured now and once more after layout. */
@@ -66,5 +61,6 @@ export function toggleCalendarPop(buttonId, ids, onToggle) {
   });
   document.body.appendChild(pop);
   place();
-  document.addEventListener('mousedown', outside, true);
+  // closes on a press outside (not on its button), and on Escape (review 53, E-20)
+  watchPopup('calendar-pop', { el: pop, anchor: () => document.getElementById(anchorId), onClose: () => { pop = null; } });
 }

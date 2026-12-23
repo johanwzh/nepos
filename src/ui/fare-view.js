@@ -3,6 +3,7 @@
 // grid shows the same prices from the first stop. Matrix edits are held here until Apply, which writes them into the product,
 // accepts the matrix for these stops and saves data/fares.json (the line itself stays as it is, saved with the line).
 import { app } from './state.js';
+import { watchPopup, forgetPopup } from './popup.js';
 import { t } from '../i18n/strings.js';
 import { FARES } from './features.js';
 import { onGridRender, setPriceColumn, render as renderGrid } from './grid.js';
@@ -148,7 +149,9 @@ function chipBar(host, /** @type {any} */ set, /** @type {boolean} */ ro) {
       list.appendChild(lab);
     }
     host.appendChild(list);
-  }
+    // closes on a press outside (not on Select), and on Escape (review 53, E-20); the draw below replaces it
+    watchPopup('fare-pop', { el: list, anchor: () => bar.querySelector('.fv-select'), onClose: () => { state.pop = false; draw(); } });
+  } else forgetPopup('fare-pop');
 }
 
 /** The table sets a change reaches: this one, or every set of the line. @param {any} set @param {boolean} all */

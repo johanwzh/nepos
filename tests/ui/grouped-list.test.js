@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { createGroupedListView, resetGroupedStates } from '../../src/ui/list-view.js';
+import { createGroupedListView, resetGroupedStates, clearListFilters } from '../../src/ui/list-view.js';
 
 /** @param {string} kind @param {string[]} names @param {Record<string, any>} [extra] */
 function group(kind, names, extra = {}) {
@@ -87,6 +87,42 @@ describe('grouped list frame', () => {
     expect(root.querySelector('#f-line')).toBeNull();
     expect(root.querySelector('#t-calendar')).not.toBeNull();
     expect(root.querySelector('.lv-group[data-kind="calendar"]')?.classList.contains('current')).toBe(true);
+  });
+
+  it('review 53 (E-13): Enter and Space on a button do not edit the selected row; a folded group has no rows for the keys', () => {
+    const { view, groups } = make();
+    const click = (/** @type {string} */ id) => /** @type {HTMLElement} */ (root.querySelector(`.lv-row[data-id="${id}"]`)).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    click('line:Alpha');
+    const onEdit = /** @type {any} */ (groups[0].spec.onEdit);
+    const btn = /** @type {HTMLElement} */ (root.querySelector('.lv-gfold'));
+    btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    expect(onEdit).not.toHaveBeenCalled();
+    // the keys still work from the list itself
+    root.querySelector('.lv-gbody')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    expect(onEdit).toHaveBeenCalledWith('line:Alpha');
+    // fold the group the selection is in: nothing is selected for the keys or the tools any more
+    /** @type {HTMLElement} */ (root.querySelector('.lv-group[data-kind="line"] .lv-gfold')).click();
+    expect(view.selected()).toEqual([]);
+    expect(root.querySelector('.lv-count')?.textContent).toBe('');
+    onEdit.mockClear();
+    root.querySelector('.lv-gbody')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    expect(onEdit).not.toHaveBeenCalled();
+  });
+
+  it('review 53 (E-18): the search, the finders and the selection can be cleared for another project, the sort stays', () => {
+    const { view } = make();
+    const input = () => /** @type {HTMLInputElement} */ (root.querySelector('#lv-search'));
+    input().value = 'zzz'; input().dispatchEvent(new Event('input'));
+    expect(root.querySelectorAll('.lv-row').length).toBe(0);
+    clearListFilters();
+    view.render();
+    expect(input().value).toBe('');
+    expect(root.querySelectorAll('.lv-row').length).toBe(4);
+    /** @type {HTMLElement} */ (root.querySelector('.lv-row[data-id="line:Beta"]')).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(view.selected()).toEqual(['line:Beta']);
+    clearListFilters();
+    view.render();
+    expect(view.selected()).toEqual([]);
   });
 
   it('has one footer that counts everything; Discard all asks once', () => {

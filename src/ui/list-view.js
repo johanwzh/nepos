@@ -148,6 +148,8 @@ export function createListView(root, spec) {
   function onKey(e) {
     const tag = /** @type {HTMLElement} */ (e.target).tagName;
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || document.querySelector('dialog[open]')) return;
+    // Enter or Space on a button or a link is that button's own (review 53, E-13): New, a fold arrow, a tool
+    if ((tag === 'BUTTON' || tag === 'A') && (e.key === 'Enter' || e.key === ' ')) return;
     const ctrl = e.ctrlKey || e.metaKey;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       if (!shown.length) return;
@@ -283,6 +285,14 @@ function saveFolds(f) {
 const groupedStates = new Map();
 /** Forget the grouped lists' state (tests). */
 export function resetGroupedStates() { groupedStates.clear(); }
+
+/** Another project: clear the search, the finders and the selection of every grouped list; the sort and the folds stay (review 53, E-18). */
+export function clearListFilters() {
+  for (const vs of groupedStates.values()) {
+    vs.query = '';
+    for (const g of vs.groups.values()) { g.finder = {}; g.sel = new Set(); g.anchor = null; }
+  }
+}
 
 /** Does a row match the shared search? The spec's own `search` texts, else its columns' texts. @param {ListSpec} spec @param {any} row @param {string} q */
 function searchHit(spec, row, q) {
@@ -431,6 +441,8 @@ export function createGroupedListView(root, cfg) {
   function onKey(e) {
     const tag = /** @type {HTMLElement} */ (e.target).tagName;
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || document.querySelector('dialog[open]')) return;
+    // Enter or Space on a button or a link is that button's own (review 53, E-13): New, a fold arrow, a tool
+    if ((tag === 'BUTTON' || tag === 'A') && (e.key === 'Enter' || e.key === ' ')) return;
     const g = cur(), st = gs(g.kind), ids = shown.get(g.kind) ?? [];
     const ctrl = e.ctrlKey || e.metaKey;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -449,10 +461,10 @@ export function createGroupedListView(root, cfg) {
     } else if (ctrl && e.key.toLowerCase() === 'c') {
       e.preventDefault();
       void copySelected();
-    } else if (e.key === 'Enter' && st.anchor && st.sel.has(st.anchor)) {
+    } else if (e.key === 'Enter' && st.anchor && st.sel.has(st.anchor) && ids.includes(st.anchor)) {
       e.preventDefault();
       g.spec.onEdit(st.anchor);
-    } else if (e.key === 'Delete' && st.sel.size && g.spec.onDelete) {
+    } else if (e.key === 'Delete' && selected().length && g.spec.onDelete) {
       e.preventDefault();
       g.spec.onDelete(selected());
     }
@@ -494,10 +506,11 @@ export function createGroupedListView(root, cfg) {
           return sort.dir * (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'nb', { numeric: true }));
         });
       }
-      shownRows.set(g.kind, rows);
-      shown.set(g.kind, rows.map(spec.rowId));
-      if (q && !rows.length) continue; // a search hides groups without matches
+      if (q && !rows.length) { shownRows.set(g.kind, rows); shown.set(g.kind, []); continue; } // a search hides groups without matches
       const folded = !q && !!folds[g.kind];
+      // a folded group has no rows on screen, so none for the keys, the tools and the count (review 53, E-13)
+      shownRows.set(g.kind, folded ? [] : rows);
+      shown.set(g.kind, folded ? [] : rows.map(spec.rowId));
       const grid = colGrid(spec);
       const head = spec.columns.map((c) => (c.sort ? `<span data-col="${c.key}" class="${c.key === sort.col ? 'sorted' : ''}" data-dir="${c.key === sort.col ? sort.dir : ''}">${esc(c.label())}</span>` : `<span>${esc(c.label())}</span>`)).join('');
       const rowsHtml = rows.map((r) => {
@@ -516,6 +529,8 @@ export function createGroupedListView(root, cfg) {
     const notice = cfg.notice?.() ?? '';
     body.innerHTML = (notice ? `<p class="assets-status bad lv-notice">${esc(notice)}</p>` : '') + (html || `<div class="lv-empty">${esc(t('noMatches'))}</div>`);
     body.scrollTop = vs.scroll;
+    const search = /** @type {HTMLInputElement | null} */ (root.querySelector('#lv-search'));
+    if (search && search.value !== vs.query && document.activeElement !== search) search.value = vs.query; // cleared for another project
     if (paneFor !== vs.current) buildPane();
     showSelection();
     showFooter();

@@ -5,7 +5,7 @@ import { app } from './state.js';
 import { $, onRefresh, onLinesChanged, setPage, currentPage } from './shell.js';
 import { t } from '../i18n/strings.js';
 import { toggleNewMenu } from './new-menu.js';
-import { createGroupedListView } from './list-view.js';
+import { createGroupedListView, clearListFilters } from './list-view.js';
 import { lineGroup } from './line-table.js';
 import { calendarGroup } from './calendars-page.js';
 import { resourceGroups } from './resources-page.js';
@@ -77,13 +77,20 @@ function groups() {
 }
 
 
+/** The project the list was last drawn for: another one clears the search, the finders and the selection (review 53, E-18). @type {any} */
+let drawnFor;
+
 /** Draw the list when its tab is shown. */
 export function renderLists() {
   const el = document.getElementById('lists-root');
   if (!el || !view) return;
   el.hidden = !app.meta;
   if (el.hidden || currentPage() !== 'lists') return;
+  const anotherProject = drawnFor !== undefined && app.fs !== drawnFor;
+  if (anotherProject) { clearListFilters(); app.linesFilterCal = null; }
+  drawnFor = app.fs;
   view.render();
+  if (anotherProject) view.refreshFinders();
 }
 
 /** The ids of a group in the order and filter the list shows them (the navigator follows it); empty before the list was shown. @param {string} kind */
@@ -110,6 +117,7 @@ export function initListsPage() {
   const el = $('lists-root');
   el.innerHTML = '';
   delete el.dataset.lv;
+  drawnFor = undefined;
   view = createGroupedListView(el, {
     id: 'lists',
     groups: groups(),

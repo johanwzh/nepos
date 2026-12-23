@@ -12,6 +12,7 @@ import { renderMatrix } from './fare-matrix.js';
 import { showFareView } from './fare-view.js';
 import { renderZoneSection } from './fare-zone-section.js';
 import { toggleCalendarPop, closeCalendarPop } from './calendar-pop.js';
+import { keepView } from './keep-view.js';
 import { ensureFareZones, loadCachedFareZones } from './fare-zones.js';
 import {
   currentFares, currentProduct, currentCategory, setProductDraft, setCategoryDraft, saveFaresNow, discardAllFares, stopPlaceOf, writeFaresNow,
@@ -409,6 +410,17 @@ export function renderFaresPage() {
   if (currentPage() !== 'fares') { closeCalendarPop(); return; }
   const body = document.getElementById('fares-body');
   if (!body) return;
+  // the scroll and the focus stay when the same item is drawn again (review 53, E-21)
+  const was = drawnKey;
+  keepView(body, ['.fr-main', '.fr-zone-list'], () => drawFaresPage(body), { keepIf: () => app.fareSelected === was });
+  drawnKey = app.fareSelected;
+}
+
+/** The product or category the page was drawn for last time. @type {string | null} */
+let drawnKey = null;
+
+/** @param {HTMLElement} body */
+function drawFaresPage(body) {
   body.innerHTML = '';
   if (!app.meta) { body.appendChild(el('p', 'assets-coming', t('noProjectOpen'))); return; }
   if (app.faresError) { body.appendChild(el('p', 'assets-status bad', t('faresUnreadable'))); return; }

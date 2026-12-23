@@ -20,6 +20,31 @@ const errs = () => q('.bk-errs').textContent ?? '';
 
 beforeEach(() => { loadAppMarkup(); });
 
+describe('typing a duration (review 53, A-N1)', () => {
+  const open = () => {
+    openBookingForm({ booking: { access: 'public', phone: '1', methods: ['callOffice'], minAhead: 'PT30M' }, x: 0, y: 0, onApply: () => {} });
+    const ahead = /** @type {HTMLInputElement} */ (q('.bk-mode[value="ahead"]'));
+    ahead.checked = true; ahead.dispatchEvent(new Event('change', { bubbles: true }));
+    q('.bk-dur[data-k="minAhead"] .bk-dur-read').click();
+    return /** @type {HTMLInputElement} */ (q('.bk-dur[data-k="minAhead"] .bk-dur-input'));
+  };
+  it('Escape in the field: the window closes with the old value and nothing typed is applied (in this window Escape reaches the window first, so the report\'s case cannot be reached by the keyboard; the field also ends only once)', () => {
+    let applied = 0;
+    openBookingForm({ booking: { access: 'public', phone: '1', methods: ['callOffice'], minAhead: 'PT30M' }, x: 0, y: 0, onApply: () => { applied++; } });
+    const ahead = /** @type {HTMLInputElement} */ (q('.bk-mode[value="ahead"]'));
+    ahead.checked = true; ahead.dispatchEvent(new Event('change', { bubbles: true }));
+    q('.bk-dur[data-k="minAhead"] .bk-dur-read').click();
+    const input = /** @type {HTMLInputElement} */ (q('.bk-dur[data-k="minAhead"] .bk-dur-input'));
+    input.value = '5 t';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(document.querySelector('.bk-dur[data-k="minAhead"]')).toBeNull();
+    expect(applied).toBe(0);
+  });
+  it('the placeholder uses the words of the language', () => {
+    expect(open().placeholder).toBe(`1 ${durationText(1440).split(' ')[1]} 4 ${durationText(60).split(' ')[1]} 30 ${durationText(1).split(' ')[1]}`);
+  });
+});
+
 describe('durations', () => {
   it('reads and writes the ISO durations, and says them in words', () => {
     expect(minutesOf('PT90M')).toBe(90);

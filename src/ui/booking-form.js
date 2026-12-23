@@ -156,10 +156,13 @@ export function openBookingForm({ booking, req = false, allowReq = true, startFr
       const input = document.createElement('input');
       input.className = 'bk-dur-input';
       input.value = dur[k] ? durationText(dur[k]) : '';
-      input.placeholder = '1 d 4 t 30 m';
+      input.placeholder = `1 ${t('bkDurD')} 4 ${t('bkDurH')} 30 ${t('bkDurM')}`;
       read.replaceWith(input);
       input.focus();
+      let finished = false; // replacing the field makes Chrome send blur while it still counts as connected: one ending only
       const done = (/** @type {boolean} */ keep) => {
+        if (finished) return;
+        finished = true;
         const m = typedMinutes(input.value);
         if (keep && m !== null) dur[k] = m;
         input.replaceWith(read);

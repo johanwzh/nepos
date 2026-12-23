@@ -4,6 +4,7 @@
 import { app } from './state.js';
 import { setPage, currentPage, onRefresh, updateStatusBar } from './shell.js';
 import { registerSaver } from './editor-saver.js';
+import { keepView } from './keep-view.js';
 
 /** @typedef {'line' | 'calendar' | 'resource' | 'network'} EditorKind */
 const KINDS = /** @type {EditorKind[]} */ (['line', 'calendar', 'resource', 'network']);
@@ -60,14 +61,25 @@ export function redrawEditor() {
   if (currentPage() === 'edit' && app.editorKind !== 'line') renderEditorContent();
 }
 
+/** The item the Editor shows, with its kind. @param {EditorKind} kind */
+const itemOf = (kind) => `${kind}:${kind === 'calendar' ? app.calendarSelected : kind === 'resource' ? app.resourceSelected : kind === 'network' ? app.networkSelected : ''}`;
+/** The item drawn last time, so a redraw of the same one keeps its scroll. */
+let drawnItem = '';
+
 /** Show the kind in `app.editorKind`; an editor whose item is gone sends the Editor back to the line. */
 export function renderEditorContent() {
   const host = document.getElementById('edit-other');
   if (!host) return;
   let kind = app.meta ? app.editorKind : 'line';
   if (currentPage() === 'edit' && kind !== 'line') {
-    host.replaceChildren();
-    if (!renderers[kind]?.(host)) kind = 'line';
+    const drawing = kind;
+    // the scroll and the focus stay when the same item is drawn again after a tick or a choice (review 53, E-21)
+    const was = drawnItem;
+    keepView(host, ['.ce-main', '.re-main', '.fr-zone-list'], () => {
+      host.replaceChildren();
+      if (!renderers[kind]?.(host)) kind = 'line';
+    }, { keepIf: () => itemOf(drawing) === was && /** @type {EditorKind} */ (kind) !== 'line' });
+    drawnItem = /** @type {EditorKind} */ (kind) === 'line' ? '' : itemOf(drawing);
   }
   if (kind === 'line') host.replaceChildren();
   app.editorKind = kind;

@@ -31,6 +31,24 @@ beforeEach(() => {
   setPage('fares');
 });
 
+describe('Takster: a redraw keeps the view (review 53, E-21)', () => {
+  it('an edit that redraws the page keeps the scroll of the editor, and the same product is not sent to the top', () => {
+    q('#fare-new').click();
+    const main = () => q('.fr-main');
+    main().scrollTop = 120;
+    qa('.fr-seg-btn').find((b) => b.dataset.value === 'time')?.click(); // redraws the page
+    expect(main().scrollTop).toBe(120);
+  });
+  it('another product starts at the top', () => {
+    q('#fare-new').click();
+    q('.fr-main').scrollTop = 120;
+    app.fareSelected = `c:${cats[0].id}`;
+    app.fareDrafts.set(`c:${cats[0].id}`, { kind: 'category', value: cats[0] });
+    refreshAll();
+    expect(q('.fr-main').scrollTop).toBe(0);
+  });
+});
+
 describe('Takster: the page', () => {
   it('seeds Adult, Child and Senior as unsaved categories, and offers a first product', () => {
     expect(qa('.ce-item').map((e) => e.textContent)).toEqual(['Voksen ●', 'Barn ●', 'Honnør ●']);
