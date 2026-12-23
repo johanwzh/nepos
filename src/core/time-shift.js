@@ -25,7 +25,7 @@ export function shiftTimes(col, rows, minutes) {
   const first = next.get(firstRow);
   const wrap = first === undefined ? 0 : first < day ? 1440 : first >= day + 1440 ? -1440 : 0;
   for (const [r, m] of next) {
-    const v = m + wrap;
+    const v = Math.max(m + wrap, day); // a later time never goes before the start of the trip's day (no day -1, review 44)
     const dayOffset = Math.floor(v / 1440);
     const rest = v - dayOffset * 1440;
     // In place: anything holding the cell (an open note box) keeps the right one

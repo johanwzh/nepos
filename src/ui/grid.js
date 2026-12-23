@@ -20,6 +20,7 @@ import { openFnEditor, closeFnEditor, updateFnPreview } from './footnote-editor.
 import { interpolateTime, extrapolateTime, speedUnit, toKmh, interpolateSpan, fixDayOffsets, missingPasses } from '../core/interpolate.js';
 import { openDayCodeHelper } from './day-code-helper.js';
 import { sortColumns } from '../core/column-sort.js';
+import { closeFloatBox } from './float-box.js';
 import { activeTool, setJogHandler, onToolChange, setUnpackHandler, notifySelection, jogStep, setEscGuard } from './power-tools.js';
 
 /** The tools that lock the cells: all but the Tidsforskyver, which leaves them editable (hypothesis, user 2026-10-28). */
@@ -493,6 +494,7 @@ function unpackBlock() {
   if (!confirm(t('ivUnpackConfirm', trips.length + 1))) return;
   delete parent.block;
   grid.cols = withoutBlocks(grid.cols);
+  ancC = endC = grid.cols.indexOf(parent); // the band and end columns are gone: the selection goes to the trip itself (review 44)
   insertColumnsAfter(grid.cols.indexOf(parent), trips);
 }
 
@@ -897,6 +899,10 @@ function reportTripFacts() {
 // ─── Render ─────────────────────────────────────────────────────────────────
 export function render() {
   if (!grid.active) return;
+  // A box that edits a cell or a trip is closed when rows or trips change under it: its Apply would land on another one (review 44)
+  const shape = shapeKey();
+  if (renderedShape !== null && shape !== renderedShape && document.querySelector('.float-box:not(.iv-box)')) closeFloatBox();
+  renderedShape = shape;
   clearEndMarks();
   syncBlocks();
   notifySelection(`${inDC}|${ancR},${ancC}|${endR},${endC}`);
@@ -950,6 +956,8 @@ let drawn = null;
 /** Columns with a committed time not yet drawn: the next update repaints them whole (with their block). */
 const pendingCols = new Set();
 
+/** The shape of the table at the last full drawing. @type {string | null} */
+let renderedShape = null;
 /** The columns and rows: a patch never adds or removes cells. */
 const shapeKey = () => `${grid.stops.length}|${grid.cols.map((c) => c.uid + (c.virt ? `:${c.virt}` : '')).join(',')}`;
 /** Plain time cells selected: no other row, mode or power tool (the Time shifter leaves the cells as they are). */
@@ -1123,7 +1131,9 @@ function projectDestTexts() {
 }
 
 /** What an undo step belongs to: the columns (by ID) and the number of rows. */
-const undoKey = () => `${grid.stops.length}|${grid.cols.map((c) => c.uid).join(',')}`;
+/** Counts the rows added and deleted: an undo step taken before that no longer fits the stops (review 44). */
+let rowChanges = 0;
+const undoKey = () => `${rowChanges}|${grid.stops.length}|${grid.cols.map((c) => c.uid).join(',')}`;
 
 /** Run a destination action with one step of undo, then show it. @param {() => void} fn */
 function destAction(fn) {
@@ -1973,10 +1983,15 @@ function keyStopCol(e) {
     case 'ArrowRight': e.preventDefault(); if (!grid.cols.length) break; inStopCol = false; ancC = 0; endC = 0; render(); scrollTo(ancR, 0); break;
     case 'Escape': e.preventDefault(); inStopCol = false; render(); break;
     case 'Enter': case 'F2': e.preventDefault(); editStop(ancR); break;
-    case 'Delete': case 'Backspace':
+    case 'Delete': case 'Backspace': {
       e.preventDefault();
-      if (grid.stops[ancR] && !grid.stops[ancR].isDwellArr) { grid.stops[ancR].name = ''; grid.stops[ancR].stopId = null; render(); }
+      // every selected stop (review 44); a waiting stop is two rows and both are emptied
+      const rows = new Set();
+      for (let r = Math.min(ancR, endR); r <= Math.max(ancR, endR); r++) for (const s of stopRows(r)) rows.add(s);
+      for (const s of rows) { s.name = ''; s.stopId = null; }
+      if (rows.size) render();
       break;
+    }
     default:
       if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && grid.stops[ancR] && !grid.stops[ancR].isDwellArr) {
         e.preventDefault();
@@ -2617,6 +2632,7 @@ function insertCol(at) {
 }
 /** @param {number} at */
 function insertRow(at) {
+  rowChanges++;
   grid.stops.splice(at, 0, { name: '', stopId: null, bold: false, sep: false, isDwellArr: false, price: null });
   for (const col of grid.cols) { col.cells.splice(at, 0, null); col.dests.splice(at, 0, null); }
   for (const col of grid.cols) for (const cell of col.cells) if (cell && cell.interchange && cell.interchange.targetR >= at) cell.interchange.targetR++;
@@ -2706,10 +2722,12 @@ function dropCol(ci) {
 function deleteRow(ri) {
   if (grid.cols.some((col) => col.cells[ri] !== null) && !confirm(t('confirmDelRow'))) return;
   dropRow(ri);
+  render();
 }
 
 /** @param {number} ri */
 function dropRow(ri) {
+  rowChanges++;
   // The departure row of a dwell stop goes: its arrival row is an ordinary stop again
   if (grid.stops[ri - 1]?.isDwellArr) grid.stops[ri - 1].isDwellArr = false;
   grid.stops.splice(ri, 1);
@@ -2720,8 +2738,7 @@ function dropRow(ri) {
       else if (cell.interchange.targetR > ri) cell.interchange.targetR--;
     }
   }
-  ancR = clampR(ancR); endR = clampR(endR);
-  render();
+  ancR = clampR(ancR); endR = clampR(endR); // the caller draws: deleting several rows draws once (review 45)
 }
 
 /** Wire keyboard, paste and the context menu once at start-up. */

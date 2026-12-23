@@ -60,3 +60,22 @@ describe('loose ends (2026-10-17)', () => {
     expect(before.time).toBe('0702');
   });
 });
+
+describe('a later time stepped back past the start of the trip day (review 44)', () => {
+  it('stops at 00:00 of that day: no day before it', () => {
+    const col = { cells: [{ time: '0005', dayOffset: 0 }, { time: '0010', dayOffset: 0 }] };
+    shiftTimes(col, [1], -15);
+    expect(col.cells[1]).toMatchObject({ time: '0000', dayOffset: 0 });
+    expect(col.cells[0]).toMatchObject({ time: '0005', dayOffset: 0 });
+  });
+  it('a trip that starts after midnight stops at 00:00 of its own day', () => {
+    const col = { cells: [{ time: '0005', dayOffset: 1 }, { time: '0010', dayOffset: 1 }] };
+    shiftTimes(col, [1], -15);
+    expect(col.cells[1]).toMatchObject({ time: '0000', dayOffset: 1 });
+  });
+  it('the first time still wraps round within its day, as before', () => {
+    const col = { cells: [{ time: '0005', dayOffset: 0 }, { time: '0010', dayOffset: 0 }] };
+    shiftTimes(col, [0, 1], -15);
+    expect(col.cells.map((c) => c.time + c.dayOffset)).toEqual(['23500', '23550']);
+  });
+});
