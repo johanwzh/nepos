@@ -3,6 +3,7 @@
 // (the reversed inbound table) the upper triangle is the way back, optionally mirrored. The renderer does not own the
 // prices: onPrice gets the change and returns the new product, which the cells then show.
 import { cellOf, pairKey, derivedPrice, setPrice } from '../core/fares.js';
+import { t } from '../i18n/strings.js';
 
 /** @typedef {import('../core/fares.js').FareProduct} FareProduct */
 /** @typedef {import('../core/fares.js').MatrixStop} MatrixStop */
@@ -12,8 +13,20 @@ const el = (tag, cls, text = '') => { const e = document.createElement(tag); e.c
 
 /** A price as shown: whole when whole, else two decimals. @param {number} n */
 const showPrice = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
-/** @param {string} s @returns {number | null} */
-const parsePrice = (s) => { const x = s.trim().replace(',', '.'); if (x === '') return null; const n = Number(x); return Number.isFinite(n) && n >= 0 ? n : null; };
+/**
+ * A price as people write it: "45", "45,5", "45 kr", "kr 45", "45,-", "1 200" (a space, also a no-break one), "1.200" (a point and three digits is
+ * a thousand, user 2026-12-23), "1.200,50". An empty text is no price (clears it); anything else that is not a number is not a price.
+ * @param {string} s @returns {{ ok: true, value: number | null } | { ok: false }}
+ */
+export function parsePrice(s) {
+  let x = s.replace(/[\s\u00a0\u202f]+/g, ' ').trim();
+  if (x === '') return { ok: true, value: null };
+  x = x.replace(/^(?:kr\.?|nok)\s*/i, '').replace(/\s*(?:kr\.?|nok|[,.]-|-)$/i, '').trim();
+  if (/^\d{1,3}(?: \d{3})+(?:[,.]\d+)?$/.test(x)) x = x.replace(/ /g, '');
+  else if (/^[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?$/.test(x)) x = x.replace(/\./g, '');
+  if (!/^\d+(?:[.,]\d+)?$/.test(x)) return { ok: false };
+  return { ok: true, value: Number(x.replace(',', '.')) };
+}
 
 /**
  * @param {HTMLElement} host
@@ -61,15 +74,27 @@ export function renderMatrix(host, { product, stops, mateStops = null, mirror = 
     }
   }
 
+  /** The price now in a cell. @param {typeof cells[number]} cell */
+  const priceOf = (cell) => prod.prices[cell.mirrorOf ? pairKey(cell.mirrorOf.from, cell.mirrorOf.to) : pairKey(cell.from, cell.to)];
+
   /** Show the prices of `prod` in the cells. */
   const paint = () => {
     for (const cell of cells) {
-      const key = cell.mirrorOf ? pairKey(cell.mirrorOf.from, cell.mirrorOf.to) : pairKey(cell.from, cell.to);
-      const v = prod.prices[key];
+      const v = priceOf(cell);
       const shown = v == null ? '' : peekPercent != null ? String(derivedPrice(v, peekPercent)) : showPrice(v);
       if (cell.input && document.activeElement !== cell.input) cell.input.value = shown;
       cell.td.classList.toggle('fm-missing', v == null && peekPercent == null);
     }
+  };
+
+  /** A typed text that is a price goes in; one that is not leaves the old price, shows it, and marks the cell. @param {typeof cells[number]} cell @param {string} text */
+  const enter = (cell, text) => {
+    const input = cell.input;
+    const r = parsePrice(text);
+    if (input) { input.classList.toggle('fm-bad', !r.ok); input.title = r.ok ? '' : t('fareBadPrice'); }
+    if (r.ok) { commit(cell, r.value); return; }
+    const v = priceOf(cell);
+    if (input) input.value = v == null ? '' : showPrice(v);
   };
 
   /** @param {{ from: string, to: string, mirrorPair: { from: string, to: string } | null }} cell @param {number | null} value */
@@ -99,7 +124,8 @@ export function renderMatrix(host, { product, stops, mateStops = null, mirror = 
       else if (e.key === 'ArrowLeft' && input.selectionStart === 0) { e.preventDefault(); move(r, c, 0, -1); }
       else if (e.key === 'ArrowRight' && input.selectionEnd === input.value.length) { e.preventDefault(); move(r, c, 0, 1); }
     });
-    input.addEventListener('change', () => { commit(cell, parsePrice(input.value)); });
+    input.addEventListener('change', () => { enter(cell, input.value); });
+    input.addEventListener('input', () => { input.classList.remove('fm-bad'); input.title = ''; });
     input.addEventListener('blur', paint);
     input.addEventListener('paste', (e) => {
       const text = e.clipboardData?.getData('text') ?? '';
@@ -109,7 +135,7 @@ export function renderMatrix(host, { product, stops, mateStops = null, mirror = 
       text.replace(/\r/g, '').replace(/\n$/, '').split('\n').forEach((line, i) => line.split('\t').forEach((v, j) => {
         const target = grid[r0 + i]?.[c0 + j];
         const hit = target && !target.readOnly ? cells.find((x) => x.input === target) : null;
-        if (hit) commit(hit, parsePrice(v));
+        if (hit) enter(hit, v);
       }));
     });
   }

@@ -75,3 +75,45 @@ describe('fare matrix (backlog 125)', () => {
     expect(h.querySelectorAll('.fm-peek')).toHaveLength(1);
   });
 });
+
+describe('a price as people write it (review 15)', () => {
+  /** @param {string} typed @param {number | null} [before] the price that was there */
+  const typeOver = (typed, before = 20) => {
+    const h = host(), box = { p: before == null ? prod() : setPrice(prod(), 'a', 'b', before) };
+    renderMatrix(h, { product: box.p, stops: stops(['a', 'b']), onPrice: keeper(box) });
+    const i = inputs(h)[0]; type(i, typed);
+    return { box, i, h };
+  };
+  it.each([
+    ['45 kr', 45], ['45kr', 45], ['45 KR', 45], ['kr 45', 45], ['45,-', 45], ['45.-', 45], ['45 NOK', 45], ['1 200', 1200], ['1\u00a0200', 1200], ['1\u202f200', 1200],
+    ['1.200', 1200], ['1.200,50', 1200.5], ['1 200,50 kr', 1200.5], ['12,5', 12.5], ['12.5', 12.5], ['0,5', 0.5], ['0.500', 0.5], ['1.5', 1.5], [' 45 ', 45], ['0', 0],
+  ])('"%s" is %s', (typed, value) => {
+    expect(typeOver(/** @type {string} */ (typed)).box.p.prices['a>b']).toBe(value);
+  });
+  it('a text that is not a price keeps the old price, shows it and marks the cell', () => {
+    const { box, i } = typeOver('abc');
+    expect(box.p.prices['a>b']).toBe(20);
+    expect(i.value).toBe('20');
+    expect(i.classList.contains('fm-bad') || i.parentElement?.classList.contains('fm-bad')).toBe(true);
+  });
+  it.each(['-5', '12 34 56', '1,2,3', '45 kr 3'])('"%s" is not a price either', (typed) => {
+    expect(typeOver(typed).box.p.prices['a>b']).toBe(20);
+  });
+  it('an empty text still clears the price', () => {
+    expect(typeOver('  ').box.p.prices['a>b']).toBeUndefined();
+  });
+  it('the mark goes when a good price is typed next', () => {
+    const { box, i } = typeOver('abc'); type(i, '30');
+    expect(box.p.prices['a>b']).toBe(30);
+    expect(i.classList.contains('fm-bad') || i.parentElement?.classList.contains('fm-bad')).toBe(false);
+  });
+  it('a pasted cell that is not a price is left as it was, the others go in', () => {
+    const h = host(), box = { p: setPrice(setPrice(prod(), 'a', 'b', 20), 'a', 'c', 30) };
+    renderMatrix(h, { product: box.p, stops: stops(['a', 'b', 'c']), onPrice: keeper(box) });
+    const first = inputs(h)[0];
+    const ev = new Event('paste', { bubbles: true, cancelable: true }); /** @type {any} */ (ev).clipboardData = { getData: () => 'abc\n45 kr' };
+    first.dispatchEvent(ev);
+    expect(box.p.prices['a>b']).toBe(20);
+    expect(box.p.prices['a>c']).toBe(45);
+  });
+});

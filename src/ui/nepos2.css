@@ -1361,6 +1361,7 @@ details.n2-group > div.n2-issue { margin-left: 22px; opacity: .9; }
 .fm-mirror { background: color-mix(in srgb, #4a90d9 14%, transparent); }
 .fm-peek { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .fm-missing { outline: 2px solid var(--g-dec-c, #c0392b); outline-offset: -2px; }
+.fm-bad { outline: 2px solid var(--g-dec-c, #c0392b); outline-offset: -2px; background: color-mix(in srgb, var(--g-dec-c, #c0392b) 14%, transparent); }
 .fv-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
 .fv-chip { cursor: pointer; }
 .fv-chip.on { outline: 2px solid var(--accent); }
