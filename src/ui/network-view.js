@@ -15,7 +15,7 @@ import { inMotion, busiestDate } from '../core/analysis/time.js';
 import { isExportable } from '../core/link-state.js';
 import { decodePolyline } from '../routing/geometry.js';
 import { jogDial } from './jog/jogDial.js';
-import { analysisSelection, selectedNode, factsFor } from './analysis-page.js';
+import { analysisSelection, selectedNode, nodeFacts } from './analysis-page.js';
 
 /** @typedef {[number, number]} LonLat */
 const PALETTE = ['#2563eb', '#d97706', '#16a34a', '#db2777', '#7c3aed', '#0891b2', '#b45309', '#4d7c0f', '#be123c', '#0f766e'];
@@ -53,7 +53,7 @@ const hms = (s) => {
 function placeTrips() {
   if (!scene || !view) return;
   const s = scene;
-  const trips = tripsAt(s.facts, date, second / 60, { legLine: (k) => s.legs.get(k) ?? null, stopPos });
+  const trips = tripsAt(s.facts, date, second / 60, { legLine: (k, line) => s.legs.get(`${line}|${k}`) ?? null, stopPos });
   view.setTrips(trips.map((p) => ({ line: p.line, lon: p.lon, lat: p.lat, waiting: p.waiting, c: s.colour.get(p.line) ?? PALETTE[0], tooltip: esc(lineLabel(p.line)) })));
   const at = root().querySelector('.nv-at');
   if (at) at.textContent = t('nvAt', hms(second), trips.length);
@@ -73,13 +73,14 @@ function build() {
   const node = selectedNode();
   const { period } = analysisSelection();
   const codes = node.lines;
-  const facts = factsFor(codes);
+  const facts = nodeFacts(node);
   date = busiestDate(facts, period) ?? ymd(new Date());
   const m = inMotion(facts, date);
   /** @type {Map<string, LonLat[]>} the routed legs the export would write, by key */
   const legs = new Map();
+  // per line: links belong to a line, two lines can have the same key with different routes (review 57, G-7)
   for (const code of codes) for (const [key, link] of Object.entries(app.lineLinks.get(code)?.links ?? {})) {
-    if (!legs.has(key) && isExportable(key, link, quayInfo)) try { legs.set(key, decodePolyline(link.polyline, link.precision ?? 6)); } catch { /* a broken polyline: straight */ }
+    if (isExportable(key, link, quayInfo)) try { legs.set(`${code}|${key}`, decodePolyline(link.polyline, link.precision ?? 6)); } catch { /* a broken polyline: straight */ }
   }
   scene = { codes, facts, colour: new Map(codes.map((c, i) => [c, PALETTE[i % PALETTE.length]])), legs, last: Math.max(m.slots.length * 15, 1440) };
   second = (m.peak.count ? m.peak.slot * 15 : 7 * 60) * 60;
@@ -93,7 +94,7 @@ function build() {
   el.querySelector('.nv-jog')?.append(dial);
   const host = /** @type {HTMLElement} */ (el.querySelector('.nv-map'));
   const routes = codes.map((code) => ({ code, rs: lineState(code), problem: false, links: app.lineLinks.get(code)?.links })).filter((r) => r.rs);
-  const net = networkOf(routes, quayInfo);
+  const net = networkOf(routes, quayInfo, { vehicles: app.vehicles ?? [] });
   if (!net.stops.length) { host.innerHTML = `<p class="home-empty nv-none">${esc(t('nvNone'))}</p>`; view = null; return; }
   try {
     const dark = document.documentElement.getAttribute('data-theme') === 'dark';

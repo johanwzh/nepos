@@ -35,7 +35,7 @@ export const CHECK_CODES = [
   'route-changed-on-disk', 'org-alias-missing', 'no-submode', 'speed-over', 'speed-limit-high', 'dest-missing', 'vehicle-train-empty', 'vehicle-compound-empty', 'vehicle-ref-missing', 'dest-last-dropped', 'dest-via-text', 'dest-unserved', 'dest-not-on-route', 'vehicle-mode',
   'link-missing', 'link-imported', 'hub-lost', 'hub-stale', 'hub-missing-feeder', 'vehicle-limit', 'vehicle-limit-close', 'vehicle-route-check', 'tripno-overflow', 'tripno-parity', 'tripno-duplicate',
   'network-authority-mismatch', 'network-code-duplicate', 'network-copies-differ', 'set-submode', 'set-operator', 'mode-refused', 'submode-refused', 'set-submode-refused', 'route-never-runs', 'duplicate-trip-ids',
-  'fares-unreadable', 'fare-price-missing', 'fare-not-accepted', 'fare-product-missing', 'fare-zones-empty', 'fare-no-base-price', 'fare-calendar-missing', 'ix-wait-long',
+  'same-stop-twice', 'fares-unreadable', 'fare-price-missing', 'fare-not-accepted', 'fare-product-missing', 'fare-zones-empty', 'fare-no-base-price', 'fare-calendar-missing', 'ix-wait-long',
 ];
 
 /**
@@ -125,6 +125,7 @@ export function checkForExport({ routes, orgs, register, orgMode, codespace, org
       const period = (per?.calendarIds ?? []).map((/** @type {string} */ id) => calendars.find((c) => c.id === id)?.name ?? id).join(' + ');
       add(p.code === 'tripno-duplicate' ? 'error' : 'warning', p.code, { route: code, detail: p.detail, where: { tableSet: set?.name ?? '', period, setId: p.setId, periodId: p.periodId, column: p.column } });
     }
+    checkSameStopTwice(code, ex, add);
     if (links) checkLinks(code, ex, links.get(code), { calendars, quayInfo, vehicles, add });
     if (links) checkVehicleLimits(code, ex, vehicles, links.get(code), { quayInfo, add });
     checkHubs(code, rs, () => hubLines?.() ?? routes.filter((x) => x.rs && x.status !== 'damaged'), { calendars, quayInfo, add });
@@ -472,6 +473,24 @@ function checkLinks(code, rs, lineLinks, { calendars, quayInfo, vehicles, add })
   const sum = lineLinkSummary(rs, lineLinks, { calendars, quayInfo, vehicles });
   if (sum.notRouted || sum.outOfDate) add('warning', 'link-missing', { route: code, detail: `${sum.notRouted}|${sum.outOfDate}` });
   if (sum.imported) add('warning', 'link-imported', { route: code, detail: String(sum.imported) });
+}
+
+/**
+ * A trip that calls twice in a row at one stop, with a row between the two that it passes or leaves empty (rows next to each other are
+ * one stop with an arrival and a departure and are never two calls): the export has a call with no link to the next. One warning per
+ * line, naming the first such stop (review 57, F-13).
+ * @param {string} code @param {any} rs @param {(level: 'error' | 'warning', code: string, extra?: Partial<CheckIssue>) => void} add
+ */
+function checkSameStopTwice(code, rs, add) {
+  for (const per of rs?.periods ?? []) {
+    const grid = rs.grids?.[`${per.id}:${per.setId}`];
+    for (const col of grid?.cols ?? []) {
+      const calls = journeyStops(grid, col);
+      for (let i = 1; i < calls.length; i++) {
+        if (calls[i].stopId === calls[i - 1].stopId) { add('warning', 'same-stop-twice', { route: code, detail: calls[i].name || calls[i].stopId }); return; }
+      }
+    }
+  }
 }
 
 /**

@@ -112,6 +112,9 @@ export function showProjectCheck({ always = false } = {}) {
     const items = app.fileNameProblems.map((p) => `<li>${escapeHtml(fileNameMessage(p))}</li>`).join('');
     parts.push(`<div class="n2-file"><div class="n2-file-head">${escapeHtml(t('fileNamesTitle'))}</div><ul>${items}</ul></div>`);
   }
+  // The mild remarks (a vehicle sign or another language Nepos does not keep): last, as hints. They never open the check by themselves.
+  const remarks = app.routes.flatMap((r) => r.issues.filter((i) => i.severity === 'note').map((i) => `<p class="n2-hint">${escapeHtml(r.code)}: ${escapeHtml(issueMessage(i))}</p>`));
+  if (remarks.length) parts.push(`<div class="n2-file"><div class="n2-file-head">${escapeHtml(t('checkRemarks'))}</div>${remarks.join('')}</div>`);
   body.innerHTML = parts.join('');
 
   const actions = $('check-actions');

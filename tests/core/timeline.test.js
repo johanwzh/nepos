@@ -27,6 +27,14 @@ describe('validity timeline', () => {
       '20261016:column', '20261017:removed', '20261018:removed']);
   });
 
+  it('an added day of the column outside the calendars is marked: the export writes it (review 57, G-5)', () => {
+    const m = timelineModel({ periodDays: ['20261016', '20261017'], colDays: ['20261016', '20261120'], today: TODAY });
+    expect(m.days.find((d) => d.date === '20261120')?.state).toBe('column');
+    expect(m.days.find((d) => d.date === '20261017')?.state).toBe('removed');
+    // without a column selected an outside day has no mark: it belongs to no calendar
+    expect(timelineModel({ periodDays: ['20261016'], colDays: null, today: TODAY }).days.find((d) => d.date === '20261120')?.state).toBe('none');
+  });
+
   it('gives the months that start inside the window, for the labels', () => {
     const m = timelineModel({ periodDays: [], colDays: null, today: TODAY });
     expect(m.months[0]).toEqual({ index: 21, label: '2026-10' });

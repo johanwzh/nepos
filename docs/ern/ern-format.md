@@ -663,7 +663,7 @@ Cancelled (*innstilt*) record. A trip that is published but does not run on a da
 | 2 | text | From date, as YYYYMMDD. |
 | 3 | text | To date, as YYYYMMDD. The range includes both dates. Empty (or `0`) means the same day as the from date: one day. |
 
-Unlike a `#UNT` that removes a day, a cancelled day is still part of the plan. In NeTEx it is written as that day's `DatedServiceJourney` with `ServiceAlteration` `cancellation`. A cancelled date on which the trip does not run is ignored. A date that is not a real date makes the file read-only. Nepos writes both dates (a single day has the same date twice) and reads a record with no to date as that one day, with nothing lost on save. Nepos before 2.7.1 does not know the record and opens a file that has it read-only.
+Unlike a `#UNT` that removes a day, a cancelled day is still part of the plan. In NeTEx it is written as that day's `DatedServiceJourney` with `ServiceAlteration` `cancellation`. Analysis does not count it: a cancelled day is as if it was never planned there (the public is told only that the trip does not run). A cancelled date on which the trip does not run is ignored. A date that is not a real date makes the file read-only. Nepos writes both dates (a single day has the same date twice) and reads a record with no to date as that one day, with nothing lost on save. Nepos before 2.7.1 does not know the record and opens a file that has it read-only.
 
 ### #UNT
 

@@ -16,6 +16,41 @@ const link = (/** @type {number} */ a, /** @type {number} */ b, /** @type {numbe
   { distanceM: m, seconds: 60, status: 'OK', from: [10.7, 59.9 + a * 0.01], to: [10.7, 59.9 + b * 0.01], ...extra }];
 const facts = (/** @type {any} */ rs, { links = {}, vehicles = /** @type {any[]} */ ([]) } = {}) => lineFacts('L1', rs, { calendars: CAL, quayInfo: QUAYS, links, vehicles });
 
+describe('the table sets own operator (review 57, G-4)', () => {
+  const two = (/** @type {string} */ op) => line([trip(['0700', '0710', '0720'])], { tableSets: [{ id: 0, name: 'T', operator: '' }, { id: 1, name: 'U', operator: op }],
+    periods: [{ id: 0, setId: 0, calendarIds: ['c'] }, { id: 1, setId: 1, calendarIds: ['c'] }], grids: { '0:0': { stops: STOPS, cols: [trip(['0700', '0710', '0720'])] }, '1:1': { stops: STOPS, cols: [trip(['0800', '0810', '0820'])] } } });
+  it('each trip says whose it is: its table set own operator, or none (then the line itself)', () => {
+    const fs = facts(two('O:Operator:2'));
+    expect(fs.map((f) => [f.start, f.setOperator])).toEqual([[420, ''], [480, 'O:Operator:2']]);
+  });
+});
+
+describe('the same stop twice in a row (review 57, F-13)', () => {
+  it('the leg from a stop to itself is 0 km, so the trip still has its km (it was unknown)', () => {
+    const rs = line([{ dayCode: 'D', uid: '5f0c2e1a-1111-4aaa-8bbb-00000000000b', cells: ['0700', '0710', '|', '0715', '0725'].map((x) => cell(x)) }],
+      { grids: { '0:0': { stops: [stop('A', Q(1)), stop('B', Q(2)), stop('X', Q(3)), stop('B', Q(2)), stop('C', Q(3))], cols: [{ dayCode: 'D', uid: '5f0c2e1a-1111-4aaa-8bbb-00000000000b', cells: ['0700', '0710', '|', '0715', '0725'].map((x) => cell(x)) }] } } });
+    const [f] = facts(rs, { links: Object.fromEntries([link(1, 2, 1000), link(2, 3, 2500)]) });
+    expect(f.calls.map((c) => c.stopId)).toEqual([Q(1), Q(2), Q(2), Q(3)]);
+    expect(f.legs.map((l) => l.km)).toEqual([1, 0, 2.5]);
+    expect(f.km).toBe(3.5);
+  });
+});
+
+describe('cancelled days (review 56)', () => {
+  const cancelled = (/** @type {string} */ from, /** @type {string} */ to) => ({ cancelled: [{ from, to }] });
+  it('a cancelled day counts as never planned: it is not among the trip\'s days', () => {
+    const [f] = facts(line([trip(['0700', '0710', '0720'], cancelled('20260105', '20260107'))]));
+    expect(f.days).toHaveLength(28);
+    expect(f.days).not.toContain('20260106');
+  });
+  it('a trip with every day cancelled gives no fact', () => {
+    expect(facts(line([trip(['0700', '0710', '0720'], cancelled('20260101', '20260131'))]))).toEqual([]);
+  });
+  it('days cancelled outside the period change nothing', () => {
+    expect(facts(line([trip(['0700', '0710', '0720'], cancelled('20270101', '20270105'))]))[0].days).toHaveLength(31);
+  });
+});
+
 describe('trip facts', () => {
   it('one trip A–B–C on 31 days: times, running minutes, stop places', () => {
     const [f] = facts(line([trip(['0700', '0710', '0720'])]));

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { speedProfile, SPEED_LIMITS, speedLimit, HIGH_LIMIT } from '../../src/core/speed-profile.js';
+import { NORDIC_MODES } from '../../src/core/modes.js';
 
 const stop = (/** @type {string} */ name, /** @type {string | null} */ stopId, extra = {}) => ({ name, stopId, bold: false, sep: false, isDwellArr: false, price: null, ...extra });
 const cell = (/** @type {string} */ time, dayOffset = 0) => ({ time, dayOffset, suffix: '', interchange: null, footnoteId: null });
@@ -69,6 +70,12 @@ describe('speedProfile', () => {
     expect([SPEED_LIMITS.bus, SPEED_LIMITS.coach, SPEED_LIMITS.tram, SPEED_LIMITS.rail, SPEED_LIMITS.water, SPEED_LIMITS.air]).toEqual([80, 100, 60, 200, 60, 900]);
     const grid = { stops: [stop('A', 'A'), stop('B', 'B')], cols: [{ cells: [cell('1000'), cell('1002')] }] };
     expect(speedProfile(grid, grid.cols[0], info, 'unknownmode').limit).toBe(100);
+  });
+});
+
+describe('every mode a line can be given has a limit (review 57, G-8)', () => {
+  it('the lists agree: no mode on offer falls back to the default, and the settings dialog (the keys of SPEED_LIMITS) shows them all', () => {
+    expect(NORDIC_MODES.map((m) => m.mode).filter((m) => !(m in SPEED_LIMITS))).toEqual([]);
   });
 });
 

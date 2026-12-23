@@ -3,6 +3,7 @@
 // each trip's dots, segments and passes, and the runs of trips that share a pattern ("trip tribes").
 import { tripDays } from './calendars.js';
 import { tripCols } from './blocks.js';
+import { cellMinutes, minuteClock } from './call-minutes.js';
 
 /** @param {{ lat: number, lon: number }} a @param {{ lat: number, lon: number }} b */
 const km = (a, b) => {
@@ -56,7 +57,7 @@ export function periodDays(date, range) {
 }
 
 /** Minutes with the day offset; null for no time or a pass. @param {any} c */
-const minutes = (c) => (c?.time && c.time !== '|' ? (c.dayOffset || 0) * 1440 + Number(c.time.slice(0, 2)) * 60 + Number(c.time.slice(2, 4)) : null);
+const minutes = (c) => (c?.time && c.time !== '|' ? cellMinutes(c) : null);
 
 /**
  * @typedef {{ n: number, gen: boolean, dayCode: string, days: string[], cells: (number | '|' | null)[],
@@ -80,7 +81,8 @@ export function tripLines(grid, calendarDays, days, y) {
   tripCols(grid).forEach((col, n) => {
     const runs = tripDays(calendarDays, col).filter((d) => inPeriod.has(d));
     if (!runs.length) return;
-    const cells = (col.cells ?? []).map((/** @type {any} */ c) => (c?.time === '|' ? '|' : minutes(c)));
+    const clock = minuteClock(); // midnight without +1 goes on (one reading, call-minutes.js)
+    const cells = (col.cells ?? []).map((/** @type {any} */ c) => { if (c?.time === '|') return '|'; const m = minutes(c); return m === null ? null : clock(m); });
     const stops = cells.map((m, r) => (typeof m === 'number' ? { r, m } : null)).filter((s) => s !== null);
     if (stops.length < 2) return;
     const segs = [], passes = [];

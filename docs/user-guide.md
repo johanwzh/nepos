@@ -80,7 +80,7 @@ delt i sine deler. Det er ingen kontroll: mangler noe, havner det i en grå **Uk
 
 Til venstre er et tre: **Hele prosjektet**, oppdragsgiverne under det, og operatørene under hver oppdragsgiver (en
 operatør som kjører for to oppdragsgivere, står under begge). En linje hører til den første oppdragsgiveren og den
-første operatøren i linjedataene. Bare linjer som eksporteres, telles. Velg et nivå, og du får de samme blokkene:
+første operatøren i linjedataene. Har en tabellsett sin egen operatør, telles turene i det settet under den operatøren, som i eksporten; da kan en linje stå under to operatører, hver med sine egne turer. Bare linjer som eksporteres, telles. Velg et nivå, og du får de samme blokkene:
 
 - **Omfang** per transportmåte: linjer, turer, avganger (en tur på én dato) og stopp.
 - **Rutet nett** per rutegruppe (vei, jernbane, sjø …): strekningene som er rutet, med km, og de som ikke er det.

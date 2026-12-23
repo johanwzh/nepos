@@ -128,6 +128,7 @@ export const STRINGS = {
     noRoutes: 'No routes in this project yet.', noMatches: 'No matches',
     sbTripFacts: (/** @type {number} */ n, /** @type {string} */ d) => `${n} stop${n === 1 ? '' : 's'} · ${d}`,
     sbDuration: (/** @type {number} */ h, /** @type {number} */ m) => (h ? `${h} h ${m} min` : `${m} min`),
+    sbTripStops: (/** @type {number} */ n) => `${n} stop${n === 1 ? '' : 's'}`,
     projectFolderTip: (/** @type {string} */ name) => `Folder: ${name}`,
     copyLineId: 'Copy line ID',
     unsupportedBrowserTitle: 'Nepos needs a different browser',
@@ -154,6 +155,7 @@ export const STRINGS = {
     updateOutdated: (n) => `Update ${n} file${n === 1 ? '' : 's'}`,
     repairNames: (n) => `Repair ${n} file name${n === 1 ? '' : 's'}`,
     fileNamesTitle: 'File names',
+    checkRemarks: 'Remarks',
     statusOk: 'OK', statusOutdated: 'Can be updated', statusDamaged: 'Needs attention',
     readOnly: 'Read-only: saving this file would lose data. Fix the file, then reopen the project.',
     lineLabel: (n) => `Line ${n}`,
@@ -391,6 +393,7 @@ export const STRINGS = {
       const text = n ? `${legs(n)} not routed${o ? `, ${o} out of date` : ''}` : `${legs(o)} out of date`;
       return `${text} — open Routing on the line.`;
     },
+    'chk:same-stop-twice': (d) => `A trip calls twice in a row at the same stop (${d}): there is no route between the two calls. Put the two rows next to each other as arrival and departure, or leave one of the calls out.`,
     'chk:link-imported': (d) => `${d} ${d === '1' ? 'leg imported and exported as it is' : 'legs imported and exported as they are'} — open Routing on the line to keep or route ${d === '1' ? 'it' : 'them'} again.`,
     settingsSpeed: 'Speed limits (km/h, straight line)', settingsSpeedNote: 'A leg faster than this is red in the speed strip and stops the export. Empty: the default. Far above the default (more than 1.5 ×), Entur may not accept the speeds.',
     showPrivateCodes: 'Show stops\' private codes', privateCodeTitle: (c) => `Private code ${c} (NSR)`, 'chk:no-submode': 'The line has a mode but no submode: choose one with the mode button.',
@@ -860,6 +863,7 @@ export const STRINGS = {
     noRoutes: 'Ingen ruter i dette prosjektet ennå.', noMatches: 'Ingen treff',
     sbTripFacts: (/** @type {number} */ n, /** @type {string} */ d) => `${n} stopp · ${d}`,
     sbDuration: (/** @type {number} */ h, /** @type {number} */ m) => (h ? `${h} t ${m} min` : `${m} min`),
+    sbTripStops: (/** @type {number} */ n) => `${n} stopp`,
     projectFolderTip: (/** @type {string} */ name) => `Mappe: ${name}`,
     copyLineId: 'Kopier linje-ID',
     unsupportedBrowserTitle: 'Nepos trenger en annen nettleser',
@@ -886,6 +890,7 @@ export const STRINGS = {
     updateOutdated: (n) => `Oppdater ${n} ${n === 1 ? 'fil' : 'filer'}`,
     repairNames: (n) => `Reparer ${n} filnavn`,
     fileNamesTitle: 'Filnavn',
+    checkRemarks: 'Merknader',
     statusOk: 'OK', statusOutdated: 'Kan oppdateres', statusDamaged: 'Trenger oppfølging',
     readOnly: 'Skrivebeskyttet: lagring av denne filen ville mistet data. Rett filen og åpne prosjektet på nytt.',
     lineLabel: (n) => `Linje ${n}`,
@@ -1123,6 +1128,7 @@ export const STRINGS = {
       const text = n ? `${legs(n)} ikke rutet${o ? `, ${o} er utdatert` : ''}` : `${legs(o)} utdatert`;
       return `${text} — åpne Ruting på linjen.`;
     },
+    'chk:same-stop-twice': (d) => `En tur stopper to ganger på rad ved samme stopp (${d}): det finnes ingen rute mellom de to stoppene. Sett de to radene ved siden av hverandre som ankomst og avgang, eller fjern det ene stoppet.`,
     'chk:link-imported': (d) => `${d} ${d === '1' ? 'strekning er importert og eksporteres som den er' : 'strekninger er importert og eksporteres som de er'} — åpne Ruting på linjen for å beholde eller rute ${d === '1' ? 'den' : 'dem'} på nytt.`,
     settingsSpeed: 'Fartsgrenser (km/t, luftlinje)', settingsSpeedNote: 'En strekning raskere enn dette blir rød i fartsstripen og stopper eksporten. Tom: standard. Langt over standard (mer enn 1,5 ×) godtar Entur kanskje ikke farten.',
     showPrivateCodes: 'Vis stoppenes privatkode', privateCodeTitle: (c) => `Privatkode ${c} (NSR)`, 'chk:no-submode': 'Linjen har transportmiddel, men ingen undertype: velg en med transportmiddel-knappen.',

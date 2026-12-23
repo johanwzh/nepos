@@ -2,7 +2,8 @@
 // The line's parts are only hidden while another kind shows: app.routeState and the grid stay as they are, so going
 // back finds the line as it was left (same table set, scroll, selection).
 import { app } from './state.js';
-import { setPage, currentPage, onRefresh } from './shell.js';
+import { setPage, currentPage, onRefresh, updateStatusBar } from './shell.js';
+import { registerSaver } from './editor-saver.js';
 
 /** @typedef {'line' | 'calendar' | 'resource' | 'network'} EditorKind */
 const KINDS = /** @type {EditorKind[]} */ (['line', 'calendar', 'resource', 'network']);
@@ -12,11 +13,26 @@ const renderers = {};
 /** @type {(() => void)[]} */
 const listeners = [];
 
-/** An editor registers how it draws into the Editor's content area. @param {'calendar' | 'resource' | 'network'} kind @param {(host: HTMLElement) => boolean} fn */
-export function registerEditor(kind, fn) {
+/**
+ * An editor registers how it draws into the Editor's content area, and what Save does for its item (the menu, Ctrl+S and the status bar follow it).
+ * @param {'calendar' | 'resource' | 'network'} kind @param {(host: HTMLElement) => boolean} fn @param {import('./editor-saver.js').EditorSaver} [saver]
+ */
+export function registerEditor(kind, fn, saver) {
   renderers[kind] = fn;
+  if (saver) registerSaver(kind, saver);
   onRefresh(renderEditorContent);
 }
+
+/** @type {(() => void)[]} */
+const lineBackListeners = [];
+
+/** Run when the Editor comes back to the open line from another kind: the line's header and calendar bar were not drawn while it was hidden. @param {() => void} fn */
+export function onLineShownAgain(fn) {
+  if (!lineBackListeners.includes(fn)) lineBackListeners.push(fn);
+}
+
+/** The kind the Editor showed last time it drew. @type {EditorKind} */
+let lastKind = 'line';
 
 /** Run after the Editor's content changed (the navigator marks the shown item). @param {() => void} fn */
 export function onEditorShown(fn) {
@@ -57,5 +73,9 @@ export function renderEditorContent() {
   app.editorKind = kind;
   host.hidden = kind === 'line';
   for (const k of KINDS) document.body.classList.toggle(`edit-kind-${k}`, k === kind);
+  const cameBack = kind === 'line' && lastKind !== 'line';
+  lastKind = kind;
+  if (cameBack) for (const fn of lineBackListeners) fn(); // names and flags changed in the other editor (review 52, E-12)
   for (const fn of listeners) fn();
+  updateStatusBar(); // saved or unsaved follows the item shown
 }

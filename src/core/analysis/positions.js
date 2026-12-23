@@ -24,7 +24,9 @@ function along(line, share) {
 
 /**
  * @param {TripFact[]} facts @param {string} date YYYYMMDD @param {number} minute after the date's midnight
- * @param {{ legLine: (key: string) => LonLat[] | null, stopPos: (stopId: string) => LonLat | null }} geo
+ * @param {{ legLine: (key: string, line: string) => LonLat[] | null, stopPos: (stopId: string) => LonLat | null }} geo
+ *   legLine: the routed line of a leg by the saved link's key the trip used (its vehicle group's own route, or the plain one) and the trip's line:
+ *   links are per line, two lines can have the same key with different routes (review 57, G-7)
  * @returns {{ line: string, lon: number, lat: number, waiting: boolean }[]}
  */
 export function tripsAt(facts, date, minute, { legLine, stopPos }) {
@@ -42,7 +44,7 @@ export function tripsAt(facts, date, minute, { legLine, stopPos }) {
   return out;
 }
 
-/** @param {TripFact} f @param {number} at @param {(key: string) => LonLat[] | null} legLine @param {(stopId: string) => LonLat | null} stopPos */
+/** @param {TripFact} f @param {number} at @param {(key: string, line: string) => LonLat[] | null} legLine @param {(stopId: string) => LonLat | null} stopPos */
 function place(f, at, legLine, stopPos) {
   for (let i = 0; i < f.calls.length; i++) {
     const c = f.calls[i];
@@ -51,7 +53,8 @@ function place(f, at, legLine, stopPos) {
     if (next && at > c.dep && at < next.arr) {
       const from = stopPos(c.stopId), to = stopPos(next.stopId);
       if (!from || !to) return null;
-      const line = legLine(f.legs[i]?.key ?? '') ?? [from, to];
+      const leg = f.legs[i];
+      const line = legLine(leg?.link ?? leg?.key ?? '', f.line) ?? [from, to];
       return { pos: along(line, (at - c.dep) / (next.arr - c.dep)), waiting: false };
     }
   }

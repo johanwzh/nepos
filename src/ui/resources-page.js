@@ -630,7 +630,7 @@ function renderEditorHost(host) {
 let keysWired = false;
 export function initResourcesPage() {
   onRefresh(redrawEditor);
-  registerEditor('resource', renderEditorHost);
+  registerEditor('resource', renderEditorHost, { dirty: () => !!app.resourceSelected && drafts().has(app.resourceSelected), save: () => { if (app.resourceSelected) return save(app.resourceSelected); } });
   if (keysWired) return;
   keysWired = true;
   // Ctrl+S (user 2026-10-21): in an editor it saves that resource, on the list every unsaved one (as Kalendere)

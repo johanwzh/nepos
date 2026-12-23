@@ -164,6 +164,32 @@ describe('the open line is checked once per change (backlog 96)', () => {
     }
   });
 
+  it('checks again when the fares, their file problem or the groups change, as the export reads them (review 47, D-18)', async () => {
+    await selectRoute('20');
+    const was = { exportFares: app.settings.exportFares, fares: app.fares, faresError: app.faresError, groups: app.groups };
+    try {
+      app.settings.exportFares = true;
+      lineIssues('20');
+      let n = checks.n;
+      lineIssues('20');
+      expect(checks.n).toBe(n);
+      app.fares = /** @type {any} */ ({ ...(app.fares ?? {}) });
+      lineIssues('20');
+      expect(checks.n).toBe(n + 1);
+      n = checks.n;
+      app.faresError = /** @type {any} */ ('unreadable');
+      lineIssues('20');
+      expect(checks.n).toBe(n + 1);
+      n = checks.n;
+      app.groups = /** @type {any} */ ([...(app.groups ?? [])]);
+      lineIssues('20');
+      expect(checks.n).toBe(n + 1);
+    } finally {
+      Object.assign(app.settings, { exportFares: was.exportFares });
+      Object.assign(app, { fares: was.fares, faresError: was.faresError, groups: was.groups });
+    }
+  });
+
   it('sees a stop\'s NSR information change even when no stop is added (final review 3)', async () => {
     await selectRoute('20');
     try {

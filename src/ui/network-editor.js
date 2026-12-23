@@ -5,7 +5,7 @@
 // Unapplied edits are drafts in app.networkDrafts (the unsaved dot).
 import { app } from './state.js';
 import { t } from '../i18n/strings.js';
-import { notifyLinesChanged } from './shell.js';
+import { notifyLinesChanged, currentPage } from './shell.js';
 import { showInEditor, redrawEditor, registerEditor } from './editor-host.js';
 import { unsavedState, usedByList } from './components.js';
 import { lineRows } from './line-rows.js';
@@ -131,6 +131,24 @@ function renderNetworkEditor(host) {
   return true;
 }
 
+/** Apply the network the Editor shows (Save, Ctrl+S): a draft without a name, code or authority stays. */
+function saveShownNetwork() {
+  const id = app.networkSelected;
+  if (!id || !app.networkDrafts.has(id)) return;
+  applyNetworkDraft(id);
+  redrawEditor();
+  notifyLinesChanged();
+}
+
+let keysWired = false;
 export function initNetworkEditor() {
-  registerEditor('network', renderNetworkEditor);
+  registerEditor('network', renderNetworkEditor, { dirty: () => !!app.networkSelected && app.networkDrafts.has(app.networkSelected), save: saveShownNetwork });
+  if (keysWired) return;
+  keysWired = true;
+  // Ctrl+S in the network editor applies the network it shows (review 52, E-11)
+  document.addEventListener('keydown', (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 's' || currentPage() !== 'edit' || app.editorKind !== 'network' || document.querySelector('dialog[open]')) return;
+    e.preventDefault();
+    saveShownNetwork();
+  }, true);
 }

@@ -891,7 +891,7 @@ function reportTripFacts() {
     const col = grid.cols[ci];
     const trip = col?.virt ? grid.cols[parentIndex(ci)] : col; // a block shows its first trip
     const facts = trip ? tripFacts(grid, trip) : null;
-    if (facts) text = t('sbTripFacts', facts.stops, t('sbDuration', Math.floor(facts.minutes / 60), facts.minutes % 60));
+    if (facts) text = facts.minutes == null ? t('sbTripStops', facts.stops) : t('sbTripFacts', facts.stops, t('sbDuration', Math.floor(facts.minutes / 60), facts.minutes % 60));
   }
   setStatusInfo(text);
 }

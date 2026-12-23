@@ -74,6 +74,23 @@ describe('Analyse', () => {
     expect(tableAfter('Omfang').querySelector('tr.an-sum')?.textContent).toContain('2');
   });
 
+  it('review 57 (G-4): a table set with its own operator counts under that operator, and only its trips; the line stands under both', async () => {
+    const set = (/** @type {string} */ name, /** @type {string} */ own, /** @type {string[]} */ times) => [`#TRA;${name}${own ? `${';'.repeat(9)}${own}` : ''}`, '#PER;;;;;;', '#KAL;cal-1', '#TAB;0;;;;', '#TUR;0;D;0;0;0;0',
+      '#TRL;0;NSR:Quay:1;A;34;0;-1;-1;34;-1', `#TRC;0;${times[0]};0;0;0;0;0`, '#TRL;1;NSR:Quay:2;B;34;0;-1;-1;34;-1', `#TRC;0;${times[1]};0;0;0;0;0`, '#DSK;0;0;;1'];
+    const text = ['#LEV;Test;TST', '#RUT;-1;50;A - B;;1;', '#SEK;NOG:Authority:aaaaaaaaaa1;F;1;0;0;0', '#SEK;NOG:Operator:bbbbbbbbbb2;B;0;1;0;0', '#DST;1;B;',
+      ...set('Ut', '', ['0700', '0710']), ...set('Hjem', 'NOG:Operator:ddddddddd4', ['0800', '0810'])].join('\r\n') + '\r\n';
+    await open({ 50: text });
+    await toAnalyse();
+    const nodes = [...page().querySelectorAll('.an-node')].map((n) => n.textContent ?? '');
+    expect(nodes.filter((n) => /\d/.test(n)).length).toBe(4); // project, authority and two operators
+    const departures = async (/** @type {number} */ i) => { click(page().querySelectorAll('.an-node')[i]); await settle(); const row = tableAfter('Omfang').querySelector('tr.an-sum'); return Number(row?.querySelectorAll('td')[3].textContent?.replace(/\s/g, '')); };
+    const all = await departures(0);
+    const first = await departures(2), second = await departures(3);
+    expect(first + second).toBe(all);
+    expect(first).toBeGreaterThan(0);
+    expect(second).toBeGreaterThan(0);
+  });
+
   it('picking an operator shows the same blocks, and block 8 lists its lines instead of operators', async () => {
     await open({ 50: route('50'), 60: route('60') });
     await toAnalyse();
@@ -123,6 +140,28 @@ describe('Analyse', () => {
     await settle();
     expect(page().textContent).toContain('Ingenting går i denne perioden.');
     expect(page().querySelector('table')).toBeNull();
+  });
+
+  it('review 57 (F-14): a year half typed (0002 on its way to 2027) is left alone: no redraw, no swap of the two dates', async () => {
+    await open({ 50: route('50') });
+    await toAnalyse();
+    click(page().querySelector('.an-pick'));
+    await settle();
+    const field = (/** @type {string} */ c) => /** @type {HTMLInputElement} */ (page().querySelector(c));
+    field('.an-from').value = '2027-01-01'; field('.an-to').value = '2027-12-31';
+    field('.an-to').dispatchEvent(new Event('change', { bubbles: true }));
+    await settle();
+    const before = page().innerHTML;
+    field('.an-to').value = '0002-06-30';
+    field('.an-to').dispatchEvent(new Event('change', { bubbles: true }));
+    await settle();
+    expect(page().innerHTML).toBe(before);
+    expect(field('.an-from').value).toBe('2027-01-01');
+    // and the finished year does apply
+    field('.an-to').value = '2027-06-30';
+    field('.an-to').dispatchEvent(new Event('change', { bubbles: true }));
+    await settle();
+    expect(field('.an-to').value).toBe('2027-06-30');
   });
 
   it('a project with no exported lines says so', async () => {

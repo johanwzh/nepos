@@ -13,6 +13,17 @@ const A = [10, 60], CORNER = [10 + 1 / (111.32 * Math.cos((60 * Math.PI) / 180))
 const opts = { legLine: (/** @type {string} */ k) => (k === 'A|B|bus' ? /** @type {[number, number][]} */ ([A, CORNER, B]) : null), stopPos: (/** @type {string} */ s) => /** @type {[number, number] | null} */ (POS[s] ?? null) };
 const near = (/** @type {number[]} */ a, /** @type {number[]} */ b) => Math.abs(a[0] - b[0]) < 1e-4 && Math.abs(a[1] - b[1]) < 1e-4;
 
+describe('trip positions: which route a trip is on (review 57, G-7)', () => {
+  it('a leg says the route it used (a vehicle group has its own), and the line it belongs to is passed on', () => {
+    const seen = /** @type {string[]} */ ([]);
+    const own = [A, [10, 60.5], B];
+    const f = fact({ legs: [{ key: 'A|B|bus', link: 'A|B|bus|l18', km: 2 }, { key: 'B|C|bus', km: null }] });
+    const [p] = tripsAt([f], '20260105', 605, { stopPos: opts.stopPos, legLine: (k, line) => { seen.push(`${line}:${k}`); return k === 'A|B|bus|l18' ? /** @type {[number, number][]} */ (own) : null; } });
+    expect(seen[0]).toBe('L1:A|B|bus|l18');
+    expect(near([p.lon, p.lat], [10, 60.5]) || p.lat > 60.1).toBe(true);
+  });
+});
+
 describe('trip positions', () => {
   it('halfway in time is halfway along the leg\'s line by distance', () => {
     const [p] = tripsAt([fact()], '20260105', 605, opts);

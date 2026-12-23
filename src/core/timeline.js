@@ -30,7 +30,8 @@ export function timelineModel({ periodDays, colDays, today }) {
   for (let i = 0, d = start; i < TIMELINE_DAYS; i++, d = addDays(d, 1)) {
     /** @type {DayState} */
     let state = 'none';
-    if (valid.has(d)) state = !col ? 'valid' : col.has(d) ? 'column' : 'removed';
+    if (col?.has(d)) state = 'column'; // also an added day outside the calendars: the export writes it (review 57, G-5)
+    else if (valid.has(d)) state = !col ? 'valid' : 'removed';
     days.push({ date: d, state });
     if (d.endsWith('01')) months.push({ index: i, label: `${d.slice(0, 4)}-${d.slice(4, 6)}` });
   }

@@ -2,6 +2,7 @@
 // bar, the empty-state placeholder, the project name popover and the message dialog.
 // Ported from Nepos 1.5.7 (nepos.html lines 2014–2066, 3407–3568, 3824–3908) and adapted.
 import { unsavedState } from './components.js';
+import { shownSaver } from './editor-saver.js';
 import { toggleDestColumns } from './dest-columns.js';
 import { toggleMarey } from './marey-view.js';
 import { app } from './state.js';
@@ -66,6 +67,7 @@ export function onLinesChanged(fn) {
 
 export function notifyLinesChanged() {
   for (const fn of linesListeners) fn();
+  updateStatusBar(); // a typed name in a resource, calendar or network editor changes what is unsaved
 }
 
 
@@ -126,7 +128,10 @@ export function applyLang() {
 }
 
 // ─── Status bar ─────────────────────────────────────────────────────────────
-function updateStatusBar() {
+/** The status bar's save state: of the item the Editor shows (review 52, E-11); on other pages of the open line. */
+export function updateStatusBar() {
+  const shown = shownSaver(currentPage(), app.editorKind);
+  if (shown && app.editorKind !== 'line') { $('sb-save').innerHTML = shown.dirty() ? unsavedState() : t('saved'); return; }
   $('sb-save').innerHTML = app.activeRoute ? (app.dirty ? unsavedState() : t('saved')) : '';
 }
 

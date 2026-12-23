@@ -34,7 +34,7 @@ export function saveLineSort(sort) {
 const today = () => { const n = new Date(); return `${n.getFullYear()}${String(n.getMonth() + 1).padStart(2, '0')}${String(n.getDate()).padStart(2, '0')}`; };
 
 /** @param {string} id */
-function orgName(id) {
+export function orgName(id) {
   const found = findRole(app.orgs, id);
   return found ? found.company.name || id : id;
 }

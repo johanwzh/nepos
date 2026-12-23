@@ -4,6 +4,9 @@ import { loadAppMarkup, flush } from './dom-setup.js';
 import { app } from '../../src/ui/state.js';
 import { initShell, setPage, currentPage } from '../../src/ui/shell.js';
 import { initCalendarsPage } from '../../src/ui/calendars-page.js';
+import { initResourcesPage, newBrandingDraft } from '../../src/ui/resources-page.js';
+import { initNetworkEditor, newNetworkDraft } from '../../src/ui/network-editor.js';
+import { showInEditor } from '../../src/ui/editor-host.js';
 import { initNavigator } from '../../src/ui/navigator.js';
 import { initProjectUi, openFs, openRecent } from '../../src/ui/project-ui.js';
 import { initGrid, grid } from '../../src/ui/grid.js';
@@ -29,6 +32,8 @@ beforeEach(async () => {
   initRouteEditor();
   initMenus();
   initCalendarsPage();
+  initResourcesPage();
+  initNetworkEditor();
   window.confirm = vi.fn(() => true);
   app.settings.lang = 'no';
   const fs = createMemoryFs();
@@ -318,5 +323,51 @@ describe('the Rediger menu covers lines and calendars', () => {
     for (let i = 0; i < 8; i++) await flush();
     expect(app.calendars.map((c) => c.name)).toContain('Vår');
     app.editorKind = 'line';
+  });
+});
+
+describe('Save follows what the Editor shows (review 52, E-11)', () => {
+  const saveItem = () => { openMenu(0); openMenu(1); return item('Lagre'); };
+  const closeMenus = () => document.body.click();
+  const ctrlS = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true }));
+
+  it('a resource shown and unsaved: Save is enabled though the line is clean; a clean resource shown and the line unsaved: disabled', async () => {
+    await selectRoute('20');
+    expect(app.dirty).toBe(false);
+    newBrandingDraft();
+    expect(app.editorKind).toBe('resource');
+    expect(saveItem().classList.contains('disabled')).toBe(false);
+    closeMenus();
+    // the line is dirty but hidden behind a resource with nothing to save
+    app.resourceDrafts.clear();
+    app.dirty = true;
+    expect(saveItem().classList.contains('disabled')).toBe(true);
+    closeMenus();
+    app.dirty = false; showInEditor('line'); app.resourceSelected = null;
+  });
+
+  it('a network draft shown: Save is enabled, and Ctrl+S applies it', async () => {
+    await selectRoute('20');
+    newNetworkDraft();
+    const id = /** @type {string} */ (app.networkSelected);
+    expect(app.editorKind).toBe('network');
+    const d = /** @type {any} */ (app.networkDrafts.get(id));
+    d.name = 'Nett'; d.code = 'N1'; d.authorityId = d.authorityId || 'TST:Authority:1';
+    expect(saveItem().classList.contains('disabled')).toBe(false);
+    closeMenus();
+    ctrlS();
+    for (let i = 0; i < 8; i++) await flush();
+    expect(app.networkDrafts.size).toBe(0);
+    showInEditor('line'); app.networkSelected = null;
+  });
+
+  it('the status bar says unsaved for the resource shown though the line is clean', async () => {
+    await selectRoute('20');
+    const bar = () => document.getElementById('sb-save')?.textContent ?? '';
+    expect(bar()).toBe('Lagret');
+    newBrandingDraft();
+    expect(bar()).toBe('Ulagrede endringer');
+    app.resourceDrafts.clear(); showInEditor('line'); app.resourceSelected = null;
+    expect(bar()).toBe('Lagret');
   });
 });

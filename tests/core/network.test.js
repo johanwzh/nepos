@@ -58,6 +58,21 @@ describe('networkOf', () => {
     expect(networkOf([{ code: '1', rs: tram, problem: false, links: { 'A|B|tram': link } }], QUAYS).segments[0].coords).toEqual(road);
   });
 
+  it('a trip whose vehicle has sizes follows its group\'s own route (a variant), and a trip without sizes the plain one (review 57, F-17)', () => {
+    const plainRoad = /** @type {[number, number][]} */ ([[10, 60], [10.05, 60.03], [10.1, 60]]);
+    const bigRoad = /** @type {[number, number][]} */ ([[10, 60], [10.05, 59.97], [10.1, 60]]);
+    const link = (/** @type {[number, number][]} */ road) => /** @type {any} */ ({ polyline: encodePolyline(road, 6), precision: 6, distanceM: 6000, status: 'OK', from: [10, 60], to: [10.1, 60] });
+    const bus = { ...rs([stop('A'), stop('B')], [['0700', '0710']]), mode: 'bus' };
+    bus.grids['p:1'].cols[0] = /** @type {any} */ ({ ...bus.grids['p:1'].cols[0], vehicle: 'Big' });
+    const vehicles = [{ name: 'Big', length: 18 }];
+    // only the group's own route exists: the straight line was drawn before
+    expect(networkOf([{ code: '1', rs: bus, problem: false, links: { 'A|B|bus|l18': link(bigRoad) } }], QUAYS, { vehicles }).segments[0].coords).toEqual(bigRoad);
+    // both: the trip's group wins over the plain route
+    expect(networkOf([{ code: '1', rs: bus, problem: false, links: { 'A|B|bus': link(plainRoad), 'A|B|bus|l18': link(bigRoad) } }], QUAYS, { vehicles }).segments[0].coords).toEqual(bigRoad);
+    // no vehicle list given: the plain route, as before
+    expect(networkOf([{ code: '1', rs: bus, problem: false, links: { 'A|B|bus': link(plainRoad), 'A|B|bus|l18': link(bigRoad) } }], QUAYS).segments[0].coords).toEqual(plainRoad);
+  });
+
   it('marks the main stops (bold in a timetable): the overview draws only those, small (user 2026-10-31)', () => {
     const r = rs([stop('A', { bold: true }), stop('B'), stop('C')], [['0700', '0710', '0720']]);
     expect(networkOf([{ code: '1', rs: r, problem: false }], QUAYS).stops.map((x) => [x.id, x.main])).toEqual([['A', true], ['B', false], ['C', false]]);

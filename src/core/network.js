@@ -5,6 +5,7 @@
 // overview draws only those, small, so the map is not crowded with dots.
 import { tripCols } from './blocks.js';
 import { isExportable } from './link-state.js';
+import { linkForTrip } from './vehicle-links.js';
 import { profileFor } from '../routing/profiles.js';
 import { decodePolyline } from '../routing/geometry.js';
 
@@ -20,21 +21,24 @@ const calls = (cell) => !!cell && !!cell.time && cell.time !== '|';
  * @param {{ code: string, rs: any, problem: boolean, links?: Record<string, import('./link-state.js').SavedLink> }[]} routes
  *   the lines to draw; problem: the line has errors; links: the line's routed links
  * @param {Map<string, any>} quayInfo NSR's answers by Quay ID (lon, lat)
+ * @param {{ vehicles?: any[] }} [opts] vehicles: the project's, so a trip's stretch follows its vehicle group's route like the export does
  * @returns {{ segments: Segment[], stops: NetStop[] }}
  */
-export function networkOf(routes, quayInfo) {
+export function networkOf(routes, quayInfo, { vehicles = [] } = {}) {
   /** @type {Map<string, Segment & { lineSet: Set<string> }>} */
   const segments = new Map();
   /** @type {Map<string, NetStop & { lineSet: Set<string> }>} */
   const stops = new Map();
   /** @param {string} id */
   const pos = (id) => { const q = quayInfo.get(id); return q && (q.lon || q.lat) ? /** @type {[number, number]} */ ([q.lon, q.lat]) : null; };
-  /** A stretch along the line's routed link on its own network (either way round), or null.
-   *  @param {Record<string, any> | undefined} links @param {string} a @param {string} b @param {string} profile */
-  const routed = (links, a, b, profile) => {
-    for (const [key, flip] of /** @type {[string, boolean][]} */ ([[`${a}|${b}|${profile}`, false], [`${b}|${a}|${profile}`, true]])) {
-      const l = links?.[key];
-      if (l && isExportable(key, l, quayInfo)) {
+  /** A stretch along the line's routed link on its own network (either way round), or null: the link its trip's vehicle group uses (as the
+   *  export does), the plain one when the trip has no sizes.
+   *  @param {Record<string, any> | undefined} links @param {string} a @param {string} b @param {string} profile @param {string} vehicle @param {string} mode */
+  const routed = (links, a, b, profile, vehicle, mode) => {
+    if (!links) return null;
+    for (const [pair, flip] of /** @type {[string, boolean][]} */ ([[`${a}|${b}|${profile}`, false], [`${b}|${a}|${profile}`, true]])) {
+      const { key, link: l } = linkForTrip(pair, vehicle, links, { vehicles, lineMode: mode });
+      if (key && l && isExportable(key, l, quayInfo)) {
         const c = /** @type {[number, number][]} */ (decodePolyline(l.polyline, l.precision ?? 6));
         return flip ? c.reverse() : c;
       }
@@ -71,7 +75,7 @@ export function networkOf(routes, quayInfo) {
           if (!pa || !pb) continue;
           const key = a < b ? `${a}|${b}` : `${b}|${a}`;
           const seg = segments.get(key) ?? { from: a, to: b, coords: [pa, pb], trips: 0, problem: false, lines: [], lineSet: new Set() };
-          const road = seg.coords.length > 2 ? null : routed(links, a, b, /** @type {string} */ (profile));
+          const road = seg.coords.length > 2 ? null : routed(links, a, b, /** @type {string} */ (profile), String(col.vehicle ?? ''), rs?.mode ?? '');
           if (road) seg.coords = seg.from === a ? road : road.reverse();
           seg.trips++;
           seg.problem ||= problem;

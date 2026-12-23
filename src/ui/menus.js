@@ -8,7 +8,8 @@ import { pickAndOpen, openNewDialog, openRecent, closeProject, copyProject, setO
 import { newRoute, saveRoute } from './route-editor.js';
 import { unsavedTotal, saveEverything, discardAllChanges } from './unsaved.js';
 import { grid, render as renderGrid } from './grid.js';
-import { newDraft as newCalendarDraft, saveOpenCalendar } from './calendars-page.js';
+import { newDraft as newCalendarDraft } from './calendars-page.js';
+import { shownSaver } from './editor-saver.js';
 import { loadRecentFolders, clearRecentFolders } from './recent-folders.js';
 import { loadColourTheme, saveColourTheme, applyColourTheme, openThemeDialog } from './theme.js';
 import { showShortcuts, showUserGuide, showVersionHistory, showContact, showGitHub } from './help.js';
@@ -52,14 +53,15 @@ const MENUS = [
   ] },
   // Rediger: making and saving lines and calendars (the two lists have "+ Ny" buttons too).
   { label: () => t('menuEdit'), items: () => {
-    const onCalendars = currentPage() === 'edit' && app.editorKind === 'calendar';
-    const canSave = onCalendars ? !!app.calendarSelected && app.calendarDrafts.has(app.calendarSelected) : !!app.activeRoute && app.dirty;
+    // Save follows what the Editor shows: the line, a calendar, a resource or a network (review 52, E-11)
+    const shown = shownSaver(currentPage(), app.editorKind);
+    const canSave = shown ? shown.dirty() : !!app.activeRoute && app.dirty;
     const unsaved = unsavedTotal();
     return [
       { label: t('newLine'), disabled: !app.meta, action: () => { void newRoute().then(() => setPage('edit')); } },
       { label: t('newCalendar'), disabled: !app.meta, action: () => { newCalendarDraft(); } },
       'separator',
-      { label: t('saveCurrent'), hint: 'Ctrl+S', disabled: !canSave, action: () => { if (onCalendars) saveOpenCalendar(); else void saveRoute(); } },
+      { label: t('saveCurrent'), hint: 'Ctrl+S', disabled: !canSave, action: () => { if (shown) void shown.save(); else void saveRoute(); } },
       { label: t('saveAllChanges'), hint: 'Ctrl+Shift+S', disabled: !unsaved, action: () => { void saveEverything(); } },
       { label: t('discardAll'), disabled: !unsaved, action: discardAllChanges },
     ];

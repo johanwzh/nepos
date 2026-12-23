@@ -4,7 +4,8 @@
 // with the Nepos 2 project layer, read-only damaged routes and a guard for unsaved changes.
 import { justCreatedLines } from './line-rows.js';
 import { unsavedState, itemChipHtml } from './components.js';
-import { editingLine, renderEditorContent } from './editor-host.js';
+import { editingLine, renderEditorContent, onLineShownAgain } from './editor-host.js';
+import { registerSaver } from './editor-saver.js';
 import { app } from './state.js';
 import { $, onRefresh, refreshAll, runAction, markDirty, setBeforeLeave, beforeLeave, showMessage, currentPage, onBeforeViewChange, notifyLinesChanged } from './shell.js';
 import { t } from '../i18n/strings.js';
@@ -708,8 +709,10 @@ export function initRouteEditor() {
   onStopInfo(adoptModeFromStop);
   onGridRender(renderTimeline); // the column under the cursor shows on the timeline
   onRefresh(renderEditor);
+  onLineShownAgain(renderEditor);
   onGridChange(() => { if (app.dirty) notifyLinesChanged(); else markDirty(); });
   setBeforeLeave(confirmLeave);
+  registerSaver('line', { dirty: () => !!app.activeRoute && app.dirty, save: () => saveRoute() });
   // Document and window listeners only once, also when tests reload the page markup.
   if (listenersWired) return;
   listenersWired = true;

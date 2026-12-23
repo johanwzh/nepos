@@ -128,7 +128,9 @@ export function lineIssues(code, { fresh = false } = {}) {
   if (hubs) cache.delete(code);
   const live = code === app.activeRoute || app.drafts.has(code);
   // Cached by the line's content (its text when saved) and by the project data the check reads.
-  const key = [live ? JSON.stringify(rs) : entry.text, app.orgs, app.orgRegister, app.brandings, app.calendars, app.vehicles, app.meta, quayInfo.size, quaysKey(rs), app.lineLinks.get(code)];
+  const key = [live ? JSON.stringify(rs) : entry.text, app.orgs, app.orgRegister, app.brandings, app.calendars, app.vehicles, app.meta, quayInfo.size, quaysKey(rs), app.lineLinks.get(code),
+    // what the check reads of the fares and the groups: a change must be seen (review 47, D-18)
+    app.settings.exportFares ? app.fares : null, app.faresError, app.groups];
   const hit = cache.get(code);
   if (!hubs && hit && hit.key.every((/** @type {any} */ v, /** @type {number} */ i) => v === key[i])) return hit.issues;
   // Waiting is only for typing in the editor, and only on a result made with the project data as it is now

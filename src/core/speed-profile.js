@@ -12,10 +12,12 @@
 //   there is; the rest stay straight lines. The colour (kind) stays on the straight line: that is what the speed
 //   limits in the project settings, and the export check, are set against.
 import { journeyStops } from './netex/journeys.js';
+import { cellMinutes, minuteClock } from './call-minutes.js';
 
 /** Warning levels, straight-line km/h, per NeTEx mode. */
 export const SPEED_LIMITS = /** @type {Record<string, number>} */ ({
   bus: 80, coach: 100, tram: 60, metro: 80, rail: 200, water: 60, air: 900, funicular: 30, cableway: 40, taxi: 100,
+  snowAndIce: 60, // chosen here (review 57, G-8): Antu has no limit for it
 });
 const DEFAULT_LIMIT = 100;
 /** A project's own level above this many times the default: Entur may not accept it (customer 2026-10-19). */
@@ -41,8 +43,6 @@ const SAME_PLACE_KM = 0.05;
  *             kind: 'ok' | 'warn' | 'over' | 'zero' | 'negative' | 'layover' }} ProfileLeg
  */
 
-/** @param {any} cell */
-const clock = (cell) => (cell.dayOffset || 0) * 1440 + Number(cell.time.slice(0, 2)) * 60 + Number(cell.time.slice(2, 4));
 
 /** Great-circle distance in km. @param {{ lat: number, lon: number }} a @param {{ lat: number, lon: number }} b */
 function km(a, b) {
@@ -63,9 +63,10 @@ function km(a, b) {
  */
 export function speedProfile(grid, col, quayInfo, mode, limits, roadKm) {
   const limit = speedLimit(mode, limits);
-  const calls = journeyStops(grid, col).flatMap((c) => {
+  const at0 = minuteClock(); // the whole trip through one clock, also the calls that have no position
+  const calls = journeyStops(grid, col).map((c) => { const arr = at0(cellMinutes(c.arrCell ?? c.depCell)); return { ...c, arr, dep: c.arrCell ? at0(cellMinutes(c.depCell)) : arr }; }).flatMap((c) => {
     const pos = quayInfo.get(c.stopId);
-    return pos?.lat != null && pos.lon != null ? [{ ...c, lat: pos.lat, lon: pos.lon, arr: clock(c.arrCell ?? c.depCell), dep: clock(c.depCell) }] : [];
+    return pos?.lat != null && pos.lon != null ? [{ ...c, lat: pos.lat, lon: pos.lon }] : [];
   });
   /** @type {ProfileLeg[]} */
   const legs = [];
@@ -73,8 +74,7 @@ export function speedProfile(grid, col, quayInfo, mode, limits, roadKm) {
   const at = [0];
   for (let i = 1; i < calls.length; i++) {
     const a = calls[i - 1], b = calls[i];
-    let minutes = b.arr - a.dep;
-    if (minutes < -720) minutes += 1440; // the clock wrapped past midnight without a day offset
+    const minutes = b.arr - a.dep;
     const line = km(a, b);
     const layover = a.stopId === b.stopId || line < SAME_PLACE_KM;
     const routed = layover ? null : roadKm?.(String(a.stopId), String(b.stopId)) ?? null;

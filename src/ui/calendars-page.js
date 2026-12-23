@@ -412,7 +412,7 @@ let keysWired = false;
 export function initCalendarsPage() {
   onRefresh(redrawEditor);
   wireLineChips();
-  registerEditor('calendar', renderEditorHost);
+  registerEditor('calendar', renderEditorHost, { dirty: () => !!app.calendarSelected && app.calendarDrafts.has(app.calendarSelected), save: saveOpenCalendar });
   if (!keysWired) {
     keysWired = true;
     document.addEventListener('keydown', (e) => {

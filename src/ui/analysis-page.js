@@ -6,7 +6,7 @@
 import { app } from './state.js';
 import { $, onRefresh, currentPage, runAction, showMessage } from './shell.js';
 import { t, getLang } from '../i18n/strings.js';
-import { lineRows } from './line-rows.js';
+import { lineRows, orgName } from './line-rows.js';
 import { lineState, lineLabel } from './line-info.js';
 import { quayInfo, onQuaysLoaded } from './quays.js';
 import { modeLabel } from '../i18n/modes.js';
@@ -66,27 +66,42 @@ export function factsFor(codes) {
   });
 }
 
+/**
+ * The trips of a node. An operator node counts the trips that are the operator's: a table set's own operator, else the line's (review 57, G-4).
+ * @param {TreeNode} node @param {TripFact[]} facts the facts of its lines
+ */
+const ownTrips = (node, facts) => (node.kind === 'operator' ? facts.filter((f) => (f.setOperator || node.lineOperator?.[f.line] || '') === node.operatorId) : facts);
+/** The trip facts of a node. @param {TreeNode} node */
+export const nodeFacts = (node) => ownTrips(node, factsFor(node.lines));
+
 /** @type {Map<string, { facts: TripFact[][], r: Receipt }>} receipts by lines, period and today; valid while each line's facts are the same */
 const receipts = new Map();
-/** The receipt of these lines, cached (final review I3: a render is several receipts). @param {string[]} codes @returns {Receipt} */
-function receiptFor(codes) {
+/**
+ * The receipt of these lines, cached (final review I3: a render is several receipts). `node`: an operator node whose trips only count.
+ * @param {string[]} codes @param {TreeNode | null} [node] @returns {Receipt}
+ */
+function receiptFor(codes, node = null) {
   const today = ymd(new Date());
   const per = codes.map((c) => factsFor([c]));
-  const key = `${codes.join(',')}|${period?.from ?? ''}-${period?.to ?? ''}|${today}`;
+  const key = `${codes.join(',')}|${node?.id ?? ''}|${period?.from ?? ''}-${period?.to ?? ''}|${today}`;
   const hit = receipts.get(key);
   if (hit && hit.facts.length === per.length && hit.facts.every((f, i) => f === per[i])) return hit.r;
   // a receipt per line and per tree node: more than a few lines' worth of them for a big project
   if (receipts.size > Math.max(500, 8 * app.routes.length)) receipts.clear();
-  const r = receipt(per.flat(), { period, today });
+  const r = receipt(node ? ownTrips(node, per.flat()) : per.flat(), { period, today });
   receipts.set(key, { facts: per, r });
   return r;
 }
-/** The lines that have trips in the period (final review I4: a line with none is not part of the plan). @param {string[]} codes */
-const liveLines = (codes) => codes.filter((c) => receiptFor([c]).scope.sum.trips > 0);
+/** The lines that have trips in the period (final review I4: a line with none is not part of the plan). @param {TreeNode} n */
+const liveLines = (n) => n.lines.filter((c) => receiptFor([c], n.kind === 'operator' ? n : null).scope.sum.trips > 0);
 
 /** The exported lines, as the tree and the receipt count them. */
 const exportedRows = () => lineRows().filter((r) => r.exported && !r.damaged);
-const treeOf = () => analysisTree(exportedRows(), { projectName: t('anProject'), unknownAuthority: t('anUnknownAuthority'), unknownOperator: t('anUnknownOperator') });
+const treeOf = () => analysisTree(exportedRows().map((r) => {
+  // the own operators of the line's table sets (the export writes them on those sets' trips)
+  const own = [...new Set((lineState(r.code)?.tableSets ?? []).map((/** @type {any} */ s) => (s.operator && s.operator !== '-1' ? String(s.operator) : '')).filter(Boolean))];
+  return own.length ? { ...r, setOperators: own.map((id) => ({ id, name: orgName(id) })) } : r;
+}), { projectName: t('anProject'), unknownAuthority: t('anUnknownAuthority'), unknownOperator: t('anUnknownOperator') });
 
 /** The labels the text export uses. */
 const labels = () => ({ t, mode: modeName, fuel: fuelName, profile: profileName, co2Row: co2RowName });
@@ -112,8 +127,8 @@ const block = (/** @type {string} */ title, /** @type {string} */ note, /** @typ
 /** The children of a node with their totals: authorities, operators, or lines. @param {TreeNode} node */
 function childRows(node) {
   const rows = node.kind === 'operator'
-    ? node.lines.map((code) => ({ id: '', name: lineLabel(code), unknown: false, r: receiptFor([code]) }))
-    : node.children.map((c) => ({ id: c.id, name: c.name, unknown: c.unknown, r: receiptFor(c.lines) }));
+    ? liveLines(node).map((code) => ({ id: '', name: lineLabel(code), unknown: false, r: receiptFor([code], node) }))
+    : node.children.map((c) => ({ id: c.id, name: c.name, unknown: c.unknown, r: receiptFor(c.lines, c.kind === 'operator' ? c : null) }));
   return rows.filter((k) => k.r.scope.sum.trips > 0); // nothing in the period: not part of the plan (final review I4)
 }
 
@@ -190,7 +205,7 @@ function overChart(rows) {
 
 /** @param {TreeNode} tree @param {string} sel */
 function treeHtml(tree, sel) {
-  const item = (/** @type {TreeNode} */ n, /** @type {number} */ level) => `<button type="button" class="an-node an-l${level}${n.id === sel ? ' on' : ''}${n.unknown ? ' an-unk' : ''}" data-node="${esc(n.id)}">${esc(n.name)}<span class="an-n">${liveLines(n.lines).length}</span></button>`
+  const item = (/** @type {TreeNode} */ n, /** @type {number} */ level) => `<button type="button" class="an-node an-l${level}${n.id === sel ? ' on' : ''}${n.unknown ? ' an-unk' : ''}" data-node="${esc(n.id)}">${esc(n.name)}<span class="an-n">${liveLines(n).length}</span></button>`
     + n.children.map((c) => item(c, level + 1)).join('');
   return item(tree, 0);
 }
@@ -218,9 +233,9 @@ export function renderAnalysisPage() {
   const tree = treeOf();
   if (!tree.lines.length) { page.innerHTML = `<p class="home-empty an-empty">${esc(t('anNoLines'))}</p>`; return; }
   const node = findNode(tree, saved.node) ?? tree;
-  const facts = factsFor(node.lines);
+  const facts = nodeFacts(node);
   const today = ymd(new Date());
-  const r = receiptFor(node.lines);
+  const r = receiptFor(node.lines, node.kind === 'operator' ? node : null);
   const crumb = pathTo(tree, node.id).map((n, i, a) => (i === a.length - 1 ? `<b>${esc(n.name)}</b>` : `<button type="button" class="an-crumb" data-node="${esc(n.id)}">${esc(n.name)}</button> ›`)).join(' ');
   const pick = picking ? `<input type="date" class="an-from" value="${iso(period?.from ?? '')}"> – <input type="date" class="an-to" value="${iso(period?.to ?? '')}">` : '';
   const dates = r.dates.count ? t('anDates3', dateText(r.dates.first), dateText(r.dates.last), r.dates.count, dateText(today)) : t('anToday', dateText(today));
@@ -236,7 +251,7 @@ export function renderAnalysisPage() {
 function current() {
   const tree = treeOf();
   const node = findNode(tree, saved.node) ?? tree;
-  const r = receiptFor(node.lines);
+  const r = receiptFor(node.lines, node.kind === 'operator' ? node : null);
   const periodText = r.dates.count ? `${dateText(r.dates.first)} – ${dateText(r.dates.last)} (${r.dates.count})` : '—';
   return { node, r, periodText };
 }
@@ -274,7 +289,7 @@ async function exportXlsx() {
     ...(emissionsReady() && r.emissions.sum.departures + r.emissions.missingDepartures > 0 ? [co2Sheet(r, head)] : []),
     { name: t('anAccessHead'), rows: [...head, ['', t('anAccYes'), t('anAccNo'), t('anAccUnknown')], [t('anLowFloor'), Math.round(r.access.lowFloor.yes), Math.round(r.access.lowFloor.no), Math.round(r.access.lowFloor.unknown)], [t('anBooking'), r.access.booked.yes, r.access.booked.no, null]] },
     { name: t('anDayHead'), rows: [...head, ['', t('anDates'), t('anDepartures'), t('anHours'), t('anFirstLast')], ...r.dayTypes.map((d) => [t(`anDay_${d.type}`), d.dates, Math.round(d.departures), Math.round(d.hours), d.first == null ? null : `${clock(d.first)} – ${clock(d.last)}`])] },
-    { name: t('anOverHead'), rows: [...head, [t('anDate'), t('anDepartures'), t('anKm')], ...perDate(factsFor(node.lines), period).map((d) => [dateText(d.date), d.departures, Math.round(d.km)])] },
+    { name: t('anOverHead'), rows: [...head, [t('anDate'), t('anDepartures'), t('anKm')], ...perDate(nodeFacts(node), period).map((d) => [dateText(d.date), d.departures, Math.round(d.km)])] },
   ];
   const now = new Date();
   const stamp = `${ymd(now)}-${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
@@ -309,7 +324,9 @@ export function initAnalysisPage() {
     if (el.matches('.an-from, .an-to')) {
       const from = raw(/** @type {HTMLInputElement} */ ($('home-analyse').querySelector('.an-from')).value);
       const to = raw(/** @type {HTMLInputElement} */ ($('home-analyse').querySelector('.an-to')).value);
-      if (from && to) { period = from <= to ? { from, to } : { from: to, to: from }; motionDate = null; renderAnalysisPage(); }
+      // a year still being typed (0002 on its way to 2027) is no period: the page would redraw on every digit (review 57, F-14)
+      const sane = (/** @type {string} */ d) => d.length === 8 && d >= '20000101' && d <= '21001231';
+      if (from && to && sane(from) && sane(to)) { period = from <= to ? { from, to } : { from: to, to: from }; motionDate = null; renderAnalysisPage(); }
     } else if (el.matches('.an-motion-date') && el.value) { motionDate = raw(el.value); renderAnalysisPage(); }
   });
 }
