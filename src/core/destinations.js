@@ -129,6 +129,24 @@ export function setDestAt(grid, col, row, dest) {
 }
 
 /**
+ * Trips that have a destination change on a middle stop but no start destination. The file cannot hold that (a change is written
+ * as a later #DSK, and read back the first #DSK is the start), so the line is not saved until the trip has a start.
+ * @param {{ stops: any[], cols: any[] }} grid
+ * @returns {{ ci: number, ri: number }[]} the first such change of each trip
+ */
+export function changesWithoutStart(grid) {
+  /** @type {{ ci: number, ri: number }[]} */
+  const out = [];
+  grid.cols.forEach((col, ci) => {
+    if (col.dest) return;
+    const served = servedRows(grid, col), last = served[served.length - 1];
+    const ri = (col.dests ?? []).findIndex((d, r) => d && r !== last && r !== served[0]);
+    if (ri >= 0) out.push({ ci, ri });
+  });
+  return out;
+}
+
+/**
  * Move a change to another served row (not the first or the last); one already there is replaced.
  * @param {{ stops: any[] }} grid @param {any} col @param {number} from @param {number} to
  */

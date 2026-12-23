@@ -12,6 +12,7 @@ import { grid, loadGrid, gridData, markGridClean, clearGrid, render as renderGri
 import { newRouteState, fillMissingPeriod, gridKey, periodsOf } from './route-state.js';
 import { parseERN } from '../core/ern/parse.js';
 import { serializeERN } from '../core/ern/serialize.js';
+import { changesWithoutStart } from '../core/destinations.js';
 import { checkRouteFile } from '../core/integrity/check.js';
 import { orgNameList, findRole, addToCopy } from '../core/orgs.js';
 import { createOrgPicker } from './org-picker.js';
@@ -144,6 +145,8 @@ export async function saveRoute(trigger = null) {
   const { status, issues } = checkRouteFile(text);
   // Never write a file that Nepos itself would then refuse to edit.
   if (status === 'damaged') {
+    const noStart = changesWithoutStartText(app.routeState);
+    if (noStart) { showMessage(t('saveChangeNoStart', noStart)); return false; }
     showMessage(t('saveWouldDamage', issues.filter((i) => i.severity === 'damaged').map(issueMessage).join('\n')));
     return false;
   }
@@ -161,6 +164,24 @@ export async function saveRoute(trigger = null) {
   }
   refreshAll();
   return true;
+}
+
+/**
+ * The trips of a line that have a destination change but no start, one line each ("Table set: the 07:00 trip, change at Beta"), or ''.
+ * @param {any} rs
+ */
+function changesWithoutStartText(rs) {
+  /** @type {string[]} */ const lines = [];
+  for (const set of rs.tableSets) for (const per of rs.periods.filter((/** @type {any} */ p) => p.setId === set.id)) {
+    const g = rs.grids[`${per.id}:${set.id}`];
+    if (!g) continue;
+    for (const { ci, ri } of changesWithoutStart(g)) {
+      const time = g.cols[ci].cells.find((/** @type {any} */ c) => c?.time && c.time !== '|')?.time ?? '';
+      const at = /^\d{4}$/.test(time) ? `${time.slice(0, 2)}:${time.slice(2)}` : String(time || ci + 1);
+      lines.push(`• ${set.name || '—'}: ${t('tripAt', at)}, ${t('changeAtStop', g.stops[ri]?.name ?? '')}`);
+    }
+  }
+  return lines.join('\n');
 }
 
 /** The open route as ERN text, including the grid on screen. */
@@ -188,11 +209,12 @@ export async function saveRoutes(codes, trigger = null) {
   if (!app.fs || !app.meta) return false;
   const fs = app.fs, meta = app.meta;
   /** @type {string[]} */ const failed = [];
+  /** @type {string[]} */ const why = [];
   if (app.routeState && app.dirty && codes.includes(/** @type {string} */ (app.activeRoute)) && !(await saveRoute(trigger))) failed.push(/** @type {string} */ (app.activeRoute));
   for (const [code, rs] of [...app.drafts].filter(([c]) => codes.includes(c))) {
     const text = serializeERN(rs, code, { delivery: { name: meta.name, codespace: meta.codespace }, orgs: orgNameList(app.orgs) });
     const { status, issues } = checkRouteFile(text);
-    if (status === 'damaged') { failed.push(code); continue; }
+    if (status === 'damaged') { failed.push(code); const noStart = changesWithoutStartText(rs); if (noStart) why.push(`${code}:\n${noStart}`); continue; }
     try {
       await writeRoute(fs, code, text);
       app.routes = app.routes.map((r) => (r.code === code ? { code, text, status, issues } : r));
@@ -202,7 +224,7 @@ export async function saveRoutes(codes, trigger = null) {
     }
   }
   await pruneProjectCopy();
-  if (failed.length) showMessage(t('saveAllFailed', failed.join(', ')));
+  if (failed.length) showMessage([t('saveAllFailed', failed.join(', ')), ...(why.length ? [t('saveChangeNoStart', why.join('\n'))] : [])].join('\n\n'));
   refreshAll();
   return !failed.length;
 }
