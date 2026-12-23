@@ -122,6 +122,14 @@ describe('checkForExport', () => {
       grid0(rs).cols[0].cells[1].time = '0650';
       expect(codes(check(rs))).toEqual(['error:col-decreasing']); // an error in Antu (TIMETABLED_PASSING_TIME_NON_INCREASING_TIME), so here too (user 2026-10-24)
     });
+
+    it('one minute earlier is already an error, and the same minute is not (review 81, E1)', () => {
+      const rs = route();
+      grid0(rs).cols[0].cells[1].time = '0659'; // the first stop is 07:00
+      expect(codes(check(rs))).toEqual(['error:col-decreasing']);
+      grid0(rs).cols[0].cells[1].time = '0700';
+      expect(codes(check(rs))).not.toContain('error:col-decreasing');
+    });
   });
 
   describe('organisations', () => {
