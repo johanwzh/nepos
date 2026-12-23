@@ -40,9 +40,10 @@ const supported = () => hasFolderAccess();
  * @returns {Promise<boolean>} whether the project opened
  */
 export async function openFs(fs, { handle = null, sample = false, landing = false } = {}) {
-  let result;
+  let result, lineLinks, fileNameProblems;
   try {
     result = await openProject(fs);
+    if (result.ok) { lineLinks = await readAllLinks(fs); fileNameProblems = await findFileNameProblems(fs); }
   } catch (e) {
     showMessage(t('open:error', /** @type {Error} */ (e).message));
     return false;
@@ -58,10 +59,10 @@ export async function openFs(fs, { handle = null, sample = false, landing = fals
     brandings: result.brandings, brandingsError: result.brandingsError,
     labels: result.labels ?? [], labelsError: result.labelsError ?? null,
     vehicles: result.vehicles ?? [], vehiclesError: result.vehiclesError ?? null, groups: result.groups ?? [], groupsError: result.groupsError ?? null, fares: result.fares ?? { categories: [], products: [] }, faresError: result.faresError ?? null, networks: new Map(), exports: result.exports ?? {},
-    lineLinks: await readAllLinks(fs),
+    lineLinks,
     calendars: result.calendars, calendarsError: result.calendarsError,
     routes: result.routes, activeRoute: null, routeState: null, dirty: false, drafts: new Map(), calendarDrafts: new Map(), calendarSelected: null, editorKind: 'line', fareDrafts: new Map(), fareSelected: null, resourceDrafts: new Map(), resourceSelected: null, networkDrafts: new Map(), networkSelected: null, calendarMonth: '',
-    fileNameProblems: await findFileNameProblems(fs),
+    fileNameProblems,
   });
   pendingNotes = [];
   if (result.settingsRecovered) pendingNotes.push(t('settingsRecovered'));
@@ -375,9 +376,14 @@ export async function initProjectUi({ restoreLast = true } = {}) {
   if (!supported()) return;
   void keepRecentFolders();
   if (!restoreLast) return;
-  const last = (await loadRecentFolders())[0]?.handle;
-  if (!last) return;
-  app.lastHandle = last;
-  if (await hasPermission(last, false)) await openFs(createHandleFs(last), { handle: last, landing: true });
-  else refreshAll();
+  try { // whatever goes wrong with the last project, the app still starts (and the message says what)
+    const last = (await loadRecentFolders())[0]?.handle;
+    if (!last) return;
+    app.lastHandle = last;
+    if (await hasPermission(last, false)) await openFs(createHandleFs(last), { handle: last, landing: true });
+    else refreshAll();
+  } catch (e) {
+    showMessage(t('open:error', /** @type {Error} */ (e).message));
+    refreshAll();
+  }
 }

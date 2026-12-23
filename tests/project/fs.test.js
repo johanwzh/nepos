@@ -188,3 +188,32 @@ describe('isFileLockError', () => {
     expect(isFileLockError(null)).toBe(false);
   });
 });
+
+describe('a first write that fails leaves no empty file behind (review 40 / A-14)', () => {
+  it('a new file whose write fails is removed again', async () => {
+    const root = new FakeDir();
+    const data = await root.getDirectoryHandle('data', { create: true });
+    const open = data.getFileHandle.bind(data);
+    data.getFileHandle = async (/** @type {string} */ name, /** @type {any} */ opts) => {
+      const f = await open(name, opts);
+      if (opts?.create && !f.patched) {
+        f.patched = true;
+        f.createWritable = async () => ({ write: async () => { throw new DOMException('disk full', 'QuotaExceededError'); }, close: async () => {}, abort: async () => {} });
+      }
+      return f;
+    };
+    const fs = createHandleFs(root, { retryDelayMs: 0 });
+    await expect(writeText(fs, 'data/labels.json', '[]')).rejects.toThrow('disk full');
+    expect(await readText(fs, 'data/labels.json')).toBeNull();
+    expect(data.children.size).toBe(0);
+  });
+  it('an existing file whose write fails is left as it was', async () => {
+    const root = new FakeDir();
+    const fs = createHandleFs(root, { retryDelayMs: 0 });
+    await writeText(fs, 'data/x.json', 'old');
+    const file = await (await root.getDirectoryHandle('data')).getFileHandle('x.json');
+    file.createWritable = async () => ({ write: async () => { throw new DOMException('disk full', 'QuotaExceededError'); }, close: async () => {}, abort: async () => {} });
+    await expect(writeText(fs, 'data/x.json', 'new')).rejects.toThrow('disk full');
+    expect(await readText(fs, 'data/x.json')).toBe('old');
+  });
+});

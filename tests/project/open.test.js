@@ -117,3 +117,33 @@ describe("openProject: a 2.3 project's routed links", () => {
     expect(await fs.readBytes('data/shapes.json')).toEqual(bytes);
   });
 });
+
+describe('one unreadable file does not stop the project (review 40, backlog 153)', () => {
+  /** A project folder where reading one path fails the way a locked or unreadable file does. @param {(path: string) => boolean} bad */
+  const withBad = (fs, bad) => ({ ...fs, readBytes: async (/** @type {string} */ p) => { if (bad(p)) throw new DOMException('not allowed to read', 'NotReadableError'); return fs.readBytes(p); } });
+
+  it('a line file that cannot be read is listed as damaged, and the rest opens', async () => {
+    const fs = await newProject();
+    await writeRoute(fs, '20', nepos2Route, { now });
+    await writeRoute(fs, '30', nepos2Route, { now });
+    const opened = await openProject(withBad(fs, (p) => p.endsWith('/30.txt')));
+    expect(opened.ok).toBe(true);
+    if (!opened.ok) return;
+    expect(opened.routes.map((r) => [r.code, r.status])).toEqual([['20', 'ok'], ['30', 'damaged']]);
+    expect(opened.routes[1].issues[0].code).toBe('unreadable-file');
+  });
+});
+
+describe('an empty JSON file is a missing one', () => {
+  it('readText gives null for a file with no bytes (a failed first write used to leave one)', async () => {
+    const fs = createMemoryFs({ 'data/x.json': '' });
+    expect(await readText(fs, 'data/x.json')).toBeNull();
+  });
+  it('a project with an empty labels file opens with no labels and no error', async () => {
+    const fs = await newProject();
+    await fs.writeBytes('data/labels.json', new Uint8Array());
+    const opened = await openProject(fs);
+    expect(opened.ok).toBe(true);
+    if (opened.ok) { expect(opened.labels).toEqual([]); expect(opened.labelsError).toBeNull(); }
+  });
+});

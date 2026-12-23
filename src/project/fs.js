@@ -25,13 +25,15 @@ const parts = (path) => path.split('/').filter(Boolean);
 const byName = (a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 
 /**
+ * The file as text; null when there is none, or when it has no bytes at all (a first write that failed used to leave an empty
+ * file, which is no data and no valid JSON: it counts as missing).
  * @param {ProjectFs} fs
  * @param {string} path
  * @returns {Promise<string | null>}
  */
 export async function readText(fs, path) {
   const bytes = await fs.readBytes(path);
-  return bytes === null ? null : utf8Decoder.decode(bytes);
+  return bytes === null || bytes.length === 0 ? null : utf8Decoder.decode(bytes);
 }
 
 /**
@@ -154,6 +156,8 @@ export function createHandleFs(root, { retryDelayMs = 300 } = {}) {
     const p = parts(path);
     const name = p.pop();
     const dir = await dirHandle(p, true);
+    // A file that is new here: if its first write fails it must not stay behind empty (an empty file is a broken one)
+    const isNew = await dir.getFileHandle(/** @type {string} */ (name)).then(() => false, (/** @type {any} */ e) => { if (isMissing(e)) return true; throw e; });
     const writable = await (await dir.getFileHandle(/** @type {string} */ (name), { create: true })).createWritable();
     try {
       await writable.write(bytes);
@@ -162,6 +166,7 @@ export function createHandleFs(root, { retryDelayMs = 300 } = {}) {
       // Cancel the half-done write: Chrome then drops its temporary .crswap file and the lock at
       // once, instead of keeping the file locked for the saves that follow.
       try { await writable.abort?.(); } catch { /* the write already failed; keep that error */ }
+      if (isNew) { try { await dir.removeEntry(/** @type {string} */ (name)); } catch { /* keep the write's error */ } }
       throw e;
     }
   }

@@ -84,9 +84,10 @@ export async function openProject(fs, { now = new Date() } = {}) {
   /** @type {RouteEntry[]} */
   const routes = [];
   for (const code of await listRoutes(fs)) {
-    const text = await readRoute(fs, code);
+    /** @type {string | null} */ let text = null;
+    try { text = await readRoute(fs, code); } catch { /* locked or unreadable: the same as a file that vanished */ }
     if (text === null) {
-      // Listed but unreadable (e.g. removed while opening): report it instead of failing the project.
+      // Listed but unreadable (removed or locked while opening): report it instead of failing the project.
       routes.push({ code, text: '', status: 'damaged', issues: [{ code: 'unreadable-file', severity: 'damaged' }] });
       continue;
     }

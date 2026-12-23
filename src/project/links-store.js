@@ -85,7 +85,11 @@ export async function readAllLinks(fs) {
   const names = (await fs.list(LINKS_DIR)).filter((e) => e.kind === 'file' && e.name.endsWith('.json')).map((e) => e.name).sort();
   for (const name of names) {
     const code = name.slice(0, -'.json'.length);
-    out.set(code, await readLineLinks(fs, code));
+    try {
+      out.set(code, await readLineLinks(fs, code));
+    } catch (e) {
+      throw new Error(`${LINKS_DIR}/${name}: ${/** @type {Error} */ (e).message}`); // which file, so the message can say it
+    }
   }
   return out;
 }
