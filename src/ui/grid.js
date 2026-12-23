@@ -1786,9 +1786,10 @@ function setAnchor(r, c) {
 }
 /** @param {number} r @param {number} c */
 function extend(r, c) { endR = clampR(r); endC = clampC(c); }
-function clearSelection() {
-  const { r1, r2, c1, c2 } = rect();
-  for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) if (!locked(c)) grid.cols[c].cells[r] = null;
+function clearSelection() { clearRect(rect()); }
+/** @param {{ r1: number, r2: number, c1: number, c2: number }} q */
+function clearRect({ r1, r2, c1, c2 }) {
+  for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) if (grid.cols[c] && !locked(c)) grid.cols[c].cells[r] = null;
 }
 /** @param {string} init */
 function startEdit(init) { if (locked(ancC)) return; editing = true; editBuf = init || ''; update(); }
@@ -1860,7 +1861,7 @@ function onKeyDown(e) {
   if (ixMode) { if (e.key === 'Escape') { e.preventDefault(); exitIx(); } return; }
   if ($('grid-ctx').style.display === 'block') { if (e.key === 'Escape') hideCtx(); return; }
   if (inDest) { keyDest(e); return; }
-  if ((e.ctrlKey || e.metaKey) && e.key === 'c' && inStopCol && !inStopEdit) {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && inStopCol && !inStopEdit) {
     const stop = grid.stops[ancR];
     // Several stops selected: their Quay IDs as a list, a waiting stop once (user 2026-10-30); pasting a list fills rows
     const r0 = Math.min(ancR, endR), r1 = Math.max(ancR, endR);
@@ -1909,7 +1910,7 @@ function onKeyDown(e) {
     if (e.key.toLowerCase() === 'c') { e.preventDefault(); cellClip = null; const [a, b] = dcRange(); void navigator.clipboard?.writeText(grid.cols.slice(a, b + 1).map((c) => c.dayCode).join('\t')).catch(() => {}); return; }
   }
   if ((e.ctrlKey || e.metaKey) && !editing && !dcEdit && !inStopCol && !inDC && !inTN && !tnEdit && !inLB) {
-    if (e.key === 'c') { e.preventDefault(); copySelection(); return; }
+    if (e.key.toLowerCase() === 'c') { e.preventDefault(); void copySelection(); return; } // also with Caps Lock on (review 42)
     // Paste special (booking spec 2026-10-22): which parts of the cells copied inside Nepos
     if (e.key.toLowerCase() === 'v' && e.shiftKey && !grid.readOnly && cellClip) {
       e.preventDefault();
@@ -1917,7 +1918,13 @@ function onKeyDown(e) {
       openPasteSpecial({ kind: 'cell', x: at?.left ?? 200, y: (at?.bottom ?? 120) + 4, onApply: (parts) => pasteCells(parts) });
       return;
     }
-    if (e.key === 'x' && !grid.readOnly) { e.preventDefault(); copySelection().then(() => { clearSelection(); render(); }); return; }
+    if (e.key.toLowerCase() === 'x' && !grid.readOnly) {
+      e.preventDefault();
+      // Cut clears the cells that were copied (not those selected when a slow clipboard answers), and only when the copy went through
+      const cut = rect();
+      void copySelection().then((ok) => { if (ok) { clearRect(cut); render(); } });
+      return;
+    }
   }
   if (grid.readOnly) { keyReadOnly(e); return; }
   if (inLB) { keyLabel(e); return; }
@@ -2079,6 +2086,7 @@ function keyDayCodeEdit(e) {
 }
 
 // ─── Clipboard ──────────────────────────────────────────────────────────────
+/** @returns {Promise<boolean>} whether the text reached the clipboard */
 async function copySelection() {
   const { r1, r2, c1, c2 } = rect();
   const lines = [];
@@ -2094,7 +2102,7 @@ async function copySelection() {
   }
   // Inside Nepos the whole cell comes along (booking spec 2026-10-22); the text is for other programs
   cellClip = { text: lines.join('\n'), cells };
-  try { await navigator.clipboard.writeText(lines.join('\n')); } catch { /* clipboard not available */ }
+  try { await navigator.clipboard.writeText(lines.join('\n')); return true; } catch { return false; /* the clipboard is not available or refused */ }
 }
 
 /** The cells copied last with Ctrl+C, whole (time, a/p, x, booking, note, dates), and the text that went with them. */
