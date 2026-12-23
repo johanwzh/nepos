@@ -56,7 +56,7 @@ function lineItems() {
       iconSvg: modeIconSvg(r.mode, r.submode),
       unsaved: r.unsaved, errors, warnings, notExported: !r.exported, active: app.activeRoute === r.code && app.editorKind === 'line',
       title: [r.name || r.label, r.publicCode, r.unsaved ? t('unsavedTip') : '', r.damaged ? t('statusDamaged') : '',
-        problems && !r.damaged ? t('lineProblems', r.errors, r.warnings) : ''].filter(Boolean).join(' · '),
+        problems && !r.damaged ? t('checkSummary', r.errors, r.warnings) : ''].filter(Boolean).join(' · '),
     };
   });
 }

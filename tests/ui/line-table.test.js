@@ -240,6 +240,23 @@ describe('Linjer on the shared list frame', () => {
   });
 });
 
+describe('the Replace calendar window speaks the language of the project (review 54, E-19)', () => {
+  it('English: heading and buttons in English, though the window was built before the language was known', () => {
+    app.settings.lang = 'en';
+    refreshAll();
+    setPage('lists');
+    click(rows()[0]);
+    click(btn('lt-cal'));
+    const dlg = /** @type {HTMLElement} */ (document.getElementById('lt-cal-dlg'));
+    expect(dlg.textContent).toContain('Replace calendar');
+    expect(dlg.textContent).toContain('Cancel');
+    expect(dlg.textContent).not.toContain('Bytt kalender');
+    expect(dlg.textContent).not.toContain('Avbryt');
+    app.settings.lang = 'no';
+    refreshAll();
+  });
+});
+
 describe('the timetable\'s navigator follows Linjer', () => {
   it('lists the lines Linjer shows, in its order, keeping the open line', async () => {
     setPage('lists');

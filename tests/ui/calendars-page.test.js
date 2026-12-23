@@ -197,6 +197,21 @@ describe('the calendar editor', () => {
     expect(app.calendarSelected).toBeNull();
   });
 
+  it('says how many table sets were changed, not how many periods (review 54, G-10)', async () => {
+    // one table set with two periods that both name c1, and a second route with one table set
+    const r1 = '#TRA;A\r\n#PER;;;;;;\r\n#KAL;c1\r\n#TAB;0;;;;\r\n#PER;;;;;;\r\n#KAL;c1\r\n#TAB;0;;;;\r\n', r2 = '#TRA;B\r\n#PER;;;;;;\r\n#KAL;c1\r\n#TAB;0;;;;\r\n';
+    await writeRoute(fs, 'r1', r1);
+    await writeRoute(fs, 'r2', r2);
+    app.routes = [{ code: 'r1', text: r1, status: 'ok', issues: [] }, { code: 'r2', text: r2, status: 'ok', issues: [] }];
+    app.calendars = [{ id: 'c1', name: 'Gammel', ranges: [] }, { id: 'c2', name: 'Ny', ranges: [] }];
+    showInEditor('calendar', 'c1');
+    click('.ce-replace');
+    /** @type {HTMLSelectElement} */ (document.getElementById('cal-replace-to')).value = 'c2';
+    /** @type {HTMLElement} */ (document.getElementById('cal-replace-ok')).click();
+    await flush(); await flush();
+    expect(document.getElementById('msg-text')?.textContent).toContain('2 tabellsett er endret');
+  });
+
   it('replaces a calendar in every saved route, telling which file could not be saved', async () => {
     const r1 = '#TRA;A\r\n#PER;;;;;;\r\n#KAL;c1\r\n#TAB;0;;;;\r\n', r2 = '#TRA;B\r\n#PER;;;;;;\r\n#KAL;c1\r\n#TAB;0;;;;\r\n';
     await writeRoute(fs, 'r1', r1);

@@ -40,3 +40,29 @@ describe('strings', () => {
     }
   });
 });
+
+// Review 54 (E-26 item 9, G-11 item 11): a count of one is never written with a plural.
+describe('counting texts with one of something (review 54)', () => {
+  /** @type {[string, any[]][]} */
+  const CASES = [
+    ['orgUsedBy', [1]], ['brandDeleteConfirm', ['X', 1]], ['fareDeleteConfirm', ['X', 1]], ['calReplaceDone', [1]],
+    ['calDeleteAsk', ['X', 1, 'A']], ['calDeleteMany', [2, 1, 'A']], ['calDeleteMany', [1, 0, '']], ['mrTrips', [1]],
+    ['checkSummary', [1, 1]], ['saveAllBeforeLeave', [1]], ['saveAllBeforeExport', [1]], ['discardAllConfirm', [1]],
+  ];
+  const plural = {
+    en: /\b1 (lines|trips|calendars|errors|warnings|periods|table sets|changes|unsaved changes)\b|\bThese 1\b|\bthe 1 \w+ (changes|lines)\b/,
+    no: /\b1 (linjer|turer|kalendere|advarsler|perioder|endringer|ulagrede endringer|tabellsettene)\b|\bDisse 1\b|\bde 1 \w+ (endringene|linjene)\b/,
+  };
+  for (const lang of /** @type {const} */ (['en', 'no'])) {
+    for (const [key, args] of CASES) {
+      it(`${lang}: ${key}(${args.join(', ')})`, () => {
+        const fn = /** @type {Record<string, any>} */ (STRINGS[lang])[key];
+        expect(String(fn(...args))).not.toMatch(plural[lang]);
+      });
+    }
+  }
+  it('the line list says "1 error, 1 warning" the same way as the check does (lineProblems is gone)', () => {
+    expect('lineProblems' in STRINGS.en).toBe(false);
+    expect('lineProblems' in STRINGS.no).toBe(false);
+  });
+});

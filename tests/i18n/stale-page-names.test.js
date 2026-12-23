@@ -51,3 +51,61 @@ describe('where a text points into the Lists tab it names the real tab and group
     });
   }
 });
+
+// Review 54 (E-26, G-10, G-11): a line is a line, not a route; a table set is not a period; no key that has no handler.
+describe('a line is called a line (review 54, E-26 item 7)', () => {
+  const KEYS = ['validateDesc', 'noRouteOpen', 'readOnlyBar', 'saveWouldDamage', 'chk:no-period', 'chk:no-authority', 'chk:no-operator',
+    'chk:no-name', 'chk:route-code', 'chk:route-no-trips', 'chk:route-changed-on-disk', 'name:invalid-code'];
+  for (const lang of /** @type {const} */ (['en', 'no'])) {
+    it(`${lang}: none of them says route / rute for a line`, () => {
+      const S = /** @type {Record<string, any>} */ (STRINGS[lang]);
+      const word = lang === 'en' ? /\broute\b/i : /\brut(e|en|er|ene|ekode|ekoden|ekoder)\b/i;
+      const bad = KEYS.flatMap((k) => texts(S[k]).filter((x) => word.test(x)).map((x) => `${k}: ${x}`));
+      expect(bad).toEqual([]);
+    });
+  }
+});
+
+describe('a table set is not called a period (review 54, G-10)', () => {
+  const KEYS = ['deleteTableSetConfirm', 'removeCalendar', 'calReplaceTitle', 'calReplace', 'calReplaceDone', 'chk:no-period', 'chk:no-calendar', 'issue:no-periods'];
+  for (const lang of /** @type {const} */ (['en', 'no'])) {
+    it(`${lang}: the texts say table set`, () => {
+      const S = /** @type {Record<string, any>} */ (STRINGS[lang]);
+      const bad = KEYS.flatMap((k) => texts(S[k]).filter((x) => /\bperiod(s)?\b|\bperiod(e|er|en|ene)\b/i.test(x)).map((x) => `${k}: ${x}`));
+      expect(bad).toEqual([]);
+    });
+  }
+});
+
+describe('no text names a key that does nothing (review 54, E-26 item 1)', () => {
+  for (const lang of /** @type {const} */ (['en', 'no'])) {
+    it(`${lang}: F6 (the map is Alt+M) is not mentioned`, () => {
+      const bad = all(lang).filter(([, x]) => /\bF6\b/.test(x)).map(([k, x]) => `${k}: ${x}`);
+      expect(bad).toEqual([]);
+    });
+  }
+});
+
+describe('texts that point at things by name (review 54, E-26 / G-11)', () => {
+  it('the fare text names the Editor tab, the key help names every routed mode, the export switch is named as it is', () => {
+    for (const lang of /** @type {const} */ (['en', 'no'])) {
+      const S = /** @type {Record<string, any>} */ (STRINGS[lang]);
+      expect(texts(S.fareNoTables)[0], lang).toContain(S.tabEdit);
+      const alt = /** @type {[string, string][]} */ (S.helpKeys).find(([k]) => k === 'Alt+L')?.[1] ?? '';
+      expect(alt, lang).toContain(lang === 'en' ? 'ferry' : 'båt');
+      expect(alt, lang).toContain(lang === 'en' ? 'cable' : 'taubane');
+    }
+    expect(texts(STRINGS.en['chk:ext-public-code'])[0]).toContain(STRINGS.en.exportOut);
+    expect(texts(STRINGS.no['chk:ext-public-code'])[0]).toContain(STRINGS.no.exportOut);
+    expect(STRINGS.no.ctxNote).toContain('merknad');
+  });
+  it('Norwegian texts use « » and the words of the headings (Kontroll, Bestilling / stopper ved behov)', () => {
+    const bad = ['chk:dest-via-text', 'chk:dest-not-on-route', 'chk:network-code-duplicate', 'chk:cell-dates-also']
+      .flatMap((k) => texts(STRINGS.no[k]).filter((x) => /"/.test(x)).map((x) => `${k}: ${x}`));
+    expect(bad).toEqual([]);
+    expect(STRINGS.no['ps:booking']).toBe('Bestilling / stopper ved behov');
+    expect(STRINGS.no.impSetViaHint).toContain('Kontrollen');
+    expect(STRINGS.no.impCalHint_discard).toContain('eksportkontrollen');
+    expect(STRINGS.no.anUnknownProfile).toBe('Ukjent (ingen ruting)');
+  });
+});

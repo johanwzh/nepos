@@ -1,4 +1,4 @@
-// "Replace calendar in all periods" (timetable structure spec §3): the season-switch bulk edit.
+// "Replace calendar in all table sets" (timetable structure spec §3): the season-switch bulk edit.
 // Saved route files are rewritten (writeRoute keeps a backup); the open route is changed in memory
 // and left unsaved, so the user's other unsaved edits are not saved behind their back.
 import { app } from './state.js';
@@ -38,24 +38,25 @@ async function apply() {
     if (r.code === app.activeRoute) continue;
     // Nepos never edits a damaged file (it opens read-only)
     if (r.status === 'damaged') { if (replaceCalendarInErn(r.text, old, to).changed) skipped.push(r.code); continue; }
-    const { text, changed } = replaceCalendarInErn(r.text, old, to);
+    const { text, changed, sets } = replaceCalendarInErn(r.text, old, to);
     if (!changed) continue;
     try {
       await writeRoute(fs, r.code, text);
       const { status, issues } = checkRouteFile(text);
       app.routes = app.routes.map((x) => (x.code === r.code ? { code: r.code, text, status, issues } : x));
-      total += changed;
+      total += sets;
     } catch {
       failed.push(r.code);
     }
   }
   // Parked unsaved lines get the same change, or saving them later would bring the old calendar back.
-  for (const draft of app.drafts.values()) total += replaceCalendarInState(draft, old, to);
+  for (const draft of app.drafts.values()) { /** @type {Set<number>} */ const sets = new Set(); replaceCalendarInState(draft, old, to, sets); total += sets.size; }
   if (app.routeState && app.activeRoute) {
     if (isRouteReadOnly()) { if (app.routeState.periods.some((/** @type {any} */ p) => p.calendarIds.includes(old))) skipped.push(app.activeRoute); }
     else {
-      const n = replaceCalendarInState(app.routeState, old, to);
-      if (n) { total += n; markDirty(); }
+      /** @type {Set<number>} */ const sets = new Set();
+      replaceCalendarInState(app.routeState, old, to, sets);
+      if (sets.size) { total += sets.size; markDirty(); }
     }
   }
   // Fare products that name the calendar get the new one too, as an unsaved fare edit (nothing is saved behind the user's back)

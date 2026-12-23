@@ -213,6 +213,7 @@ function openCalendarDialog(sel) {
   fillSelect(field('lt-cal-from'), [...used].map((id) => /** @type {[string, string]} */ ([id, calName(id)])).concat(used.size ? [] : [['', '—']]));
   fillSelect(field('lt-cal-to'), app.calendars.filter((c) => c.name.trim()).map((c) => /** @type {[string, string]} */ ([c.id, c.name])).concat(app.calendars.length ? [] : [['', '—']]));
   const dlg = /** @type {HTMLDialogElement} */ ($('lt-cal-dlg'));
+  for (const e of dlg.querySelectorAll('[data-lk]')) e.textContent = t(/** @type {HTMLElement} */ (e).dataset.lk ?? ''); // the language now, whatever it was when the window was built
   dlg.dataset.sel = JSON.stringify(sel);
   dlg.showModal();
 }
@@ -288,8 +289,9 @@ export function initLineTable() {
     const dlg = document.createElement('dialog');
     dlg.className = 'n2-dialog';
     dlg.id = 'lt-cal-dlg';
-    dlg.innerHTML = `<p><strong>${esc(t('ltReplaceCalendar'))}</strong></p><p><select id="lt-cal-from"></select> → <select id="lt-cal-to"></select></p>
-      <div class="n2-actions"><button class="pop-btn" id="lt-cal-cancel">${esc(t('cancel'))}</button><button class="pop-btn primary" id="lt-cal-ok">${esc(t('ok'))}</button></div>`;
+    // data-lk: the texts follow the language (the window is built once, before a project's language is known; review 54, E-19)
+    dlg.innerHTML = `<p><strong data-lk="ltReplaceCalendar">${esc(t('ltReplaceCalendar'))}</strong></p><p><select id="lt-cal-from"></select> → <select id="lt-cal-to"></select></p>
+      <div class="n2-actions"><button class="pop-btn" id="lt-cal-cancel" data-lk="cancel">${esc(t('cancel'))}</button><button class="pop-btn primary" id="lt-cal-ok" data-lk="ok">${esc(t('ok'))}</button></div>`;
     document.body.appendChild(dlg);
     $('lt-cal-cancel').addEventListener('click', () => dlg.close());
     $('lt-cal-ok').addEventListener('click', () => {

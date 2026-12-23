@@ -632,7 +632,7 @@ describe('vehicle limits on the route (backlog 93, design 2026-11-03 §11)', () 
     expect(issues).toEqual([{ level: 'error', code: 'vehicle-limit', route: '50', detail: 'TB|height|4|3.7|Matrandvegen|Jernbanetorget|Oslo bussterminal|2',
       where: expect.objectContaining({ column: 1 }) }]);
     expect(STRINGS.en['chk:vehicle-limit'](issues[0].detail)).toBe('TB (4.0 m) is taller than the 3.7 m clearance on Matrandvegen, Jernbanetorget – Oslo bussterminal (2 trips): change the vehicle or route it again.');
-    expect(STRINGS.no['chk:vehicle-limit'](issues[0].detail)).toBe('TB (4,0 m) er høyere enn fri høyde 3,7 m på Matrandvegen, Jernbanetorget – Oslo bussterminal (2 turer): bytt kjøretøy eller ruter på nytt.');
+    expect(STRINGS.no['chk:vehicle-limit'](issues[0].detail)).toBe('TB (4,0 m) er høyere enn fri høyde 3,7 m på Matrandvegen, Jernbanetorget – Oslo bussterminal (2 turer): bytt kjøretøy eller rut på nytt.');
   });
 
   it('close to a limit: a warning', () => {
