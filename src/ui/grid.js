@@ -209,6 +209,21 @@ function inRect(r, c) {
 }
 /** @param {string} time @param {number} off */
 const toMins = (time, off) => (off || 0) * 1440 + parseInt(time.slice(0, 2), 10) * 60 + parseInt(time.slice(2, 4), 10);
+
+/**
+ * The day offset of a time typed or pasted over another: the old time's, as long as the new one still follows the time above it by
+ * less than a day. Typed over a trip that ran past midnight, a daytime would otherwise keep "+1" and make a trip of more than 24 hours
+ * (review 12). No time above: the old offset stays.
+ * @param {any} col @param {number} r @param {string} time @param {number} kept the old cell's offset @returns {number}
+ */
+function offsetFor(col, r, time, kept) {
+  let above = -1;
+  for (let i = r - 1; i >= 0; i--) { const c = col.cells[i]; if (c && c.time && c.time !== '|') { above = toMins(c.time, c.dayOffset); break; } }
+  let off = kept || 0;
+  if (above < 0) return off;
+  while (off > 0 && toMins(time, off) - above >= 1440) off--;
+  return off;
+}
 /** A time earlier than the stop above it in the same column. @param {number} r @param {number} c */
 function isDecreasing(r, c) {
   const cell = grid.cols[c].cells[r];
@@ -1809,7 +1824,7 @@ function commitEdit(draw = true) {
     const p = /** @type {any} */ (parseCellInput(raw));
     if (p) {
       const prev = grid.cols[ancC].cells[ancR];
-      if (prev && p.time !== '|') p.dayOffset = prev.dayOffset || 0;
+      if (prev && p.time !== '|') p.dayOffset = offsetFor(grid.cols[ancC], ancR, p.time, prev.dayOffset);
       p.interchange = prev && p.time !== '|' ? prev.interchange : null;
       // A new time keeps the cell's note and dates
       if (prev && p.time !== '|') keepMarks(prev, p);
@@ -2148,7 +2163,8 @@ function putCell(col, r, src, parts) {
   if (parts.has('times')) {
     if (!src?.time) { col.cells[r] = null; return; }
     const prev = col.cells[r];
-    col.cells[r] = { ...(prev && prev.time !== '|' && src.time !== '|' ? prev : {}), time: src.time, dayOffset: src.dayOffset || 0, suffix: prev?.suffix ?? '', interchange: null };
+    // the cell that is pasted over keeps its own interchange: the copy's points at cells of its own table (review 13)
+    col.cells[r] = { ...(prev && prev.time !== '|' && src.time !== '|' ? prev : {}), time: src.time, dayOffset: src.dayOffset || 0, suffix: prev?.suffix ?? '', interchange: prev && prev.time !== '|' && src.time !== '|' ? prev.interchange ?? null : null };
     if (src.time === '|') { col.cells[r] = { time: '|', dayOffset: 0, suffix: '', interchange: null }; return; }
   }
   const cell = col.cells[r];
@@ -2232,8 +2248,8 @@ function onPaste(e) {
     if (p === '') { col.cells[r] = null; return; }
     const cell = { ...p }; // one copy per cell: a repeated block never shares one object
     const prev = col.cells[r];
-    if (prev && cell.time !== '|') cell.dayOffset = prev.dayOffset || 0;
-    cell.interchange = null;
+    if (prev && cell.time !== '|') cell.dayOffset = offsetFor(col, r, cell.time, prev.dayOffset);
+    cell.interchange = prev && cell.time !== '|' ? prev.interchange ?? null : null; // a time pasted over one keeps its interchange, as a typed one does (review 13)
     // A pasted time keeps the cell's note and dates, as a typed one does; a and p only on the stops in between (clearEndMarks)
     if (prev && cell.time !== '|') keepMarks(prev, cell);
     col.cells[r] = cell;
