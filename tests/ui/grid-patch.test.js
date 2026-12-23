@@ -79,13 +79,17 @@ describe('the same picture as a full redraw (backlog 66)', () => {
     expect(grid.cols[0].cells[1].time).toBe('0712');
   });
 
-  it('typing on a trip end drops a and p; Escape puts the old time back', () => {
+  it('typing on a trip end keeps its a and p until the trip is left (review 9); Escape puts the old time back', () => {
     selectCell(3, 0);
     typeKeys('0735a');
     expectAsFullRedraw();
     press('Enter');
     expectAsFullRedraw();
+    expect(grid.cols[0].cells[3].suffix).toBe('a');
+    selectCell(0, 1); // leaving the column finishes the trip: the end loses it, and the patch paints the same as a full redraw
+    expectAsFullRedraw();
     expect(grid.cols[0].cells[3].suffix).toBe('');
+    selectCell(3, 0);
     typeKeys('08');
     press('Escape');
     expectAsFullRedraw();
@@ -161,7 +165,7 @@ describe('the same picture as a full redraw (backlog 66)', () => {
     });
     selectCell(3, 0);
     expect(td(3, 2).classList.contains('g-ix-lg')).toBe(true);
-    press('Enter'); press('Enter'); // an empty edit on the last row: the time and its interchange go, the selection stays
+    press('Delete'); // the time on the last row and its interchange go, the selection stays (Enter no longer clears, review 43)
     expect(grid.cols[0].cells[3]).toBe(null);
     expectAsFullRedraw();
     selectCell(3, 1);
@@ -248,14 +252,14 @@ describe('changes of shape still redraw everything (backlog 66)', () => {
   it('clearing an interchange or a time with a note, the destination columns open, a move into the day codes', () => {
     selectCell(2, 1);
     let first = tbl().rows[0];
-    press('Enter'); press('Enter'); // an empty edit clears the time: its interchange goes
+    press('Delete'); // clearing the time: its interchange goes (Enter no longer clears, review 43)
     expect(grid.cols[1].cells[2]).toBe(null);
     expect(tbl().rows[0]).not.toBe(first);
     expectAsFullRedraw();
 
     selectCell(1, 1);
     first = tbl().rows[0];
-    press('Enter'); press('Enter'); // an empty edit clears the time and its note
+    press('Delete'); // clearing the time and its note
     expect(grid.cols[1].cells[1]).toBe(null);
     expect(tbl().rows[0]).not.toBe(first);
     expectAsFullRedraw();

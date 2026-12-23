@@ -1803,7 +1803,7 @@ function commitEdit(draw = true) {
   const raw = editBuf.trim();
   pendingCols.add(ancC);
   if (!raw) {
-    grid.cols[ancC].cells[ancR] = null;
+    // nothing typed (or all of it erased): the time stays. Deleting is Delete or Backspace on the selected time (review 43)
   } else {
     const p = /** @type {any} */ (parseCellInput(raw));
     if (p) {
@@ -1983,7 +1983,7 @@ function keyNav(e) {
     case 'F2': e.preventDefault(); editStop(ancR); break;
     case 'F7': e.preventDefault(); openNoteOnSelection(ancR, ancC); break;
     case 'F8': e.preventDefault(); openXOnSelection(); break;
-    case 'Enter': e.preventDefault(); startEdit(''); break;
+    case 'Enter': break; // Enter only confirms a typed time: it never opens one, and never deletes one (review 43)
     case 'Delete': case 'Backspace': e.preventDefault(); clearSelection(); render(); break;
     case '|': e.preventDefault(); grid.cols[ancC].cells[ancR] = { time: '|', dayOffset: 0, suffix: '', interchange: null }; render(); break;
     // + and − step the selection a minute, through the Tidsforskyver (user 2026-10-28)
@@ -2192,6 +2192,7 @@ function onPaste(e) {
   const text = e.clipboardData?.getData('text');
   if (!text) return;
   e.preventDefault();
+  if (editing) { editing = false; editBuf = ''; } // the paste wins over a time half typed: it must not be committed over (or empty) what was pasted (review 10)
   // The day-code row: the codes in the text (copied here or in Excel), by the same rule as times (backlog 102). Times copied
   // in Nepos are never day codes, though 1234 is both (a day-code copy clears that copy, so the newer one wins)
   if (inDC) { if (!sameText(text)) pasteDayCodes(text); return; }
