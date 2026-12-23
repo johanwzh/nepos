@@ -171,6 +171,22 @@ describe('Routing with vehicle groups', () => {
     expect(drawn.links.find((l) => l.key === K)?.state).toBe('selected');
   });
 
+  it('review 59 (F-2): a limit in a project file with markup in its way or place is not put in the page as markup', async () => {
+    const was = { way: LIMIT.way, at: LIMIT.at };
+    try {
+      /** @type {any} */ (LIMIT).way = '77"><img src=x onerror="window.__ran = 1">';
+      /** @type {any} */ (LIMIT).at = ['1"><img src=x>', 59];
+      await pick('h4');
+      expect(rv().querySelector('img')).toBeNull();
+      expect(rv().querySelector('[onerror]')).toBeNull();
+      expect(rv().querySelector('.rv-around a')).toBeNull(); // no valid way number: no link into OpenStreetMap
+      expect(q('.rv-around')?.getAttribute('data-at') ?? '').not.toContain('<');
+    } finally {
+      /** @type {any} */ (LIMIT).way = was.way;
+      /** @type {any} */ (LIMIT).at = was.at;
+    }
+  });
+
   it('clicking the reason fits the map to the bridge', async () => {
     await pick('h4');
     /** @type {HTMLElement} */ (q('.rv-around')).click();

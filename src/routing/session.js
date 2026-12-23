@@ -410,6 +410,8 @@ export function createRoutingSession({ code, rs, setId, calendars, lineLinks, qu
     async updateAll() {
       for (const s of states()) {
         if (s.state === 'green') continue;
+        // NSR has not told where a stop is (not answered yet, or down): nothing to route, and the saved record stays (review 35)
+        if (s.legs.some((l) => l.state === 'unroutable')) continue;
         await this.route(s.pattern.id);
         await this.accept(s.pattern.id);
       }

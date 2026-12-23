@@ -1,6 +1,7 @@
 // Entur's organisation register (NOG), spec §2: the only code that calls the agreements API.
 // The export is NeTEx; it is parsed with the browser's DOMParser into companies.
 import { groupCompanies } from '../core/orgs.js';
+import { timedFetch } from './http.js';
 
 export const ORG_REGISTER_URL = 'https://api.entur.io/agreements/v1/adapter/transmodel/export';
 
@@ -40,7 +41,7 @@ export function parseOrgRegister(xml) {
 /**
  * @param {{ url?: string, clientName: string, fetch?: (url: string, init?: any) => Promise<any> }} opts
  */
-export async function fetchOrgRegister({ url = ORG_REGISTER_URL, clientName, fetch: doFetch = (u, init) => fetch(u, init) }) {
+export async function fetchOrgRegister({ url = ORG_REGISTER_URL, clientName, fetch: doFetch = timedFetch(60_000) }) {
   const res = await doFetch(url, { headers: { 'ET-Client-Name': clientName, Accept: 'application/xml' } });
   if (!res.ok) throw new Error(`Entur answered ${res.status}`);
   return parseOrgRegister(await res.text());

@@ -21,3 +21,16 @@ describe('map layers', () => {
     expect(styleUrlFor({ mapStyleUrl: 'https://x/style.json', mapLayer: 'aerial' }, 'light')).toBe('https://x/style.json');
   });
 });
+
+describe('the map credit from a project (review 59, F-3)', () => {
+  const credit = (/** @type {any} */ style) => style.sources.raster.attribution;
+  it('a custom tile address gets its credit as text: no tag from a project file gets to the page', () => {
+    const style = /** @type {any} */ (styleUrlFor({ tileUrl: 'https://t.example/{z}/{x}/{y}.png', tileAttribution: '© <a href="x" onclick="a()" onfocus="b()">Maps</a><img src=x onerror=alert(1)> data' }, 'light'));
+    expect(credit(style)).not.toMatch(/[<>]/);
+    expect(credit(style)).toContain('Maps');
+    expect(credit(style)).toContain('data');
+  });
+  it('the standard credits keep their link', () => {
+    expect(credit(styleUrlFor({ mapLayer: 'osm' }, 'light'))).toContain('<a href="https://www.openstreetmap.org/copyright">');
+  });
+});

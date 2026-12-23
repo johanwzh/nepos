@@ -5,7 +5,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { encodePolyline } from '../../src/routing/geometry.js';
 
 /** What the view draws on the (mocked) map. */
-const drawn = { links: /** @type {any[]} */ ([]), markers: /** @type {any[]} */ ([]), labels: /** @type {any[]} */ ([]), linkClick: /** @type {Function[]} */ ([]) };
+const drawn = { destroys: 0, links: /** @type {any[]} */ ([]), markers: /** @type {any[]} */ ([]), labels: /** @type {any[]} */ ([]), linkClick: /** @type {Function[]} */ ([]) };
 vi.mock('../../src/ui/map-view.js', () => ({
   createMapView: () => {
     const noop = () => {};
@@ -16,6 +16,7 @@ vi.mock('../../src/ui/map-view.js', () => ({
       onLinkClick: (/** @type {Function} */ fn) => { drawn.linkClick.push(fn); },
       view: () => ({ lat: 0, lon: 0, zoom: 10, radiusKm: 1 }),
       getZoom: () => 10,
+      destroy: () => { drawn.destroys++; },
     };
     return new Proxy(o, { get: (t, k) => (k in t ? /** @type {any} */ (t)[k] : noop) });
   },
@@ -34,7 +35,7 @@ const { initViewSwitch } = await import('../../src/ui/view-switch.js');
 const { initTableSetTabs } = await import('../../src/ui/table-set-tabs.js');
 const { initMapPanel } = await import('../../src/ui/map-panel.js');
 const { initRouteView } = await import('../../src/ui/route-view.js');
-const { setQuayLookup } = await import('../../src/ui/quays.js');
+const { setQuayLookup, loadQuays } = await import('../../src/ui/quays.js');
 const { createMemoryFs, readText } = await import('../../src/project/fs.js');
 const { createProject } = await import('../../src/project/create.js');
 const { writeRoute, readRoute } = await import('../../src/project/routes.js');
@@ -120,6 +121,8 @@ function fakeSession() {
 let session;
 /** What the view handed the session factory (its progress callback). @type {any} */
 let sessionCtx;
+/** How many sessions the view has made. */
+let sessionsMade = 0;
 /** @type {any} */
 let fs;
 let wired = false;
@@ -138,7 +141,8 @@ beforeEach(async () => {
   initRouteEditor();
   initMapPanel();
   session = fakeSession();
-  initRouteView({ createSession: (/** @type {any} */ ctx) => { sessionCtx = ctx; return /** @type {any} */ (session); } });
+  sessionsMade = 0;
+  initRouteView({ createSession: (/** @type {any} */ ctx) => { sessionCtx = ctx; sessionsMade++; return /** @type {any} */ (session); } });
   setTool('');
   drawn.links = []; drawn.markers = []; drawn.labels = [];
   window.confirm = vi.fn(() => true);
@@ -689,7 +693,7 @@ describe('review fixes for the new workflow (2026-12-21)', () => {
 
   // New map data is published now and then, and Routing keeps the map data of the build it opened on (review 58, 2027-01-02). The two errors that
   // a new build can give must say what to do, since trying again does not help: close Routing and open it again.
-  for (const [code, name] of [['routing-bad-tile', 'a tile that is damaged or has changed'], ['routing-offline', 'a tile that is not there any more']]) {
+  for (const [code, name] of [['routing-bad-tile', 'a tile that is damaged or has changed'], ['routing-offline', 'a tile that is not there any more'], ['routing-new-map', 'new map data published while it was open']]) {
     it(`automatic mode: ${name} (${code}) tells the user to close Routing and open it again`, async () => {
       app.settings.autoRoute = true;
       session.route = vi.fn(async () => { throw new Error(code); });
@@ -698,6 +702,14 @@ describe('review fixes for the new workflow (2026-12-21)', () => {
       expect(q('.rv-error')?.textContent).toContain('åpne den på nytt');
     });
   }
+
+  it('review 58 F-11: a crashed routing worker says so and what to do (it said "Working …" for ever)', async () => {
+    app.settings.autoRoute = true;
+    session.route = vi.fn(async () => { throw new Error('routing-crashed'); });
+    await open();
+    await addWaypoint();
+    expect(q('.rv-error')?.textContent).toContain('Last siden på nytt');
+  });
 
   it('waypoints placed before Route (a proposal with no legs yet): the bar offers Route and Reject, and Reject drops them', async () => {
     await open();
@@ -821,5 +833,58 @@ describe('a stop far from its route (review 34, backlog 153)', () => {
     expect(drawn.links.find((l) => l.key === K13)?.state).toBe('failed');
     expect(q('.rv-info')?.textContent).toContain('Stopp 1 ligger 150 m fra nærmeste vei');
     expect(q('.rv-check .rv-failed')).not.toBeNull();
+  });
+});
+
+describe('leaving, and NSR answering late (review 58 F-9 F-15, review 35)', () => {
+  it('F-9: closing the view takes its map down (each opening used to leave one behind)', async () => {
+    drawn.destroys = 0;
+    await open();
+    press('Escape');
+    await settle();
+    expect(activeTool()).toBe('');
+    expect(drawn.destroys).toBe(1);
+  });
+
+  it('F-15: reloading the page asks while a proposal is open, and not otherwise', async () => {
+    await open();
+    const ask = () => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; };
+    expect(ask()).toBe(false);
+    thumbs()[0].click(); await settle();
+    /** @type {HTMLButtonElement} */ (btn('.rv-route')).click(); await settle();
+    expect(session.pending()).toEqual(['A']);
+    expect(ask()).toBe(true);
+    /** @type {HTMLButtonElement} */ (btn('.rv-accept')).click(); await settle();
+    expect(ask()).toBe(false);
+  });
+
+  it('35: patterns that waited for NSR are made again when its answers arrive, and only then', async () => {
+    const baseStates = session.states;
+    /** @type {any} */ (session).states = () => baseStates().map((st) => ({ ...st, state: 'red', legs: st.legs.map(() => ({ key: null, pair: null, state: 'unroutable' })) }));
+    await open();
+    await settle(); // (the project's own first answers may come in just after opening: a start again, as meant)
+    const made = sessionsMade;
+    // an answer arrives
+    setQuayLookup(async (ids) => new Map(ids.map((id) => [id, { quayId: id, publicCode: 'A', stopPlaceId: 'NSR:StopPlace:1', stopPlaceName: id, mode: 'bus', lon: 10, lat: 59 }])));
+    await loadQuays(['NSR:Quay:1'], { refresh: true });
+    await settle();
+    expect(sessionsMade).toBe(made + 1);
+    // nothing waits for NSR now (the new session knows every stop): another answer does not start it again
+    /** @type {any} */ (session).states = baseStates;
+    await loadQuays(['NSR:Quay:2'], { refresh: true });
+    await settle();
+    expect(sessionsMade).toBe(made + 1);
+  });
+
+  it('35: a proposal in front of the user is not thrown away by an answer from NSR', async () => {
+    const baseStates = session.states;
+    /** @type {any} */ (session).states = () => baseStates().map((st) => ({ ...st, state: 'red', legs: st.legs.map(() => ({ key: null, pair: null, state: 'unroutable' })) }));
+    await open();
+    await settle();
+    const made = sessionsMade;
+    /** @type {any} */ (session).pending = () => ['A'];
+    await loadQuays(['NSR:Quay:1'], { refresh: true });
+    await settle();
+    expect(sessionsMade).toBe(made);
   });
 });

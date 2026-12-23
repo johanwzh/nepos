@@ -18,6 +18,9 @@ const ESRI_ATTRIBUTION = 'Tiles © Esri — Source: Esri, Maxar, Earthstar Geogr
  * A MapLibre style with one raster source.
  * @param {string} tileUrl @param {string} attribution @param {object} [paint] raster paint properties
  */
+/** A credit as plain text: tags and angle brackets taken out. @param {unknown} s */
+export const creditText = (s) => (typeof s === 'string' ? s.replace(/<[^>]*>/g, '').replace(/[<>]/g, '') : '');
+
 export function rasterStyle(tileUrl, attribution, paint) {
   return {
     version: 8,
@@ -33,7 +36,8 @@ export function rasterStyle(tileUrl, attribution, paint) {
  */
 export function styleUrlFor(settings, theme) {
   if (settings.mapStyleUrl) return settings.mapStyleUrl;
-  if (settings.tileUrl && settings.tileUrl !== OLD_DEFAULT_TILES) return rasterStyle(settings.tileUrl, settings.tileAttribution ?? '');
+  // the credit of a custom tile address comes from the project's settings file: as text, since MapLibre puts it in the page as markup (review 59)
+  if (settings.tileUrl && settings.tileUrl !== OLD_DEFAULT_TILES) return rasterStyle(settings.tileUrl, creditText(settings.tileAttribution));
   if (settings.mapLayer === 'osm') return rasterStyle(OSM_TILES, OSM_ATTRIBUTION, theme === 'dark' ? OSM_DARK_PAINT : undefined);
   if (settings.mapLayer === 'aerial') return rasterStyle(ESRI_TILES, ESRI_ATTRIBUTION);
   return theme === 'dark' ? OPENFREEMAP_DARK : OPENFREEMAP_POSITRON;

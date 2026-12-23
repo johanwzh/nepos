@@ -84,7 +84,7 @@ function skeleton(v) {
     <div class="sc-facts">${(v.facts ?? []).map((x) => `<span class="sc-fact${x.cls ? ` ${x.cls}` : ''}">${x.icon} ${esc(x.text)}</span>`).join('')}</div>
     <div class="sc-id">${v.id ? `<code>${esc(v.id)}</code><button class="sc-chip sc-copy">${esc(t('scCopy'))}</button>` : ''}
       ${v.placeId ? `<a class="sc-chip sc-nsr" href="https://stoppested.entur.org/stop_place/${esc(v.placeId)}" target="_blank" rel="noopener">NSR ↗</a>` : ''}
-      ${v.lat != null && v.lon != null ? `<a class="sc-chip sc-sv" href="https://www.google.com/maps/@?api=1&amp;map_action=pano&amp;viewpoint=${v.lat},${v.lon}" target="_blank" rel="noopener">StreetView ↗</a>` : ''}</div>`;
+      ${typeof v.lat === 'number' && typeof v.lon === 'number' && Number.isFinite(v.lat) && Number.isFinite(v.lon) ? `<a class="sc-chip sc-sv" href="https://www.google.com/maps/@?api=1&amp;map_action=pano&amp;viewpoint=${v.lat},${v.lon}" target="_blank" rel="noopener">StreetView ↗</a>` : ''}</div>`;
 }
 
 function render() {

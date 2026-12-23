@@ -1,5 +1,5 @@
 // The tile source: the published build (manifest + tiles) and the project's cache, one build per session (spec §9).
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { createMemoryFs, readText } from '../../src/project/fs.js';
@@ -141,6 +141,46 @@ describe('tile source', () => {
     b.gz['41_472'] = new Uint8Array(gzipSync(tile(10.3, 59.05, 7)));
     await expect(createTileSource({ fs, baseUrl: BASE, fetch }).open(POINTS)).rejects.toThrow('routing-bad-tile');
     expect(fs.paths().filter((p) => p.startsWith('cache/'))).toEqual([]);
+  });
+
+  it('review 58 F-12: a tile that fails after new map data was published says so, and nothing of the two builds is mixed', async () => {
+    const fs = createMemoryFs(), { s, fetch } = server(v1());
+    const src = createTileSource({ fs, baseUrl: BASE, fetch });
+    await src.open([POINTS[0]]);
+    // a new build is published while Routing is open: the tile of a new area has changed
+    s.b = build('2026-11-01T00:00:00Z', { '40_472': tile(10.1, 59.05, 1), '41_472': tile(10.3, 59.05, 1), '50_480': tile(12.6, 60.01, 1) });
+    await expect(src.loadTile('50_480')).rejects.toThrow('routing-new-map');
+  });
+
+  it('review 58 F-12: a tile that is gone (404) with a new build published says so; with the same build it is no connection', async () => {
+    const fs = createMemoryFs(), { s, fetch } = server(v1());
+    const src = createTileSource({ fs, baseUrl: BASE, fetch });
+    await src.open([POINTS[0]]);
+    delete s.b.gz['50_480'];
+    await expect(src.loadTile('50_480')).rejects.toThrow('routing-offline'); // the manifest still says the same build
+    s.b = build('2026-11-01T00:00:00Z', { '40_472': tile(10.1, 59.05, 1) });
+    await expect(src.loadTile('50_480')).rejects.toThrow('routing-new-map');
+  });
+
+  it('review 58 F-12: a tile that is not the manifest\'s with the same build published is still a damaged tile', async () => {
+    const fs = createMemoryFs(), { s, fetch } = server(v1());
+    const src = createTileSource({ fs, baseUrl: BASE, fetch });
+    await src.open([POINTS[0]]);
+    s.b.gz['50_480'] = new Uint8Array(gzipSync(tile(12.6, 60.01, 9)));
+    await expect(src.loadTile('50_480')).rejects.toThrow('routing-bad-tile');
+  });
+
+  it('review 58 F-10: a server that never answers is no connection after a time limit (Routing did not wait for ever)', async () => {
+    vi.useFakeTimers();
+    try {
+      const never = /** @type {any} */ (() => new Promise(() => {}));
+      const open = createTileSource({ fs: createMemoryFs(), baseUrl: BASE, fetch: never }).open(POINTS);
+      const result = open.then(() => 'opened', (e) => e.message);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(await result).toBe('routing-offline');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('one build per session: a second open keeps it', async () => {

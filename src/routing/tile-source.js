@@ -12,6 +12,7 @@ import { routingCacheDir } from '../project/layout.js';
 import { readText, writeJson } from '../project/fs.js';
 import { tilesForChain } from './tile-select.js';
 import { gunzip } from './tile-format.js';
+import { timeLimit } from '../services/http.js';
 
 /**
  * @typedef {{ format: string, set: string, built: string, dataDate: string, tileLon: number, tileLat: number,
@@ -39,6 +40,8 @@ export function setUrl(base, set) {
 
 /** Tiles downloaded in this page, by set, build and key (gzip bytes): a session opened again needs neither network nor disk. */
 const pageTiles = new Map();
+/** How long a server may keep silent: the manifest (open() waits for it) and a tile (review 58, F-10). */
+const MANIFEST_MS = 10_000, TILE_MS = 60_000;
 const PAGE_MAX = 600; // about 90 MB; the oldest go first
 
 /** @param {string} set @param {string} built @param {string} key @param {Uint8Array} bytes */
@@ -79,18 +82,41 @@ export function createTileSource({ fs, baseUrl, set = 'road', fetch = globalThis
 
   /** @param {string} name */
   async function get(name) {
-    let res;
-    try { res = await fetch(`${base}${name}`, { cache: 'no-cache' }); } catch { throw new Error('routing-offline'); }
-    // no manifest: the set is not published (yet); anything else is no connection
-    if (res.status === 404 && name === 'manifest.json') throw new Error('routing-missing');
-    if (!res.ok) throw new Error('routing-offline');
-    return new Uint8Array(await res.arrayBuffer());
+    // a server that never answers is no connection after a limit (review 58, F-10)
+    const limit = name === 'manifest.json' ? MANIFEST_MS : TILE_MS;
+    try {
+      const res = await timeLimit(limit, (signal) => fetch(`${base}${name}`, { cache: 'no-cache', signal }));
+      // no manifest: the set is not published (yet); anything else is no connection
+      if (res.status === 404 && name === 'manifest.json') throw new Error('routing-missing');
+      if (!res.ok) throw Object.assign(new Error('routing-offline'), { status: res.status });
+      return new Uint8Array(await timeLimit(limit, () => res.arrayBuffer()));
+    } catch (e) {
+      throw /** @type {any} */ (e)?.message === 'routing-missing' || /** @type {any} */ (e)?.message === 'routing-offline' ? e : new Error('routing-offline');
+    }
+  }
+
+  /** Another build is published now than the one this session routes on (asked after a tile failed). @param {Manifest} m */
+  async function buildChanged(m) {
+    try {
+      const now = JSON.parse(new TextDecoder().decode(await get('manifest.json')));
+      return typeof now?.built === 'string' && now.built !== m.built;
+    } catch { return false; }
   }
 
   /** Downloaded and checked against the manifest, kept in memory; not written. @param {Manifest} m @param {string} key */
   async function download(m, key) {
-    const bytes = await get(`${key}.bin.gz`);
-    if ((await hash12(bytes)) !== m.tiles[key]?.hash) throw new Error('routing-bad-tile');
+    /** @type {Uint8Array} */
+    let bytes;
+    try {
+      bytes = await get(`${key}.bin.gz`);
+      if ((await hash12(bytes)) !== m.tiles[key]?.hash) throw new Error('routing-bad-tile');
+    } catch (e) {
+      // a tile that changed or is gone: if new map data has been published the session ends (one build per session) and says so;
+      // no connection is no connection (review 58, F-12)
+      const status = /** @type {any} */ (e)?.status;
+      if ((/** @type {any} */ (e)?.message === 'routing-bad-tile' || status === 404) && (await buildChanged(m))) throw new Error('routing-new-map');
+      throw e;
+    }
     counts.downloaded++; counts.bytes += bytes.length;
     remember(set, m.built, key, bytes);
     return bytes;

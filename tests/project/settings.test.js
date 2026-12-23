@@ -103,3 +103,35 @@ describe('exportFares setting', () => {
     expect((await readSettings(fs)).settings.exportFares).toBe(false);
   });
 });
+
+describe('service addresses from a project folder (review 59, F-3)', () => {
+  const read = async (/** @type {any} */ stored) => {
+    const fs = createMemoryFs();
+    await writeJson(fs, 'private/settings.json', stored);
+    return readSettings(fs);
+  };
+
+  it('keeps https addresses and a local server, whatever the host', async () => {
+    const mine = { stopPlacesUrl: 'https://stops.example.org/read', geocoderUrl: 'http://localhost:8080/geocoder', routingTilesUrl: 'http://127.0.0.1:9000/tiles/',
+      tileUrl: 'https://tiles.example.org/{z}/{x}/{y}.png', mapStyleUrl: 'https://maps.example.org/style.json' };
+    const { settings, recovered } = await read(mine);
+    expect(settings).toMatchObject(mine);
+    expect(recovered).toBe(false);
+  });
+
+  it('puts the standard address back for one that is not https and not a local server, and says the settings were reset', async () => {
+    const { settings, recovered } = await read({ stopPlacesUrl: 'http://evil.example/stop-places', geocoderUrl: 'javascript:alert(1)', routingTilesUrl: 'ftp://x.example/', mapStyleUrl: 'data:text/plain,x', tileUrl: 'http://tiles.example/{z}/{x}/{y}.png' });
+    expect(settings.stopPlacesUrl).toBe(DEFAULT_SETTINGS.stopPlacesUrl);
+    expect(settings.geocoderUrl).toBe(DEFAULT_SETTINGS.geocoderUrl);
+    expect(settings.routingTilesUrl).toBe(DEFAULT_SETTINGS.routingTilesUrl);
+    expect(settings.mapStyleUrl).toBe('');
+    expect(settings.tileUrl).toBe(DEFAULT_SETTINGS.tileUrl);
+    expect(recovered).toBe(true);
+  });
+
+  it('an address that is not text, or does not parse, is put back too', async () => {
+    const { settings } = await read({ stopPlacesUrl: 42, geocoderUrl: 'not a url' });
+    expect(settings.stopPlacesUrl).toBe(DEFAULT_SETTINGS.stopPlacesUrl);
+    expect(settings.geocoderUrl).toBe(DEFAULT_SETTINGS.geocoderUrl);
+  });
+});

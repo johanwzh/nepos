@@ -26,6 +26,24 @@ export const DEFAULT_SETTINGS = Object.freeze({
   autoRoute: false,
 });
 
+/**
+ * The service addresses a project file can set. A project folder from someone else must not point the lookups at its own server
+ * (review 59, F-3): an address is https, or a server on this computer; anything else is put back to the default.
+ * @type {Record<string, string>}
+ */
+const ADDRESSES = { geocoderUrl: DEFAULT_SETTINGS.geocoderUrl, stopPlacesUrl: DEFAULT_SETTINGS.stopPlacesUrl, routingTilesUrl: DEFAULT_SETTINGS.routingTilesUrl,
+  tileUrl: DEFAULT_SETTINGS.tileUrl, mapStyleUrl: '' };
+
+/** @param {unknown} v @returns {boolean} */
+function safeAddress(v) {
+  if (typeof v !== 'string') return false;
+  try {
+    const u = new URL(v.replace(/\{[a-z]\}/g, '0'));
+    if (u.protocol === 'https:') return true;
+    return u.protocol === 'http:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1' || u.hostname === '[::1]' || u.hostname.endsWith('.localhost'));
+  } catch { return false; }
+}
+
 /** @type {Record<string, string[]>} */
 const ALLOWED = { lang: ['no', 'en'], theme: ['system', 'light', 'dark'], mapLayer: ['vector', 'osm', 'aerial'] };
 
@@ -63,6 +81,10 @@ export async function readSettings(fs) {
       settings[key] = DEFAULT_SETTINGS[key];
       recovered = true;
     }
+  }
+  for (const [key, standard] of Object.entries(ADDRESSES)) {
+    if (settings[key] === '' && key === 'mapStyleUrl') continue; // empty: the default map
+    if (!safeAddress(settings[key])) { settings[key] = standard; recovered = true; }
   }
   if (typeof settings.showPrivateCode !== 'boolean') settings.showPrivateCode = DEFAULT_SETTINGS.showPrivateCode;
   if (typeof settings.exportFares !== 'boolean') settings.exportFares = DEFAULT_SETTINGS.exportFares;

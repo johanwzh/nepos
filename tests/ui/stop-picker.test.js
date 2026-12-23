@@ -341,6 +341,18 @@ describe('stop picking review fixes', () => {
   });
 });
 
+describe('what a stop service says is not markup (review 59, F-3)', () => {
+  it('a position given as text does not reach the stop card as markup', async () => {
+    const card = () => /** @type {HTMLElement} */ (document.getElementById('map-stop'));
+    quayInfo.set('NSR:Quay:7203', { ...JBT, lat: /** @type {any} */ ('59"><img src=x onerror="window.__ran = 1">'), lon: /** @type {any} */ ('10') });
+    pickRow(0);
+    await settle();
+    expect(card().querySelector('img')).toBeNull();
+    expect(card().querySelector('.sc-sv')).toBeNull(); // no Street View link for a position that is not a number
+    quayInfo.set('NSR:Quay:7203', JBT);
+  });
+});
+
 describe('when NSR fails (review 36)', () => {
   it('F-1: the stop card does not ask again at once for as long as the lookup fails; it asks again later, or for another row', async () => {
     vi.useFakeTimers();
@@ -372,14 +384,14 @@ describe('when NSR fails (review 36)', () => {
       // a stop place no other test has fetched: the picker's Quay cache lives as long as the page
       const OWN_PLACE = { ...BIG_PLACE, id: 'NSR:StopPlace:77' };
       setPickerServices({ nearby: async () => [hit(OWN_PLACE)], getStopPlaces: async () => { if (++calls === 1) throw new Error('NSR down'); return [OWN_PLACE]; } });
-      let lat = 59.93;
+      let lat = 59.95; // a view no other test cached (the picker keeps its answers per view)
       setPickerMap({ show: (m) => { lastModel = m; }, onPick: () => {}, view: () => ({ lat, lon: 10.7, radiusKm: 0.1, zoom }), onViewChange: (fn) => { changed = fn; }, zoomTo: () => {} });
       pickRow(3);
       changed();
       await vi.advanceTimersByTimeAsync(600);
       expect(calls).toBe(1);
       expect(lastModel.browseQuays).toEqual([]);
-      lat = 59.931; // the next move
+      lat = 59.951; // the next move
       changed();
       await vi.advanceTimersByTimeAsync(600);
       expect(calls).toBe(2);

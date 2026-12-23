@@ -3,6 +3,7 @@
 // that has one of the Quays, with its name, transport mode and all its Quays. Quays NSR does not
 // know (or no longer lists) are simply absent.
 import { NSR_QUAY_PATTERN } from '../core/quays.js';
+import { timedFetch } from './http.js';
 
 const BATCH = 50;
 
@@ -19,7 +20,7 @@ const BATCH = 50;
  *   (also after its second try) the others are still asked, and the error that is thrown carries `partial`: a Map of what was
  *   answered (a failed batch's Quays are not in it: they were not looked up)
  */
-export async function lookupQuays(ids, { baseUrl, clientName, fetch: doFetch = (url, init) => fetch(url, init), retryMs = 1500 }) {
+export async function lookupQuays(ids, { baseUrl, clientName, fetch: doFetch = timedFetch(15_000), retryMs = 1500 }) {
   const wanted = [...new Set(ids)].filter((id) => NSR_QUAY_PATTERN.test(id));
   /** @type {Map<string, QuayInfo | null>} */
   const result = new Map(wanted.map((id) => [id, null]));
@@ -86,7 +87,7 @@ export async function lookupQuays(ids, { baseUrl, clientName, fetch: doFetch = (
  * @param {{ baseUrl: string, clientName: string, fetch?: (url: string, init?: any) => Promise<any> }} opts
  * @returns {Promise<StopPlace | null>} null when NSR does not know the stop place
  */
-export async function getStopPlace(id, { baseUrl, clientName, fetch: doFetch = (url, init) => fetch(url, init) }) {
+export async function getStopPlace(id, { baseUrl, clientName, fetch: doFetch = timedFetch(15_000) }) {
   const res = await doFetch(`${baseUrl.replace(/\/$/, '')}/stop-places/${id}`, {
     headers: { 'ET-Client-Name': clientName, Accept: 'application/json' },
   });
@@ -101,7 +102,7 @@ export async function getStopPlace(id, { baseUrl, clientName, fetch: doFetch = (
  * @param {{ baseUrl: string, clientName: string, fetch?: (url: string, init?: any) => Promise<any> }} opts
  * @returns {Promise<StopPlace[]>} the ones NSR knows
  */
-export async function getStopPlaces(ids, { baseUrl, clientName, fetch: doFetch = (url, init) => fetch(url, init) }) {
+export async function getStopPlaces(ids, { baseUrl, clientName, fetch: doFetch = timedFetch(15_000) }) {
   const wanted = [...new Set(ids)];
   const base = baseUrl.replace(/\/$/, '');
   /** @type {StopPlace[]} */

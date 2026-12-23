@@ -2,6 +2,8 @@
 // single-mode stop places (a bus stop, a tram stop, …) instead of their multimodal parents, so
 // every hit has one transport mode — and Quays hang under exactly these stop places.
 
+import { timedFetch } from './http.js';
+
 /**
  * @typedef {{ id: string, name: string, context: string, description: string, modes: string[],
  *             lat: number | null, lon: number | null }} StopPlaceHit
@@ -12,7 +14,7 @@
  * @param {{ baseUrl: string, clientName: string, limit?: number, fetch?: (url: string, init?: any) => Promise<any> }} opts
  * @returns {Promise<StopPlaceHit[]>}
  */
-export async function searchStopPlaces(text, { baseUrl, clientName, limit = 20, fetch: doFetch = (url, init) => fetch(url, init) }) {
+export async function searchStopPlaces(text, { baseUrl, clientName, limit = 20, fetch: doFetch = timedFetch(15_000) }) {
   const params = new URLSearchParams({ q: text, limit: String(limit), lang: 'no', layers: 'stopPlace', multimodal: 'child' });
   const res = await doFetch(`${baseUrl.replace(/\/$/, '')}/autocomplete?${params}`, {
     headers: { 'ET-Client-Name': clientName, Accept: 'application/json' },
@@ -26,7 +28,7 @@ export async function searchStopPlaces(text, { baseUrl, clientName, limit = 20, 
  * @param {{ baseUrl: string, clientName: string, fetch?: (url: string, init?: any) => Promise<any> }} opts
  * @returns {Promise<StopPlaceHit[]>}
  */
-export async function nearbyStopPlaces({ lat, lon, radiusKm }, { baseUrl, clientName, fetch: doFetch = (url, init) => fetch(url, init) }) {
+export async function nearbyStopPlaces({ lat, lon, radiusKm }, { baseUrl, clientName, fetch: doFetch = timedFetch(15_000) }) {
   const params = new URLSearchParams({ lat: String(lat), lon: String(lon), radius: String(radiusKm), limit: '50', layers: 'stopPlace', multimodal: 'child' });
   const res = await doFetch(`${baseUrl.replace(/\/$/, '')}/reverse?${params}`, {
     headers: { 'ET-Client-Name': clientName, Accept: 'application/json' },

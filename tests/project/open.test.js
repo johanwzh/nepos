@@ -16,6 +16,22 @@ async function newProject() {
   return fs;
 }
 
+describe('speed limits in project.json (review 59, F-2)', () => {
+  it('only numbers above zero are kept on opening', async () => {
+    const fs = await newProject();
+    const meta = JSON.parse(/** @type {string} */ (await readText(fs, 'data/nepos-project.json')));
+    await fs.writeBytes('data/nepos-project.json', new TextEncoder().encode(JSON.stringify({ ...meta, speedLimits: { bus: '"><img src=x>', tram: 90, ferry: -5, rail: null, metro: 'fast' } })));
+    const opened = await openProject(fs);
+    expect(opened.ok && opened.meta.speedLimits).toEqual({ tram: 90 });
+  });
+
+  it('a project without speed limits is left as it is', async () => {
+    const fs = await newProject();
+    const opened = await openProject(fs);
+    expect(opened.ok && 'speedLimits' in opened.meta).toBe(false);
+  });
+});
+
 describe('openProject', () => {
   it('opens a project and checks every route', async () => {
     const fs = await newProject();

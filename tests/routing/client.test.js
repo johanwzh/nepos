@@ -53,6 +53,28 @@ describe('routing client', () => {
     expect(sent.map((m) => [m.op, m.profile])).toEqual([['addTiles', 'tram'], ['route', 'tram']]);
   });
 
+  it('review 58 F-11: a worker that crashes rejects what waits (it waited for ever), and later calls reject at once', async () => {
+    /** @type {any} */
+    const w = { onmessage: null, onerror: null, onmessageerror: null, postMessage() {}, terminate() { w.terminated = true; } };
+    const client = createRoutingClient(() => w);
+    const waiting = client.route([]);
+    const second = client.addTiles([]);
+    w.onerror({ message: 'script error' });
+    await expect(waiting).rejects.toThrow('routing-crashed');
+    await expect(second).rejects.toThrow('routing-crashed');
+    await expect(client.route([])).rejects.toThrow('routing-crashed');
+    expect(w.terminated).toBe(true);
+  });
+
+  it('review 58 F-11: a message the page cannot read counts as a crash too', async () => {
+    /** @type {any} */
+    const w = { onmessage: null, onerror: null, onmessageerror: null, postMessage() {}, terminate() {} };
+    const client = createRoutingClient(() => w);
+    const waiting = client.route([]);
+    w.onmessageerror({});
+    await expect(waiting).rejects.toThrow('routing-crashed');
+  });
+
   it('final I1: after close, a call rejects at once instead of waiting on a dead worker', async () => {
     const client = createRoutingClient(() => /** @type {any} */ (fakeWorker()));
     client.close();

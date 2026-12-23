@@ -71,6 +71,12 @@ export async function openProject(fs, { now = new Date() } = {}) {
     migrated = true;
   }
   meta = { ...meta, codespace: cs.value };
+  // speed limits are numbers above zero; anything else in the file is not kept (review 59, F-2)
+  if (meta.speedLimits !== undefined) {
+    const kept = Object.fromEntries(Object.entries(meta.speedLimits && typeof meta.speedLimits === 'object' ? meta.speedLimits : {}).filter(([, v]) => typeof v === 'number' && Number.isFinite(v) && v > 0));
+    const { speedLimits: _old, ...rest } = meta;
+    meta = Object.keys(kept).length ? { ...rest, speedLimits: kept } : rest;
+  }
 
   const { settings, recovered: settingsRecovered } = await readSettings(fs);
   settings.exportAsZip = true; // "As a ZIP file" is on each time a project opens (user 2026-11-06)

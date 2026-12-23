@@ -159,7 +159,7 @@ function renderSpeedSettings() {
   const own = app.meta?.speedLimits ?? {};
   const lang = app.settings.lang === 'en' ? 'en' : 'no';
   box.innerHTML = `<div class="set-h">${t('settingsSpeed')}</div><div class="set-speed">${Object.entries(SPEED_LIMITS).map(([m, v]) =>
-    `<label>${modeLabel(m, lang)}<input type="number" min="1" step="1" data-mode="${m}" placeholder="${v}" value="${own[m] ?? ''}"></label>`).join('')}</div><p class="org-missing-note">${t('settingsSpeedNote')}</p>`;
+    `<label>${modeLabel(m, lang)}<input type="number" min="1" step="1" data-mode="${m}" placeholder="${v}" value="${typeof own[m] === 'number' && Number.isFinite(own[m]) ? own[m] : ''}"></label>`).join('')}</div><p class="org-missing-note">${t('settingsSpeedNote')}</p>`;
 }
 
 /** The levels typed in the dialog. @returns {Record<string, number>} */

@@ -15,7 +15,7 @@ import { onRefresh, refreshAll, runAction, persistSettings } from './shell.js';
 import { AUTO_ICON } from './kind-icons.js';
 import { onToolChange, setTool, setLeaveGuard, setToolAvailable, setToolEsc, activeTool } from './power-tools.js';
 import { createMapView } from './map-view.js';
-import { quayInfo } from './quays.js';
+import { quayInfo, onQuaysLoaded } from './quays.js';
 import { lineState } from './line-info.js';
 import { isRoutedLine, profileFor } from '../routing/profiles.js';
 import { rulesFor } from '../routing/rules.js';
@@ -116,7 +116,11 @@ function closeText(st, l) {
 /** "the 3.7 m clearance on Matrandvegen". @param {import('../core/vehicle-limits.js').LimitAt} l */
 const limitText = (l) => t('rvLimit', t(`rvKind_${l.kind}`), withUnit(l), l.road || t('rvNoName'));
 /** A line about what blocks a road, with the way in OpenStreetMap; a click fits the map to it. @param {import('../core/vehicle-limits.js').LimitAt} l @param {string} text */
-const blockerLine = (l, text) => `<div class="rv-around" data-at="${l.at[0]},${l.at[1]}">${esc(text)} <a href="https://www.openstreetmap.org/way/${l.way}" target="_blank" rel="noopener">${esc(t('rvOsm'))}</a></div>`;
+const blockerLine = (l, text) => {
+  // numbers only: a saved link file from someone else may hold anything (review 59, F-2)
+  const [x, y] = [Number(l.at?.[0]), Number(l.at?.[1])], way = typeof l.way === 'number' && Number.isFinite(l.way) ? l.way : null;
+  return `<div class="rv-around"${Number.isFinite(x) && Number.isFinite(y) ? ` data-at="${x},${y}"` : ''}>${esc(text)}${way == null ? '' : ` <a href="https://www.openstreetmap.org/way/${way}" target="_blank" rel="noopener">${esc(t('rvOsm'))}</a>`}</div>`;
+};
 /** @param {{ road: string, where: string }} u */
 const uturnText = (u) => t(`rvUturn_${u.where}`, u.road || t('rvNoName'));
 
@@ -126,6 +130,8 @@ function message(e) {
   if (m === 'routing-offline') return t('rtOffline');
   if (m === 'routing-no-set') return t('rtNoSet');
   if (m === 'routing-bad-tile') return t('rtBadTile');
+  if (m === 'routing-new-map') return t('rtNewMap');
+  if (m === 'routing-crashed') return t('rtCrashed');
   return t('rtFailed', m);
 }
 
@@ -210,8 +216,20 @@ function enqueue(fn) {
   tasks++;
   render();
   queue = queue.then(() => (session === s ? fn(s) : undefined)).catch((e) => { if (session === s) error = message(e); })
-    .then(() => { if (session === s) { if (--tasks <= 0) { tasks = 0; busy = false; progress = ''; } render(); } });
+    .then(() => { if (session === s) { if (--tasks <= 0) { tasks = 0; busy = false; progress = ''; } render(); restartIfStale(); } });
   return queue;
+}
+
+/** NSR answered after this session was made: its patterns were made without those answers. Cleared when acted on, so it cannot loop. */
+let staleAnswers = false;
+/**
+ * Start the session again when NSR's answers arrived after it was made and some pattern is red only for that ("a stop has no NSR
+ * position"), once nothing is proposed, running or unsaved (review 35: a routed line looked unrouted until Routing was reopened).
+ */
+function restartIfStale() {
+  if (!staleAnswers || !isOpen || !session || busy || unsaved || session.pending().length) return;
+  staleAnswers = false;
+  if (session.states().some((st) => st.legs.some((l) => l.state === 'unroutable'))) void start(setId);
 }
 
 /** What a links file says, without the accept times. @param {any} f */
@@ -676,6 +694,8 @@ function close() {
   document.body.classList.remove('route-on');
   const root = document.getElementById('route-view');
   if (root) root.replaceChildren();
+  // the map keeps itself alive until it is taken down (a window listener, a WebGL context): one per opening was left behind (review 58, F-9)
+  try { view?.destroy(); } catch { /* the page is going away */ }
   view = null; mapEl = null;
   refreshAll();
 }
@@ -699,6 +719,11 @@ export function initRouteView({ createSession } = {}) {
   if (wired) return;
   wired = true;
   onRefresh(available);
+  onQuaysLoaded(() => { staleAnswers = true; restartIfStale(); });
+  // reloading the page with a proposal open, or while it routes or saves, asks first (review 58, F-15)
+  window.addEventListener('beforeunload', (e) => {
+    if (isOpen && session && (session.pending().length || busy || unsaved)) { e.preventDefault(); e.returnValue = ''; }
+  });
   onToolChange((name) => {
     if (name === 'route' && !isOpen) open();
     else if (name !== 'route' && isOpen) close();

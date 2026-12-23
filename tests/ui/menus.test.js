@@ -216,6 +216,18 @@ describe('project settings and title', () => {
     /** @type {any} */ (document.getElementById('settings-dlg')).close();
   });
 
+  it('review 59 (F-2): a speed limit in the project file that is not a number is not put in the dialog as markup', async () => {
+    const was = app.meta;
+    app.meta = /** @type {any} */ ({ ...app.meta, speedLimits: { bus: '"><img src=x onerror="window.__ran = 1">', tram: 90 } });
+    openMenu(0);
+    item('Prosjektinnstillinger…').click();
+    expect(document.querySelector('#settings-speed img')).toBeNull();
+    expect(/** @type {HTMLInputElement} */ (document.querySelector('#settings-speed input[data-mode="bus"]')).value).toBe('');
+    expect(/** @type {HTMLInputElement} */ (document.querySelector('#settings-speed input[data-mode="tram"]')).value).toBe('90');
+    /** @type {any} */ (document.getElementById('settings-dlg')).close();
+    app.meta = was;
+  });
+
   it('has "Prosjektinnstillinger…" in the Prosjekt menu, where the name is changed', async () => {
     openMenu(0);
     item('Prosjektinnstillinger…').click();

@@ -1,6 +1,8 @@
 // Entur's fare zones, from the stop register's read API: GET {baseUrl}/fare-zones, page by page (count, skip). Only what Nepos
 // uses is kept: the polygons are dropped (the browser's storage is small, and nothing is drawn).
 
+import { timedFetch } from './http.js';
+
 const PAGE = 200;
 
 /** @typedef {{ id: string, name: string, authority: string, neighbours: string[] }} FareZone */
@@ -9,7 +11,7 @@ const PAGE = 200;
  * @param {{ baseUrl: string, clientName: string, fetch?: (url: string, init?: any) => Promise<any> }} opts
  * @returns {Promise<FareZone[]>}
  */
-export async function fetchFareZones({ baseUrl, clientName, fetch: doFetch = (url, init) => fetch(url, init) }) {
+export async function fetchFareZones({ baseUrl, clientName, fetch: doFetch = timedFetch(60_000) }) {
   const base = baseUrl.replace(/\/$/, '');
   /** @type {FareZone[]} */
   const out = [];

@@ -147,6 +147,23 @@ describe('routing session: nothing happens without the user', () => {
     expect(Object.keys(file.links)).toHaveLength(3);
     expect(s.states().map((x) => x.state)).toEqual(['green', 'green']);
   });
+
+  it('review 35 (New-1): updateAll() leaves a pattern alone when NSR has not told where its stops are, and keeps the saved record', async () => {
+    const ok = session([SARPSBORG]);
+    await ok.open();
+    await ok.route(pid(SARPSBORG));
+    const saved = await ok.accept(pid(SARPSBORG));
+    expect(Object.keys(saved.patterns ?? {})).toHaveLength(1);
+    // the same line again, but NSR has not answered yet (or failed): every leg is "unroutable"
+    const s = session([SARPSBORG], saved, { quayInfo: new Map() });
+    await s.open();
+    expect(s.states()[0].legs.every((l) => l.state === 'unroutable')).toBe(true);
+    const spy = vi.spyOn(s.router, 'route');
+    const file = await s.updateAll();
+    expect(spy).not.toHaveBeenCalled();
+    expect(file.patterns).toEqual(saved.patterns); // the record of the accepted route is not written over with [null, null]
+    expect(file.links).toEqual(saved.links);
+  });
 });
 
 describe('routing session: orange patterns', () => {
