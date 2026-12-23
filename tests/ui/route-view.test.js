@@ -687,6 +687,18 @@ describe('review fixes for the new workflow (2026-12-21)', () => {
     expect(await readText(fs, 'data/links/50.json')).toBeNull();
   });
 
+  // New map data is published now and then, and Routing keeps the map data of the build it opened on (review 58, 2027-01-02). The two errors that
+  // a new build can give must say what to do, since trying again does not help: close Routing and open it again.
+  for (const [code, name] of [['routing-bad-tile', 'a tile that is damaged or has changed'], ['routing-offline', 'a tile that is not there any more']]) {
+    it(`automatic mode: ${name} (${code}) tells the user to close Routing and open it again`, async () => {
+      app.settings.autoRoute = true;
+      session.route = vi.fn(async () => { throw new Error(code); });
+      await open();
+      await addWaypoint();
+      expect(q('.rv-error')?.textContent).toContain('åpne den på nytt');
+    });
+  }
+
   it('waypoints placed before Route (a proposal with no legs yet): the bar offers Route and Reject, and Reject drops them', async () => {
     await open();
     await addWaypoint();
