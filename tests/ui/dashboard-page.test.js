@@ -136,3 +136,60 @@ describe('Oppgaver: one card per line', () => {
     expect(body().querySelector('.home-summary')?.textContent).toBe('Én ting trenger deg i dag.');
   });
 });
+
+describe('a line changed since its export: everything the export reads for it counts (review 37, backlog 153)', () => {
+  /** Exported as it is now: the record the export page writes. */
+  async function exportedNow() {
+    const { lineFingerprint } = await import('../../src/ui/line-fingerprint.js');
+    const { recordExports } = await import('../../src/project/exports-store.js');
+    routeAllLegs('50'); // the line's routed links are part of what was exported
+    app.exports = recordExports({}, [{ code: '50', hash: lineFingerprint('50').hash }], new Date());
+    setPage('lists'); setPage('tasks');
+  }
+  const changedCard = () => body().textContent?.includes('endret, men ikke eksportert');
+
+  it('nothing changed: all is well', async () => {
+    await openProject(200);
+    await exportedNow();
+    expect(changedCard()).toBe(false);
+    expect(body().textContent).toContain('Alt ser bra ut');
+  });
+  it('the calendar was extended after the export: the changed card', async () => {
+    await openProject(200);
+    await exportedNow();
+    app.calendars = app.calendars.map((c) => ({ ...c, ranges: [[c.ranges[0][0], day(230)]] }));
+    setPage('lists'); setPage('tasks');
+    expect(changedCard()).toBe(true);
+  });
+  it('the line\'s organisation changed its name: the changed card', async () => {
+    await openProject(200);
+    await exportedNow();
+    app.orgs = app.orgs.map((c) => (c.operator ? { ...c, name: `${c.name} 2` } : c));
+    setPage('lists'); setPage('tasks');
+    expect(changedCard()).toBe(true);
+  });
+  it('a routed link of the line changed: the changed card', async () => {
+    await openProject(200);
+    await exportedNow();
+    const ll = app.lineLinks.get('50');
+    const [k] = Object.keys(ll.links);
+    app.lineLinks.set('50', { ...ll, links: { ...ll.links, [k]: { ...ll.links[k], distanceM: ll.links[k].distanceM + 100 } } });
+    setPage('lists'); setPage('tasks');
+    expect(changedCard()).toBe(true);
+  });
+  it('another line\'s calendar does not make this line changed', async () => {
+    await openProject(200);
+    await exportedNow();
+    app.calendars = [...app.calendars, { id: 'cal-other', name: 'Annen', ranges: [[day(-5), day(5)]] }];
+    setPage('lists'); setPage('tasks');
+    expect(changedCard()).toBe(false);
+  });
+  it('a record from an older version (no v) is still compared by the line\'s text alone', async () => {
+    await openProject(200);
+    app.exports = { 50: { at: new Date().toISOString(), hash: textHash(lineErn('50', lineState('50'))) } };
+    routeAllLegs('50');
+    app.calendars = app.calendars.map((c) => ({ ...c, ranges: [[c.ranges[0][0], day(230)]] }));
+    setPage('lists'); setPage('tasks');
+    expect(changedCard()).toBe(false);
+  });
+});

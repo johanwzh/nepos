@@ -7,8 +7,7 @@ import { $, onRefresh, currentPage, setPage } from './shell.js';
 import { t, getLang } from '../i18n/strings.js';
 import { lineRows } from './line-rows.js';
 import { lineIssues, lineState, lineLabel } from './line-info.js';
-import { lineErn } from './line-text.js';
-import { textHash } from '../core/hash.js';
+import { lineFingerprint } from './line-fingerprint.js';
 import { buildDashboard, VALIDITY_MARKS } from '../core/dashboard.js';
 import { quayInfo, onQuaysLoaded } from './quays.js';
 import { selectRoute } from './route-editor.js';
@@ -19,16 +18,6 @@ const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').
 /** How far the validity strip reaches, in days (a little beyond Entur's 120). */
 const HORIZON = 150;
 
-/** A line's ERN fingerprint now, cached per state object (a saved line's parsed state is cached by line-info). */
-const hashes = new WeakMap();
-/** @param {string} code */
-function hashOf(code) {
-  const rs = lineState(code);
-  if (!rs) return '';
-  if (!hashes.has(rs)) hashes.set(rs, textHash(lineErn(code, rs)));
-  return hashes.get(rs);
-}
-
 /** YYYYMMDD as "2. nov. 2026". @param {string} ymd */
 function dateText(ymd) {
   if (!ymd) return '';
@@ -36,9 +25,15 @@ function dateText(ymd) {
   return d.toLocaleDateString(getLang() === 'en' ? 'en-GB' : 'nb-NO', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+/** A line's fingerprints now: the full one and the text alone (for records from older versions), review 37. @param {string} code */
+function hashesOf(code) {
+  const f = lineFingerprint(code);
+  return { hash: f.hash, textHash: f.text };
+}
+
 /** The project's lines as the dashboard reads them. */
 function dashLines() {
-  return lineRows().map((r) => ({ code: r.code, label: lineLabel(r.code), exported: r.exported, lastDay: r.lastDay, issues: lineIssues(r.code), hash: hashOf(r.code) }));
+  return lineRows().map((r) => ({ code: r.code, label: lineLabel(r.code), exported: r.exported, lastDay: r.lastDay, issues: lineIssues(r.code), ...hashesOf(r.code) }));
 }
 
 /** A group of problems in a sentence: "×20 Turen mangler destinasjon". @param {import('../core/issue-groups.js').IssueGroup} g */

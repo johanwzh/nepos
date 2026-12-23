@@ -303,6 +303,7 @@ describe('the export is remembered (user 2026-10-21)', () => {
     const records = JSON.parse(/** @type {string} */ (await readText(fs, 'data/exports.json'))).lines;
     expect(Object.keys(records)).toEqual(['50']);
     expect(records['50'].hash).toMatch(/^[0-9a-f]{8}$/);
+    expect(records['50'].v).toBe(2); // the fingerprint covers what the export reads, not the text alone (review 37)
     expect(app.exports['50']).toEqual(records['50']);
   });
 

@@ -14,8 +14,9 @@ export const STALE_DAYS = 180;
 /**
  * @typedef {import('./export-check.js').CheckIssue} CheckIssue
  * @typedef {import('./issue-groups.js').IssueGroup} IssueGroup
- * @typedef {{ code: string, label: string, exported: boolean, lastDay: string, issues: CheckIssue[], hash: string }} DashLine
- *   lastDay: the last day of the line's calendars (YYYYMMDD, '' for none); hash: its ERN now (core/hash.js)
+ * @typedef {{ code: string, label: string, exported: boolean, lastDay: string, issues: CheckIssue[], hash: string, textHash?: string }} DashLine
+ *   lastDay: the last day of the line's calendars (YYYYMMDD, '' for none); hash: what the export reads for the line now (ui/line-fingerprint.js);
+ *   textHash: its ERN text alone, for records from older versions
  * @typedef {{ kind: 'expires', code: string, label: string, days: number, lastDay: string }
  *   | { kind: 'errors', code: string, label: string, count: number, groups: IssueGroup[] }
  *   | { kind: 'changed', codes: string[], labels: string[], code?: undefined }} TodayItem
@@ -58,7 +59,8 @@ export function buildDashboard({ lines, exports, today }) {
     else if (l.issues.length) { warnings.push({ kind: 'warnings', code: l.code, label: l.label, count: l.issues.length, groups: groupIssues(l.issues) }); flagged.add(l.code); }
     const record = exports[l.code];
     if (!record) { stale.push({ kind: 'stale', code: l.code, label: l.label, never: true, days: 0 }); flagged.add(l.code); }
-    else if (record.hash !== l.hash) { changed.push(l); flagged.add(l.code); }
+    // a record from an older version (no v) holds the line's text alone (review 37)
+    else if (record.hash !== (record.v === 2 ? l.hash : l.textHash ?? l.hash)) { changed.push(l); flagged.add(l.code); }
     else {
       const days = now - localDay(new Date(record.at));
       if (days > STALE_DAYS) { stale.push({ kind: 'stale', code: l.code, label: l.label, never: false, days }); flagged.add(l.code); }

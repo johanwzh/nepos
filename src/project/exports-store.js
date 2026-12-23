@@ -5,7 +5,7 @@ import { readText, writeJson } from './fs.js';
 import { EXPORTS_FILE } from './layout.js';
 import { textHash } from '../core/hash.js';
 
-/** @typedef {Record<string, { at: string, hash: string }>} ExportRecords line code → the last export */
+/** @typedef {Record<string, { at: string, hash: string, v?: number }>} ExportRecords line code → the last export (v 2: the fingerprint covers what the export reads, not the text alone) */
 
 /** @param {any} r */
 const isRecord = (r) => r && typeof r.at === 'string' && typeof r.hash === 'string';
@@ -29,12 +29,13 @@ export async function writeExports(fs, records) {
 }
 
 /**
- * The records after an export of these lines (their ERN text as exported); other lines keep theirs.
- * @param {ExportRecords} records @param {{ code: string, text: string }[]} lines @param {Date} now
+ * The records after an export of these lines; other lines keep theirs. A line comes with its fingerprint (ui/line-fingerprint.js, record v 2),
+ * or with its ERN text alone (the old record).
+ * @param {ExportRecords} records @param {{ code: string, text?: string, hash?: string }[]} lines @param {Date} now
  * @returns {ExportRecords}
  */
 export function recordExports(records, lines, now) {
   const out = { ...records };
-  for (const { code, text } of lines) out[code] = { at: now.toISOString(), hash: textHash(text) };
+  for (const { code, text, hash } of lines) out[code] = hash != null ? { at: now.toISOString(), hash, v: 2 } : { at: now.toISOString(), hash: textHash(text ?? '') };
   return out;
 }

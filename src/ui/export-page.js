@@ -16,7 +16,7 @@ import { quayInfo, loadProjectQuays } from './quays.js';
 import { stopPlaceOf } from './fare-drafts.js';
 import { groupIssues } from '../core/issue-groups.js';
 import { recordExports, writeExports } from '../project/exports-store.js';
-import { lineErn } from './line-text.js';
+import { lineFingerprint } from './line-fingerprint.js';
 import { GROUPS_EXPORT, EXTERNAL } from './features.js';
 import { loadExternal } from '../project/external-store.js';
 import { refreshExternal, renderExternal, initExternalSection, onExternalChanged, todayLocal } from './external-section.js';
@@ -177,7 +177,7 @@ async function runExport() {
   const ok = await runAction(async () => { written = await writeExport(fs, files, { codespace: meta.codespace, asZip }); });
   if (ok) {
     // Remember the export of each line, for Oversikt (user 2026-10-21): when, and what it looked like
-    app.exports = recordExports(app.exports ?? {}, checked.routes.map(({ code, rs }) => ({ code, text: lineErn(code, rs) })), new Date());
+    app.exports = recordExports(app.exports ?? {}, checked.routes.map(({ code, rs }) => ({ code, hash: lineFingerprint(code, rs).hash })), new Date());
     await runAction(() => writeExports(fs, app.exports));
     // Where it is, from the project folder (a web page knows no more of the path than that), as Explorer writes it
     const place = [app.handle?.name ?? app.meta?.name ?? '', ...written.split('/')].filter(Boolean).join('\\');
