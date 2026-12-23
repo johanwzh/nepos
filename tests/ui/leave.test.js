@@ -29,11 +29,11 @@ beforeEach(async () => {
   fs = createMemoryFs(); real = fs.writeBytes;
   await createProject(fs, { name: 'Test', codespace: 'TST' });
   await writeRoute(fs, '20', route20); await writeRoute(fs, '21', route20);
-  await openFs(fs); document.getElementById('check-dlg').close();
+  await openFs(fs); /** @type {HTMLDialogElement} */ (document.getElementById('check-dlg')).close();
 });
 /** Writing to a path that contains `part` fails, as a full disk or a sync service would. */
 const failOn = (part) => { fs.writeBytes = async (p, b) => { if (p.includes(part)) throw new Error('disk full'); return real.call(fs, p, b); }; };
-const cal = { id: '11111111-0000-4000-8000-000000000009', name: 'Ny kalender', ranges: [['20260101', '20260102']] };
+const cal = { id: '11111111-0000-4000-8000-000000000009', name: 'Ny kalender', ranges: /** @type {[string, string][]} */ ([['20260101', '20260102']]) };
 const calDraft = () => app.calendarDrafts.set(cal.id, cal);
 const cat = () => app.fareDrafts.set('c:x1', { kind: 'category', value: { id: 'x1', name: 'Honnør', userType: 'senior', minAge: 67, maxAge: null } });
 
