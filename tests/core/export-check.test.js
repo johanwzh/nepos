@@ -639,7 +639,7 @@ describe('vehicle limits on the route (backlog 93, design 2026-11-03 §11)', () 
   });
 
   it('has texts in both languages', () => {
-    for (const code of ['vehicle-limit', 'vehicle-limit-close', 'vehicle-route-check']) {
+    for (const code of ['vehicle-limit', 'vehicle-limit-close', 'vehicle-route-check', 'fare-calendar-missing']) {
       expect(CHECK_CODES).toContain(code);
       for (const lang of Object.keys(STRINGS)) expect(STRINGS[lang][`chk:${code}`]).toBeTruthy();
     }
@@ -676,6 +676,16 @@ describe('the fares check (only with fares on)', () => {
     expect(codes(only(check(withTak(['z1']), { fares: fares([zone]) })))).toEqual(['error:fare-zones-empty']);
     const noBase = product({ baseCategoryId: 'gone', prices: { 'NSR:Quay:7203>NSR:Quay:11972': 40 } });
     expect(codes(only(check(withTak(), { fares: fares([noBase]) })))).toContain('error:fare-no-base-price');
+  });
+  it('warns about a product whose calendar is missing or has no days; a product with no calendar is fine (review 49)', () => {
+    const ok = { 'NSR:Quay:7203>NSR:Quay:11972': 40 }, accepted = { '50|u1': stopsSig };
+    const withCal = (/** @type {string[]} */ ids) => product({ prices: ok, confirmed: accepted, calendarIds: ids });
+    const days = { id: 'k1', name: 'Vinter', ranges: [['20260101', '20260131']] }, none = { id: 'k2', name: 'Tom', ranges: [] };
+    expect(codes(only(check(withTak(), { fares: fares([withCal(['gone'])]), calendars: [days] })))).toEqual(['warning:fare-calendar-missing']);
+    expect(codes(only(check(withTak(), { fares: fares([withCal(['k2'])]), calendars: [days, none] })))).toEqual(['warning:fare-calendar-missing']);
+    expect(only(check(withTak(), { fares: fares([withCal([])]), calendars: [days] }))).toEqual([]);
+    expect(only(check(withTak(), { fares: fares([withCal(['k1'])]), calendars: [days] }))).toEqual([]);
+    expect(only(check(withTak(), { fares: fares([withCal(['k1', 'gone'])]), calendars: [days] }))[0]).toMatchObject({ detail: expect.stringContaining('Enkel') });
   });
   it('checks a started zone product that is not applied, and ignores an untouched one', () => {
     expect(codes(only(check(route(), { fares: fares([product({ id: 'z1', basis: 'zone', zones: [{ id: 'A:FareZone:1', name: 'A' }], zoneSteps: [] })]) })))).toEqual(['error:fare-zones-empty']);

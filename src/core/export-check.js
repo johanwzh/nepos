@@ -35,7 +35,7 @@ export const CHECK_CODES = [
   'route-changed-on-disk', 'org-alias-missing', 'no-submode', 'speed-over', 'speed-limit-high', 'dest-missing', 'vehicle-train-empty', 'vehicle-compound-empty', 'vehicle-ref-missing', 'dest-last-dropped', 'dest-via-text', 'dest-unserved', 'dest-not-on-route', 'vehicle-mode',
   'link-missing', 'link-imported', 'hub-lost', 'hub-stale', 'hub-missing-feeder', 'vehicle-limit', 'vehicle-limit-close', 'vehicle-route-check', 'tripno-overflow', 'tripno-parity', 'tripno-duplicate',
   'network-authority-mismatch', 'network-code-duplicate', 'network-copies-differ', 'set-submode', 'set-operator',
-  'fares-unreadable', 'fare-price-missing', 'fare-not-accepted', 'fare-product-missing', 'fare-zones-empty', 'fare-no-base-price', 'ix-wait-long',
+  'fares-unreadable', 'fare-price-missing', 'fare-not-accepted', 'fare-product-missing', 'fare-zones-empty', 'fare-no-base-price', 'fare-calendar-missing', 'ix-wait-long',
 ];
 
 /**
@@ -139,7 +139,7 @@ export function checkForExport({ routes, orgs, register, orgMode, codespace, org
     const normal = SPEED_LIMITS[m];
     if (modesUsed.has(m) && normal && v > normal * HIGH_LIMIT) add('warning', 'speed-limit-high', { detail: `${m}: ${v} km/h` });
   }
-  if (fares || faresProblem) checkFares({ routes, fares, faresProblem, stopPlaceOf, add });
+  if (fares || faresProblem) checkFares({ routes, fares, faresProblem, stopPlaceOf, calendars, add });
 
   return [...issues.filter((i) => i.level === 'error'), ...issues.filter((i) => i.level === 'warning')];
 }
@@ -510,9 +510,10 @@ function checkVehicleLimits(code, rs, vehicles, lineLinks, { quayInfo, add }) {
  * zones with a price for every step. Only products applied to an exported table set are checked (a zone product that is
  * started but not applied is checked too).
  * @param {{ routes: { code: string, rs: any }[], fares: import('./fares.js').Fares | null, faresProblem: string, stopPlaceOf: (s: { stopId: string, name: string }) => string,
+ *           calendars: { id: string, name: string, ranges: [string, string][] }[],
  *           add: (level: 'error' | 'warning', code: string, extra?: Partial<CheckIssue>) => void }} input
  */
-function checkFares({ routes, fares, faresProblem, stopPlaceOf, add }) {
+function checkFares({ routes, fares, faresProblem, stopPlaceOf, calendars, add }) {
   if (faresProblem === 'unreadable' || !fares) { if (faresProblem === 'unreadable') add('error', 'fares-unreadable'); return; }
   /** @type {Set<string>} */ const checked = new Set();
   /** @param {import('./fares.js').FareProduct} p */
@@ -520,6 +521,8 @@ function checkFares({ routes, fares, faresProblem, stopPlaceOf, add }) {
     if (checked.has(p.id)) return;
     checked.add(p.id);
     if (!fares?.categories.some((c) => c.id === p.baseCategoryId)) add('error', 'fare-no-base-price', { detail: p.name });
+    // a calendar the product names that is gone or has no days: the export leaves the validity out. No calendar at all is by design.
+    if ((p.calendarIds ?? []).some((id) => { const cal = calendars.find((c) => c.id === id); return !cal || !calendarDays(cal).length; })) add('warning', 'fare-calendar-missing', { detail: p.name });
     if (p.basis === 'zone' && (!(p.zones ?? []).length || !(p.zoneSteps ?? []).length || (p.zoneSteps ?? []).some((v) => v == null))) add('error', 'fare-zones-empty', { detail: p.name });
   }
   for (const { code, rs } of routes) {

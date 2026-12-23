@@ -20,6 +20,7 @@ import { selectRoute, switchTableSet } from './route-editor.js';
 import { norwegianHolidays } from '../core/holidays.js';
 import { lineRows } from './line-rows.js';
 import { unsavedCalendarCount, saveAllCalendars, discardAllCalendars, justSaved } from './calendar-drafts.js';
+import { currentFares } from './fare-drafts.js';
 
 /** @typedef {import('../core/calendars.js').Calendar} Calendar */
 
@@ -80,6 +81,9 @@ function usage(id) {
   }
   return out;
 }
+
+/** The fare products that name a calendar (unsaved fare edits included): by name. @param {string} id @returns {string[]} */
+export const productsUsing = (id) => currentFares().products.filter((p) => (p.calendarIds ?? []).includes(id)).map((p) => p.name || '—');
 
 /** The uses grouped by line, in the order met. @param {Use[]} uses */
 function byLine(uses) {
@@ -167,8 +171,10 @@ async function deleteCalendars(ids) {
   const cals = ids.map(current).filter(Boolean);
   if (!cals.length) return;
   const uses = cals.flatMap((c) => usage(/** @type {Calendar} */ (c).id));
-  const list = uses.map((u) => `• ${u.label}`).join('\n');
-  const ask = cals.length === 1 ? t('calDeleteAsk', /** @type {Calendar} */ (cals[0]).name || '—', uses.length, list) : t('calDeleteMany', cals.length, uses.length, list);
+  const products = cals.flatMap((c) => productsUsing(/** @type {Calendar} */ (c).id));
+  const list = [...uses.map((u) => `• ${u.label}`), ...products.map((n) => `• ${t('calFareUse', n)}`)].join('\n');
+  const n = uses.length + products.length;
+  const ask = cals.length === 1 ? t('calDeleteAsk', /** @type {Calendar} */ (cals[0]).name || '—', n, list) : t('calDeleteMany', cals.length, n, list);
   if (!confirm(ask)) return;
   for (const id of ids) app.calendarDrafts.delete(id);
   if (app.calendars.some((c) => ids.includes(c.id))) {
@@ -195,19 +201,19 @@ function listRows() {
   shortLabels = new Map(lineRows().map((l) => [l.code, l.label]));
   return allCalendars().map((cal) => {
     const uses = usage(cal.id);
-    return { cal, uses, s: span(cal), days: calendarDays(cal), unsaved: app.calendarDrafts.has(cal.id) };
+    return { cal, uses, products: productsUsing(cal.id), s: span(cal), days: calendarDays(cal), unsaved: app.calendarDrafts.has(cal.id) };
   });
 }
 
 /** @param {string} v */
 const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/** @param {{ cal: Calendar, uses: any[], days: string[], unsaved: boolean }} r */
+/** @param {{ cal: Calendar, uses: any[], products: string[], days: string[], unsaved: boolean }} r */
 function statusCell(r) {
   const v = validityOf(r.days, today());
   const text = v === 'valid' ? t('lvValid') : v === 'future' ? t('lvFuture') : v === 'ending' ? t('lvEnding') : v === 'expired' ? t('lineExpired') : t('calStatusEmpty');
   const parts = [`<span class="lv-tag ${v}">${esc(text)}</span>`];
-  if (!r.uses.length && r.days.length) parts.push(`<span class="lv-tag none">${esc(t('calStatusUnused'))}</span>`);
+  if (!r.uses.length && !r.products.length && r.days.length) parts.push(`<span class="lv-tag none">${esc(t('calStatusUnused'))}</span>`);
   if (r.unsaved) parts.push(unsavedDot());
   return parts.join(' ');
 }

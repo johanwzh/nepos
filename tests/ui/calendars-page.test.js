@@ -336,3 +336,33 @@ describe('a name typed first is not lost at the next click (review 5)', () => {
     expect(app.calendarDrafts.get('c1')?.name).toBe('Vinter 2027');
   });
 });
+
+describe('fare products use calendars too (review 49)', () => {
+  const product = (/** @type {string[]} */ ids) => ({ id: 'p1', name: 'Periodebillett', calendarIds: ids, basis: 'pointToPoint', coverage: 'single', minutes: null, purchase: 'either', currency: 'NOK', baseCategoryId: 'a', discounts: [], prices: {}, mirror: {}, confirmed: {} });
+  const setUp = () => {
+    app.calendars = [{ id: 'c1', name: 'Gammel', ranges: [['20260101', '20260331']] }, { id: 'c2', name: 'Ny', ranges: [['20260401', '20260630']] }];
+    app.fares = { categories: [{ id: 'a', name: 'Voksen', userType: 'adult', minAge: null, maxAge: null }], products: [/** @type {any} */ (product(['c1']))] };
+    app.routes = []; app.fareDrafts = new Map();
+  };
+  it('a calendar only a fare product uses is not "not in use"', () => {
+    setUp(); openList('calendar');
+    const row = rows().find((r) => r.textContent?.includes('Gammel'));
+    expect(row?.querySelector('.lv-c-status')?.textContent).not.toContain('Ikke i bruk');
+    expect(rows().find((r) => r.textContent?.includes('Ny'))?.querySelector('.lv-c-status')?.textContent).toContain('Ikke i bruk');
+  });
+  it('deleting it asks, and the question names the product', async () => {
+    setUp(); showInEditor('calendar', 'c1'); click('.ce-del'); await flush();
+    expect(/** @type {any} */ (window.confirm).mock.calls[0][0]).toContain('Periodebillett');
+  });
+  it('replacing it changes the product too, as an unsaved fare edit, and says so', async () => {
+    setUp(); showInEditor('calendar', 'c1'); click('.ce-replace');
+    /** @type {HTMLSelectElement} */ (document.getElementById('cal-replace-to')).value = 'c2';
+    /** @type {HTMLElement} */ (document.getElementById('cal-replace-ok')).click(); await flush(); await flush();
+    expect(app.fareDrafts.get('p:p1')?.value.calendarIds).toEqual(['c2']);
+    expect(document.getElementById('msg-text')?.textContent).toContain('Periodebillett');
+  });
+  it('a product with no calendar is not listed as a user of anything', () => {
+    setUp(); app.fares.products[0] = /** @type {any} */ (product([])); openList('calendar');
+    expect(rows().find((r) => r.textContent?.includes('Gammel'))?.querySelector('.lv-c-status')?.textContent).toContain('Ikke i bruk');
+  });
+});

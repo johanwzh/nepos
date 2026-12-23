@@ -8,6 +8,7 @@ import { replaceCalendarInErn, replaceCalendarInState } from '../core/calendar-r
 import { writeRoute } from '../project/routes.js';
 import { checkRouteFile } from '../core/integrity/check.js';
 import { isRouteReadOnly } from './route-editor.js';
+import { currentFares, setProductDraft } from './fare-drafts.js';
 
 /** @type {string | null} */
 let fromId = null;
@@ -57,7 +58,14 @@ async function apply() {
       if (n) { total += n; markDirty(); }
     }
   }
-  showMessage([t('calReplaceDone', total), failed.length ? t('calReplaceFailed', failed.join(', ')) : '',
+  // Fare products that name the calendar get the new one too, as an unsaved fare edit (nothing is saved behind the user's back)
+  /** @type {string[]} */ const products = [];
+  for (const p of currentFares().products) {
+    if (!(p.calendarIds ?? []).includes(old)) continue;
+    setProductDraft({ ...p, calendarIds: [...new Set(p.calendarIds.map((/** @type {string} */ id) => (id === old ? to : id)))] });
+    products.push(p.name || '—');
+  }
+  showMessage([t('calReplaceDone', total), products.length ? t('calReplaceProducts', products.join(', ')) : '', failed.length ? t('calReplaceFailed', failed.join(', ')) : '',
     skipped.length ? t('calReplaceSkipped', skipped.join(', ')) : ''].filter(Boolean).join('\n'));
   refreshAll();
 }
