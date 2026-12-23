@@ -205,7 +205,7 @@ export function expectedTrips({ codespace: cs, routes, calendars, orgs, orgMode 
     return hit && hit.role === 'operator' ? exportOrgId(hit.entry, 'operator', orgMode, cs) : netexOrgId(orgId, 'Operator', cs);
   };
   let interchanges = 0;
-  /** The interchanges with what kind they are, by the journeys they join @type {{ from: string, to: string, guaranteed: boolean, staySeated: boolean, maxWait: string | null }[]} */
+  /** The interchanges with what kind they are, by the journeys they join @type {{ from: string, to: string, fromVisit?: number, toVisit?: number, guaranteed: boolean, staySeated: boolean, maxWait: string | null }[]} */
   const ixs = [];
   /** Each line's written variants by trip uid, for the Knutepunkt links. @type {Map<string, Map<string, { id: string, label: string, calls: { ri: number, stopId: string }[], days: Set<string> }[]>>} */
   const byUid = new Map();
@@ -261,15 +261,27 @@ export function expectedTrips({ codespace: cs, routes, calendars, orgs, orgMode 
             // Interchanges, on the same conditions as the export (line.js)
             for (let ri = 0; ri < grid.stops.length; ri++) {
               const cell = col.cells[ri];
-              if (!cell?.interchange || !v.calls.some((/** @type {any} */ c) => c.ri === ri || (c.arrCell && c.ri - 1 === ri))) continue;
+              const here = (/** @type {any[]} */ calls, /** @type {number} */ row) => calls.findIndex((c) => c.ri === row || (c.arrCell && c.ri - 1 === row));
+              const k = cell?.interchange ? here(v.calls, ri) : -1;
+              if (!cell?.interchange || k < 0) continue;
               const { targetC, targetR } = cell.interchange;
               const tgt = grid.cols[targetC]?.cells?.[targetR];
               if (!tgt?.time || tgt.time === '|' || grid.stops[ri]?.stopId == null || grid.stops[targetR]?.stopId == null) continue;
               const tv = tripVariants(grid, grid.cols[targetC], daysOfCol(grid.cols[targetC]));
-              const tgtVariant = tv.find((x) => x.calls.some((/** @type {any} */ c) => c.ri === targetR || (c.arrCell && c.ri - 1 === targetR)));
-              if (tgtVariant) {
+              // Each journey of the target trip that calls at the target row AND runs the day of the connection (review 28): the day the feeder
+              // arrives, or the next when the target leaves earlier in the day than the feeder arrives (a target that began the day before: a day back)
+              const clock = (/** @type {any} */ cell) => (cell?.time && cell.time !== '|' ? (cell.dayOffset || 0) * 1440 + Number(cell.time.slice(0, 2)) * 60 + Number(cell.time.slice(2, 4)) : null);
+              const arr = clock(v.calls[k].arrCell) ?? clock(v.calls[k].depCell);
+              const visit = (/** @type {any[]} */ calls, /** @type {number} */ i) => calls.slice(0, i + 1).filter((c) => c.stopId === calls[i].stopId).length;
+              for (const tgtVariant of tv) {
+                const tk = here(tgtVariant.calls, targetR);
+                if (tk < 0) continue;
+                const dep = clock(tgtVariant.calls[tk].depCell) ?? clock(tgtVariant.calls[tk].arrCell);
+                const shift = arr != null && dep != null ? Math.ceil((arr - dep) / 1440) : 0;
+                const there = new Set(tgtVariant.days);
+                if (!v.days.some((/** @type {string} */ d) => there.has(addDays(d, shift)))) continue;
                 interchanges++;
-                ixs.push({ from: id, to: variantId(baseId(grid.cols[targetC], targetC), tgtVariant), guaranteed: cell.interchange.type === 'guaranteed', staySeated: cell.interchange.type === 'stayseated',
+                ixs.push({ from: id, to: variantId(baseId(grid.cols[targetC], targetC), tgtVariant), fromVisit: visit(v.calls, k), toVisit: visit(tgtVariant.calls, tk), guaranteed: cell.interchange.type === 'guaranteed', staySeated: cell.interchange.type === 'stayseated',
                   maxWait: cell.interchange.type === 'guaranteed' && cell.interchange.maxWait != null ? String(cell.interchange.maxWait) : null });
               }
             }
@@ -434,6 +446,7 @@ export function probeExport({ files, project }) {
       const w = x.interchanges.find((ix) => ix.from === e.from && ix.to === e.to);
       if (!w) continue; // a missing one shows in the count below
       if (w.guaranteed !== e.guaranteed || w.staySeated !== e.staySeated) errors.push(`interchange ${w.id}: ${w.guaranteed ? 'guaranteed' : w.staySeated ? 'stay seated' : 'ordinary'} in the export, ${e.guaranteed ? 'guaranteed' : e.staySeated ? 'stay seated' : 'ordinary'} in the timetable`);
+      if (e.fromVisit != null && (w.fromVisit !== e.fromVisit || w.toVisit !== e.toVisit)) errors.push(`interchange ${w.id}: visit ${w.fromVisit} → ${w.toVisit} in the export, ${e.fromVisit} → ${e.toVisit} in the timetable (a stop called at twice)`);
       if (w.maxWait !== e.maxWait) errors.push(`interchange ${w.id}: longest wait ${w.maxWait ?? 'none'} minutes in the export, ${e.maxWait ?? 'none'} in the timetable`);
     }
     const want = exp.interchanges + exp.hubs.length;

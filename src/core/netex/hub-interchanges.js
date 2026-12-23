@@ -48,7 +48,7 @@ export function journeyIndex(cs, routes, colDays) {
  * stop called at twice apart, as on a boat that goes out and back (Antu, user 2026-11-01).
  * @param {{ stopId: string }[]} calls @param {number} k
  */
-const visitOf = (calls, k) => calls.slice(0, k + 1).filter((c) => c.stopId === calls[k].stopId).length;
+export const visitOf = (calls, k) => calls.slice(0, k + 1).filter((c) => c.stopId === calls[k].stopId).length;
 
 /**
  * The feeder's arriving call at the link's stop: never its first call (nobody gets off where a trip starts); the one at

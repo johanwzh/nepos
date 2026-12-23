@@ -29,7 +29,7 @@ export function ern({ rows, cols, extra = [], uid = true, code = '50', name = `L
     cols.forEach((c, i) => {
       if (!c.t[r]) return;
       const ix = c.ix?.[0] === r ? c.ix : null;
-      o.push(`#TRC;${i};${c.t[r]};0;0;${ix ? ix[1] : 0};${ix ? ix[2] : 0};${(c.m?.[r] ?? 0) | (ix ? ix[3] : 0)}`);
+      o.push(`#TRC;${i};${c.t[r]};0;0;${ix ? ix[1] - i : 0};${ix ? ix[2] - r : 0};${(c.m?.[r] ?? 0) | (ix ? ix[3] : 0)}`);
     });
   });
   cols.forEach((c, i) => o.push(`#DSK;${i};${c.t.findIndex(Boolean)};;1`));

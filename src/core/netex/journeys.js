@@ -1,6 +1,7 @@
 // Which stops a column (one trip) calls at, and which DayType it runs on — exactly as the export
 // writes it. Shared by collect.js, line.js and the export check so they can never disagree.
-import { rangeDays, unionDays, tripDays } from '../calendars.js';
+import { rangeDays, unionDays, tripDays, addDays } from '../calendars.js';
+import { cellToMins } from '../interpolate.js';
 import { uuid5 } from '../uuid5.js';
 import { UUID_PATTERN } from '../ern/serialize.js';
 
@@ -13,6 +14,29 @@ export const sjIdFor = (cs, routeCode, col, di, per, ci) => (col?.uid && UUID_PA
 
 /** A variant's ServiceJourney ID: the usual one keeps the column's, the others are derived from it. @param {string} cs @param {string} base @param {{ calls: any[], main: boolean }} v */
 export const variantSjIdOf = (cs, base, v) => (v.main ? base : `${cs}:ServiceJourney:${uuid5(`${base}|calls:${v.calls.map((c) => c.ri).join(',')}`)}`);
+
+/** The call of a variant at a grid row: the call on that row, or the one whose arrival time is on it (a waiting stop). @param {{ ri: number, arrCell?: any }[]} calls @param {number} ri */
+export const callAt = (calls, ri) => calls.findIndex((c) => c.ri === ri || (c.arrCell && c.ri - 1 === ri));
+
+/**
+ * The journeys an interchange joins on the target side (review 28, B-5): each variant of the target trip that calls at the target row and
+ * runs on the day the connection is made, not just the first that calls there. The connection is made the same day, or the next when the
+ * target leaves earlier in the day than the feeder arrives (ceil of the difference in days: a night trip that began the day before counts too).
+ * @param {{ calls: any[], days: string[] }} from the feeder's variant @param {number} k its call at the interchange
+ * @param {{ calls: any[], days: string[] }[]} tgtVariants @param {number} targetR
+ * @returns {{ variant: { calls: any[], days: string[], main: boolean }, k: number }[]}
+ */
+export function interchangeTargets(from, k, tgtVariants, targetR) {
+  const arr = cellToMins(from.calls[k]?.arrCell) ?? cellToMins(from.calls[k]?.depCell);
+  return tgtVariants.flatMap((variant) => {
+    const tk = callAt(variant.calls, targetR);
+    if (tk < 0) return [];
+    const dep = cellToMins(variant.calls[tk].depCell) ?? cellToMins(variant.calls[tk].arrCell);
+    const shift = arr != null && dep != null ? Math.ceil((arr - dep) / 1440) : 0;
+    const there = new Set(variant.days);
+    return from.days.some((d) => there.has(addDays(d, shift))) ? [{ variant: /** @type {any} */ (variant), k: tk }] : [];
+  });
+}
 
 /** @param {any} cell */
 const timed = (cell) => !!cell?.time && cell.time !== '|';

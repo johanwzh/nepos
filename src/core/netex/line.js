@@ -2,8 +2,8 @@
 import { xe, passingTime, ernModeNeTEx, pubDelivery, compositeFrame } from './xml.js';
 import { authorityNetworkLocalId } from '../orgs.js';
 import { stopLocalId } from '../quays.js';
-import { tripVariants, sjIdFor, variantSjIdOf } from './journeys.js';
-import { hubInterchangesXml } from './hub-interchanges.js';
+import { tripVariants, sjIdFor, variantSjIdOf, callAt, interchangeTargets } from './journeys.js';
+import { hubInterchangesXml, visitOf } from './hub-interchanges.js';
 import { uuid5 } from '../uuid5.js';
 import { isoDate, cancelledDays } from '../calendars.js';
 import { submodeElement } from '../modes.js';
@@ -201,7 +201,8 @@ export function genLineXml(routeCode, rs, data, { timestamp } = {}) {
                     // Interchanges from TRC bits 10/11
                     for (let ri=0; ri<grid.stops.length; ri++) {
                         const cell = col.cells[ri];
-                        if (!cell?.interchange || !calls.some((c) => c.ri === ri || (c.arrCell && c.ri - 1 === ri))) continue;
+                        const k = cell?.interchange ? callAt(calls, ri) : -1;
+                        if (!cell?.interchange || k < 0) continue;
                         const { targetC, targetR, type } = cell.interchange;
                         if (targetC<0||targetC>=grid.cols.length) continue;
                         // The target cell itself needs a time: otherwise the target stop is not in the
@@ -213,19 +214,24 @@ export function genLineXml(routeCode, rs, data, { timestamp } = {}) {
                         if (!tgtStop||!srcStop) continue;
                         if (srcStop.stopId == null || tgtStop.stopId == null) continue; // no ScheduledStopPoint to refer to
                         const tgtVariants = tripVariants(grid, grid.cols[targetC], colDays.get(grid.cols[targetC]) ?? []);
-                        const tgtVariant = tgtVariants.find((v) => v.calls.some((c) => c.ri === targetR || (c.arrCell && c.ri - 1 === targetR)));
-                        if (!tgtVariant) continue;
+                        // one interchange to each journey of the target trip that runs on the day of the connection (review 28)
+                        for (const { variant: tgtVariant, k: tk } of interchangeTargets(variant, k, tgtVariants, targetR)) {
                         const toSjId = variantSjId(sjIdOf(grid.cols[targetC], di, per, targetC), tgtVariant);
+                        // the visit number tells a stop called at twice apart: written only when it is not the first (NeTEx default 1)
+                        const fromVisit = visitOf(calls, k), toVisit = visitOf(tgtVariant.calls, tk);
+                        const fromNo = fromVisit > 1 ? `\n        <FromVisitNumber>${fromVisit}</FromVisitNumber>` : '';
+                        const toNo = toVisit > 1 ? `\n        <ToVisitNumber>${toVisit}</ToVisitNumber>` : '';
                         const staySeated = type==='stayseated' ? '\n        <StaySeated>true</StaySeated>' : '';
                         const guaranteed = type==='guaranteed'  ? '\n        <Guaranteed>true</Guaranteed>' : '';
                         const maxWait = type==='guaranteed' && cell.interchange.maxWait != null ? `\n        <MaximumWaitTime>PT${cell.interchange.maxWait}M</MaximumWaitTime>` : '';
                         ixs.push({ fromSjId: sjId, toSjId, xml: `      <!-- interchange from col ${ci} to col ${targetC} -->
-      <ServiceJourneyInterchange id="${cs}:ServiceJourneyInterchange:${sjId.split(':').pop()}-${ri}-${targetC}-${targetR}" version="1">${staySeated}${guaranteed}${maxWait}
-        <FromPointRef ref="${cs}:ScheduledStopPoint:${stopLocalId(srcStop.stopId)}"/>
-        <ToPointRef ref="${cs}:ScheduledStopPoint:${stopLocalId(tgtStop.stopId)}"/>
+      <ServiceJourneyInterchange id="${cs}:ServiceJourneyInterchange:${sjId.split(':').pop()}-${ri}-${targetC}-${targetR}${tgtVariant.main ? '' : `-${uuid5(toSjId).slice(0, 8)}`}" version="1">${staySeated}${guaranteed}${maxWait}
+        <FromPointRef ref="${cs}:ScheduledStopPoint:${stopLocalId(srcStop.stopId)}"/>${fromNo}
+        <ToPointRef ref="${cs}:ScheduledStopPoint:${stopLocalId(tgtStop.stopId)}"/>${toNo}
         <FromJourneyRef ref="${sjId}" version="1"/>
         <ToJourneyRef ref="${toSjId}" version="1"/>
       </ServiceJourneyInterchange>` });
+                        }
                     }
                 }
             }
