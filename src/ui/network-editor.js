@@ -9,7 +9,7 @@ import { notifyLinesChanged } from './shell.js';
 import { showInEditor, redrawEditor, registerEditor } from './editor-host.js';
 import { unsavedState, usedByList } from './components.js';
 import { lineRows } from './line-rows.js';
-import { allNetworks, authorityList, linesOfNetwork, saveNetwork, deleteNetwork } from './networks.js';
+import { allNetworks, authorityList, linesOfNetwork, applyNetworkDraft, deleteNetwork } from './networks.js';
 
 /** @typedef {import('../core/networks.js').Network & { applyTo?: string[], isNew?: boolean }} NetworkDraft */
 
@@ -120,9 +120,7 @@ function renderNetworkEditor(host) {
     notifyLinesChanged();
   });
   apply.addEventListener('click', () => {
-    const d = current(id) ?? n;
-    saveNetwork({ id, name: d.name, code: d.code, authorityId: d.authorityId, colour: d.colour }, d.isNew ? d.applyTo ?? [] : []);
-    app.networkDrafts.delete(id);
+    applyNetworkDraft(id);
     redrawEditor();
     notifyLinesChanged();
   });

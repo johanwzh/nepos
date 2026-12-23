@@ -173,15 +173,18 @@ async function saveBrandings(ids) {
   const fs = app.fs;
   if (!fs || app.brandingsError) return;
   let list = [...app.brandings];
+  /** @type {string[]} */ const written = [];
   for (const id of ids) {
     const d = drafts().get(id);
-    if (!d || !d.name.trim()) continue;
+    if (!d || !d.name.trim()) continue; // an unnamed one stays a draft, with all its other edits
     const at = list.findIndex((b) => brandKey(b) === id);
     if (at >= 0) list[at] = { ...d }; else list = [...list, { ...d }];
+    written.push(id);
   }
-  await runAction(() => writeBrandings(fs, list.filter((b) => b.name.trim())));
+  if (!written.length) return;
+  if (!(await runAction(() => writeBrandings(fs, list.filter((b) => b.name.trim()))))) return; // a failed write: still a draft, the list as it was
   app.brandings = list;
-  for (const id of ids) drafts().delete(id);
+  for (const id of written) drafts().delete(id);
 }
 
 /** Is this name missing, or already used by another of the same kind (a vehicle may share a label's name)?
@@ -200,18 +203,21 @@ async function saveTags(kind, ids) {
   const tag = TAGS[kind];
   if (!fs || tag.error() || !ids.length) return;
   let list = [...tag.list()];
+  /** @type {string[]} */ const written = [];
   for (const id of ids) {
     const d = drafts().get(id);
     if (!d || tagNameProblem(kind, id, d.name, list, false) || kind === 'vehicle' && Object.keys(vehicleProblems(d)).length) continue;
-    drafts().delete(id); // checked against what is saved so far: a second new one with the same name is refused
+    written.push(id); // checked against what is saved so far: a second new one with the same name is refused
     const at = list.findIndex((l) => tagKey(kind, l) === id);
     let saved = { ...d, name: d.name.trim() };
     if (kind === 'vehicle' && !saved.vehicleTypeId) saved.vehicleTypeId = vehicleTypeIdFor(app.meta?.codespace ?? '');
     if (kind === 'vehicle') saved = withDerived(normalizeVehicle(saved), list.map(normalizeVehicle));
     if (at >= 0) list[at] = saved; else list = [...list, saved];
   }
-  await runAction(() => tag.write(fs, list));
+  if (!written.length) return;
+  if (!(await runAction(() => tag.write(fs, list)))) return; // a failed write: still drafts, the list as it was
   tag.set(list);
+  for (const id of written) drafts().delete(id);
 }
 
 /** Delete labels or vehicles (lines that use them keep the name, shown grey). @param {TagKind} kind @param {string[]} ids */
@@ -222,10 +228,10 @@ async function deleteTags(kind, ids) {
   const users = picked.reduce((n, r) => n + r.used, 0);
   if (users && !confirm(t(tag.deleteConfirm, picked.length, users))) return;
   const gone = new Set(picked.map((r) => r.id));
-  for (const id of gone) drafts().delete(id);
   const keep = tag.list().filter((l) => !gone.has(tagKey(kind, l)));
   const fs = app.fs;
-  if (fs) await runAction(() => tag.write(fs, keep));
+  if (fs && !(await runAction(() => tag.write(fs, keep)))) return; // a failed write: nothing is deleted
+  for (const id of gone) drafts().delete(id);
   tag.set(keep);
   if (app.resourceSelected && gone.has(app.resourceSelected)) app.resourceSelected = null;
   renderResourcesPage();
@@ -247,23 +253,29 @@ async function saveOrg(id) {
   const nog = id.slice(2);
   const hit = app.orgs.flatMap((c) => ROLES.map((role) => ({ role, entry: c[role] }))).find((x) => x.entry?.id === nog);
   if (!hit?.entry || aliasProblem(nog, d.suffix, hit.role)) return;
-  hit.entry.alias = d.suffix.trim() ? aliasPrefix(hit.role) + d.suffix.trim() : '';
+  const entry = hit.entry, before = { alias: entry.alias, incoming: entry.incoming };
+  entry.alias = d.suffix.trim() ? aliasPrefix(hit.role) + d.suffix.trim() : '';
   // incoming IDs the user removed (a NeTEx import adds them; they are only for matching)
-  if (d.incoming) { if (d.incoming.length) hit.entry.incoming = d.incoming; else delete hit.entry.incoming; }
-  await runAction(() => writeOrgs(fs, app.orgs));
+  if (d.incoming) { if (d.incoming.length) entry.incoming = d.incoming; else delete entry.incoming; }
+  if (!(await runAction(() => writeOrgs(fs, app.orgs)))) { // a failed write: the old alias is back and the draft stays
+    if (before.alias === undefined) delete entry.alias; else entry.alias = before.alias;
+    if (before.incoming === undefined) delete entry.incoming; else entry.incoming = before.incoming;
+    return;
+  }
   drafts().delete(id);
 }
 
 /** How many resources have unsaved edits. */
 export const unsavedResourceCount = () => app.resourceDrafts.size;
 
-/** Save every unsaved resource (Lagre alle endringer, Ctrl+Shift+S). */
+/** Save every unsaved resource (Lagre alle endringer, Ctrl+Shift+S). @returns {Promise<boolean>} false when a draft is left (it needs a name, or the write failed) */
 export async function saveAllResources() {
   const ids = [...drafts().keys()];
   await saveBrandings(ids.filter((id) => id.startsWith('b:')));
   for (const kind of TAG_KINDS) await saveTags(kind, ids.filter((id) => tagKindOf(id) === kind));
   for (const id of ids.filter((id) => id.startsWith('o:'))) await saveOrg(id);
   renderResourcesPage();
+  return drafts().size === 0;
 }
 
 /** Throw away every unsaved resource edit (the caller has asked); a new one that was never saved goes too. */
@@ -288,10 +300,10 @@ async function deleteBrandings(ids) {
   const ask = picked.length === 1 ? t('brandDeleteConfirm', picked[0].name, users) : t('brandDeleteMany', picked.length, users);
   if (!confirm(ask)) return;
   const gone = new Set(picked.map((r) => r.id));
-  for (const id of gone) drafts().delete(id);
   const keep = app.brandings.filter((b) => !gone.has(brandKey(b)));
   const fs = app.fs;
-  if (fs) await runAction(() => writeBrandings(fs, keep));
+  if (fs && !(await runAction(() => writeBrandings(fs, keep)))) return; // a failed write: nothing is deleted
+  for (const id of gone) drafts().delete(id);
   app.brandings = keep;
   if (app.resourceSelected && gone.has(app.resourceSelected)) app.resourceSelected = null;
   renderResourcesPage();

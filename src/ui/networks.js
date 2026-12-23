@@ -95,6 +95,36 @@ export function saveNetwork(n, applyTo = [], quiet = false) {
   } else if (!quiet && before && before.authorityId !== n.authorityId) warnInvalidNetworks(carriers);
 }
 
+/** Networks typed in the editor and not applied yet. */
+export const unsavedNetworkCount = () => app.networkDrafts.size;
+
+/** Whether a network draft has what a network needs. @param {Network} d */
+export const networkDraftReady = (d) => !!(d.name.trim() && d.code.trim() && d.authorityId);
+
+/**
+ * Apply one network draft (the editor's Save): a new network goes on the lines it was made for. A draft without a name, a code or an
+ * authority stays. @param {string} id @returns {boolean} true when it was applied
+ */
+export function applyNetworkDraft(id) {
+  const d = /** @type {(Network & { applyTo?: string[], isNew?: boolean }) | undefined} */ (app.networkDrafts.get(id));
+  if (!d || !networkDraftReady(d)) return false;
+  saveNetwork({ id, name: d.name, code: d.code, authorityId: d.authorityId, colour: d.colour }, d.isNew ? d.applyTo ?? [] : []);
+  app.networkDrafts.delete(id);
+  return true;
+}
+
+/** Apply every network draft. Those that cannot be applied stay, with a message. @returns {boolean} true when none is left */
+export function saveNetworkDrafts() {
+  for (const id of [...app.networkDrafts.keys()]) applyNetworkDraft(id);
+  if (app.networkDrafts.size) showMessage(t('unsavedLeft', app.networkDrafts.size));
+  return app.networkDrafts.size === 0;
+}
+
+/** Throw away every network draft (the caller has asked). */
+export function discardNetworkDrafts() {
+  app.networkDrafts.clear();
+}
+
 /** Damaged lines are never edited: say which were left as they were. @param {{ skipped: string[] }} result */
 function reportDamaged(result) {
   if (result.skipped.length) showMessage(t('batchSkipped', result.skipped.join(', ')));

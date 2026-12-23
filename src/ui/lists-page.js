@@ -8,10 +8,8 @@ import { toggleNewMenu } from './new-menu.js';
 import { createGroupedListView } from './list-view.js';
 import { lineGroup } from './line-table.js';
 import { calendarGroup } from './calendars-page.js';
-import { unsavedCalendarCount, saveAllCalendars, discardAllCalendars } from './calendar-drafts.js';
-import { resourceGroups, unsavedResourceCount, saveAllResources, discardAllResources } from './resources-page.js';
-import { saveAllRoutes, discardLineChanges } from './route-editor.js';
-import { unsavedCodes } from './drafts.js';
+import { resourceGroups } from './resources-page.js';
+import { unsavedTotal, saveEverything, discardEverything } from './unsaved.js';
 import { allNetworks, linesOfNetwork, deleteNetwork, authorityName } from './networks.js';
 import { showInEditor } from './editor-host.js';
 import { initNetworkEditor } from './network-editor.js';
@@ -78,7 +76,6 @@ function groups() {
   ];
 }
 
-const unsavedAll = () => unsavedCodes().length + unsavedCalendarCount() + unsavedResourceCount();
 
 /** Draw the list when its tab is shown. */
 export function renderLists() {
@@ -119,9 +116,9 @@ export function initListsPage() {
     onNew: (btn) => toggleNewMenu(btn, 'below'),
     notice: () => [app.orgsError ? t('orgsUnreadable') : '', app.brandingsError ? t('brandsUnreadable') : '', app.calendarsError ? t('calsUnreadable') : ''].filter(Boolean).join(' '),
     footer: {
-      count: unsavedAll,
-      save: async () => { await saveAllRoutes(); await saveAllCalendars(); await saveAllResources(); },
-      discard: () => { discardLineChanges(); discardAllCalendars(); discardAllResources(); },
+      count: unsavedTotal,
+      save: async () => { await saveEverything(); },
+      discard: discardEverything,
     },
   });
   initNetworkEditor();
@@ -133,6 +130,6 @@ export function initListsPage() {
   document.addEventListener('keydown', (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 's' || currentPage() !== 'lists' || document.querySelector('dialog[open]')) return;
     e.preventDefault();
-    void (async () => { await saveAllRoutes(); await saveAllCalendars(); await saveAllResources(); renderLists(); })();
+    void (async () => { await saveEverything(); renderLists(); })();
   }, true);
 }

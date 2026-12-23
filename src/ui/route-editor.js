@@ -31,8 +31,7 @@ import { newNetworkDraft } from './network-editor.js';
 import { networkIsValid } from '../core/networks.js';
 import { showProjectCheck } from './project-ui.js';
 import { renderTimeline } from './timeline.js';
-import { unsavedCalendarCount, saveAllCalendars, discardAllCalendars } from './calendar-drafts.js';
-import { unsavedFareCount, saveAllFares, discardAllFares } from './fare-drafts.js';
+import { confirmLeave, unsavedTotal } from './unsaved.js';
 import { issueMessage } from './messages.js';
 import { placeMenu } from './place-menu.js';
 import { parkOpenLine, takeDraft, unsavedCodes } from './drafts.js';
@@ -170,16 +169,6 @@ function currentText() {
   return serializeERN(app.routeState, /** @type {string} */ (app.activeRoute), { delivery: { name: app.meta.name, codespace: app.meta.codespace }, orgs: orgNameList(app.orgs) });
 }
 
-/** Ask to save unsaved changes. Resolves false when the user wants to stay. */
-/** @param {string} [reason] */
-async function confirmLeave(reason) {
-  if (app.routeState) storeGrid(); // a half-typed time or name counts as a change
-  const n = unsavedCodes().length + unsavedCalendarCount() + unsavedFareCount();
-  if (!n) return true;
-  if (!confirm(t(reason === 'export' ? 'saveAllBeforeExport' : 'saveAllBeforeLeave', n))) return false;
-  return (await saveAllRoutes()) && (await saveAllCalendars()) && (await saveAllFares());
-}
-
 /**
  * Save the open line and every line with unsaved changes (navigation spec §2). Returns false when
  * any could not be saved; the message names them.
@@ -218,14 +207,8 @@ export async function saveRoutes(codes, trigger = null) {
   return !failed.length;
 }
 
-/** Throw away every unsaved change, after asking; the open line is read again from its file. */
-export function discardAllChanges() {
-  const n = unsavedCodes().length + unsavedCalendarCount() + unsavedFareCount();
-  if (!n || !confirm(t('discardAllConfirm', n))) return;
-  discardAllCalendars();
-  discardAllFares();
-  discardLineChanges();
-}
+/** Throw away every unsaved change, after asking (the shared list: lines, calendars, fares, resources and networks). */
+export { discardAllChanges } from './unsaved.js';
 
 /** Throw away the lines' unsaved changes (not calendars or resources; the caller has asked): the open line is read again. */
 export function discardLineChanges() {
@@ -701,6 +684,6 @@ export function initRouteEditor() {
   }, true);
   onBeforeViewChange(() => { commitFocusedField(); if (app.routeState) commitPending(); });
   window.addEventListener('beforeunload', (e) => {
-    if (unsavedCodes().length || unsavedCalendarCount() || unsavedFareCount() || app.resourceDrafts.size || app.networkDrafts.size) { e.preventDefault(); e.returnValue = ''; }
+    if (unsavedTotal()) { e.preventDefault(); e.returnValue = ''; }
   });
 }

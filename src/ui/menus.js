@@ -5,13 +5,10 @@ import { t } from '../i18n/strings.js';
 import { createMenuBar } from './menubar.js';
 import { hasFolderAccess } from '../project/folder-access.js';
 import { pickAndOpen, openNewDialog, openRecent, closeProject, copyProject, setOnRecentChanged, openCodespaceDialog } from './project-ui.js';
-import { newRoute, saveRoute, saveAllRoutes, discardAllChanges } from './route-editor.js';
+import { newRoute, saveRoute } from './route-editor.js';
+import { unsavedTotal, saveEverything, discardAllChanges } from './unsaved.js';
 import { grid, render as renderGrid } from './grid.js';
 import { newDraft as newCalendarDraft, saveOpenCalendar } from './calendars-page.js';
-import { unsavedCalendarCount, saveAllCalendars } from './calendar-drafts.js';
-import { unsavedFareCount, saveAllFares } from './fare-drafts.js';
-import { unsavedResourceCount, saveAllResources } from './resources-page.js';
-import { unsavedCodes } from './drafts.js';
 import { loadRecentFolders, clearRecentFolders } from './recent-folders.js';
 import { loadColourTheme, saveColourTheme, applyColourTheme, openThemeDialog } from './theme.js';
 import { showShortcuts, showUserGuide, showVersionHistory, showContact, showGitHub } from './help.js';
@@ -57,7 +54,7 @@ const MENUS = [
   { label: () => t('menuEdit'), items: () => {
     const onCalendars = currentPage() === 'edit' && app.editorKind === 'calendar';
     const canSave = onCalendars ? !!app.calendarSelected && app.calendarDrafts.has(app.calendarSelected) : !!app.activeRoute && app.dirty;
-    const unsaved = unsavedCodes().length + unsavedCalendarCount() + unsavedFareCount() + unsavedResourceCount();
+    const unsaved = unsavedTotal();
     return [
       { label: t('newLine'), disabled: !app.meta, action: () => { void newRoute().then(() => setPage('edit')); } },
       { label: t('newCalendar'), disabled: !app.meta, action: () => { newCalendarDraft(); } },
@@ -93,14 +90,6 @@ const MENUS = [
     { label: 'GitHub', action: showGitHub },
   ] },
 ];
-
-/** Lagre alle endringer: lines, calendars and resources, in that order; stops at a failed save. */
-async function saveEverything() {
-  if (await saveAllRoutes()) {
-    if ((await saveAllCalendars()) !== false && (await saveAllFares()) !== false) await saveAllResources();
-  }
-  refreshAll();
-}
 
 let keysWired = false;
 export function initMenus() {
