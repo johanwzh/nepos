@@ -225,6 +225,7 @@ export function initPowerTools() {
       return;
     }
     if (!e.altKey || e.ctrlKey || e.metaKey) return;
+    if (document.body.classList.contains('marey-on') || document.body.classList.contains('fare-on')) return; // no tools while the table is hidden (review 11)
     const x = TOOLS.find((tool) => tool.key && !tool.disabled && tool.key === e.key.toLowerCase());
     if (x) { e.preventDefault(); e.stopPropagation(); setTool(active === x.name ? '' : x.name); }
   }, true);

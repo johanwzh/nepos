@@ -4,10 +4,9 @@
 import { t } from '../i18n/strings.js';
 import { onRefresh } from './shell.js';
 import { editingLine } from './editor-host.js';
-import { grid, onGridRender } from './grid.js';
+import { grid, onGridRender, tableHidden } from './grid.js';
 import { activeTool, setTool, toolUnavailable, onToolChange } from './power-tools.js';
 import { destColumnsOpen, toggleDestColumns, onDestToggle } from './dest-columns.js';
-import { mareyOn } from './marey-view.js';
 
 const MIN_W = 252;
 const ICONS = {
@@ -49,7 +48,7 @@ export function renderDock() {
     const id = /** @type {string} */ (b.dataset.tile);
     b.classList.toggle('on', isOn(id));
     const why = id === 'dest' ? null : toolUnavailable(/** @type {any} */ (id));
-    b.disabled = id === 'dest' ? mareyOn() : why != null; // nothing to show while the visual timetable is open
+    b.disabled = tableHidden() || (id === 'dest' ? false : why != null); // nothing to change while the visual timetable or the Fares view hides the table
     const x = TILES.find((y) => y.id === id);
     b.title = why ?? x?.key ?? '';
   }

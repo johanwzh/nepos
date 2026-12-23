@@ -1845,8 +1845,11 @@ function toolBlocksKey(e) {
   return e.key.length === 1 || ['Delete', 'Backspace', 'Enter', 'F2', 'F7', 'F8'].includes(e.key);
 }
 
+/** The visual timetable or the Fares view is open: the table is hidden, and nothing may change it from the keyboard (review 11). */
+export const tableHidden = () => document.body.classList.contains('marey-on') || document.body.classList.contains('fare-on');
+
 function onKeyDown(e) {
-  if (!grid.active || !editingLine()) return;
+  if (!grid.active || !editingLine() || tableHidden()) return;
   // A floating box (note, dates, helpers) or a dialog has the keyboard
   if (document.querySelector('.float-box, dialog[open]')) return;
   if (inStopEdit) return; // the name input handles its own keys
@@ -2184,7 +2187,7 @@ function pasteStop(id) {
 
 /** Paste uses the paste event, so the browser never asks for clipboard permission. @param {ClipboardEvent} e */
 function onPaste(e) {
-  if (!grid.active || grid.readOnly || !editingLine() || inStopEdit || toolLocksCells()) return;
+  if (!grid.active || grid.readOnly || !editingLine() || tableHidden() || inStopEdit || toolLocksCells() || document.querySelector('dialog[open]')) return;
   // Only into the times and the day codes: never while the note row, the trip-number row or a box has the keyboard
   if ((inDC && inFN) || dcEdit || inTN || tnEdit || inLB || inDest || document.querySelector('.float-box')) return;
   const tag = /** @type {HTMLElement} */ (e.target)?.tagName;
@@ -2712,7 +2715,7 @@ export function initGrid() {
     document.addEventListener('keydown', onKeyDown);
     // The jog (a power tool): each notch moves the cells selected at that moment, and only those
     setJogHandler((minutes) => {
-      if (!grid.active || grid.readOnly || inDC || inTN || inStopCol) return;
+      if (!grid.active || grid.readOnly || !timeMode() || tableHidden()) return; // only marked times move: not a label, destination, day code, trip number or stop name
       const { r0, r1, c0, c1 } = selRect();
       const rows = [];
       for (let r = r0; r <= r1; r++) rows.push(r);
