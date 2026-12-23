@@ -258,7 +258,7 @@ export async function selectRoute(code) {
 
 /** @param {HTMLButtonElement | null} [trigger] */
 /** Header and footnote fields keep their text on "change" (blur); Ctrl+S and view keys commit it first. */
-function commitFocusedField() {
+export function commitFocusedField() {
   const el = document.activeElement;
   if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.dispatchEvent(new Event('change', { bubbles: true }));
 }
@@ -480,12 +480,19 @@ function renderCommentBar() {
       e.stopPropagation();
       if (e.key === 'Enter' || e.key === 'Escape') input.blur();
     });
-    input.addEventListener('blur', () => {
+    // The note is kept when the field loses focus, or when Ctrl+S asks it to commit (a "change"); the redraw that follows removes the field,
+    // which sends a blur of its own in some browsers: that one finds the work done.
+    let closed = false;
+    const keep = () => {
+      if (closed) return;
+      closed = true;
       // Single line: the comment is one ERN record.
       const value = input.value.replace(/[\r\n]+/g, ' ').trim();
       if (value !== (rs.kom || '').trim()) { rs.kom = value; markDirty(); }
       renderCommentBar();
-    });
+    };
+    input.addEventListener('blur', keep);
+    input.addEventListener('change', keep);
     el.onclick = null;
   };
 }

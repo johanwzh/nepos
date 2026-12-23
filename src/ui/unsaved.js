@@ -10,7 +10,7 @@ import { unsavedCalendarCount, saveAllCalendars, discardAllCalendars } from './c
 import { unsavedFareCount, saveAllFares, discardAllFares } from './fare-drafts.js';
 import { unsavedResourceCount, saveAllResources, discardAllResources } from './resources-page.js';
 import { unsavedNetworkCount, saveNetworkDrafts, discardNetworkDrafts } from './networks.js';
-import { saveAllRoutes, discardLineChanges, storeGrid } from './route-editor.js';
+import { saveAllRoutes, discardLineChanges, storeGrid, commitFocusedField } from './route-editor.js';
 
 /** How many things are unsaved, of every kind (the open line and parked lines count one each). */
 export function unsavedTotal() {
@@ -24,6 +24,7 @@ export function unsavedTotal() {
  * @returns {Promise<boolean>}
  */
 export async function saveEverything(trigger = null) {
+  commitFocusedField(); // a value still being typed (a price, the line's name) goes in first
   let ok = saveNetworkDrafts();
   if (!(await saveAllRoutes(trigger))) ok = false;
   if ((await saveAllCalendars()) === false) ok = false;

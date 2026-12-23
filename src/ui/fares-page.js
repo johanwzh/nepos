@@ -7,7 +7,7 @@ import { onRefresh, currentPage, setPage, refreshAll } from './shell.js';
 import { t } from '../i18n/strings.js';
 import { FARES } from './features.js';
 import { lineState, lineLabel } from './line-info.js';
-import { selectRoute, switchTableSet } from './route-editor.js';
+import { selectRoute, switchTableSet, commitFocusedField } from './route-editor.js';
 import { renderMatrix } from './fare-matrix.js';
 import { showFareView } from './fare-view.js';
 import { renderZoneSection } from './fare-zone-section.js';
@@ -446,6 +446,7 @@ export function initFaresPage() {
   document.addEventListener('keydown', (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 's' || currentPage() !== 'fares' || document.querySelector('dialog[open]')) return;
     e.preventDefault();
+    commitFocusedField(); // a price still being typed goes in first
     if (unsavedFareCount()) void saveOpen();
   }, true);
 }
