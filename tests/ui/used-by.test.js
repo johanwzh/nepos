@@ -20,6 +20,8 @@ import { sample } from '../fixtures/sample-project.js';
 import { projectCopy } from '../fixtures/orgs.js';
 import { newProduct, defaultCategories } from '../../src/core/fares.js';
 import { saveNetwork, deleteNetwork } from '../../src/ui/networks.js';
+import { useFromState, useFromText } from '../../src/ui/line-use.js';
+import { serializeERN } from '../../src/core/ern/serialize.js';
 
 /** @type {any} */ let fs;
 const settle = async () => { for (let i = 0; i < 6; i++) await flush(); };
@@ -61,6 +63,21 @@ describe('Used by looks at the lines as they are now', () => {
   });
   it('a vehicle that is part of a compound train counts as used by it', () => {
     expect(/** @type {any} */ (allResources().find((r) => r.name === 'Tog 1'))?.compounds).toEqual(['Dobbelt']);
+  });
+});
+
+describe('reading the use of a line from its state agrees with reading its saved text (review of A)', () => {
+  it('organisations, brand, set operator, labels and vehicles are the same either way', () => {
+    const rs = parseERN(sample.routes[1].text);
+    rs.brandingId = 'TST:Branding:1';
+    const g = Object.values(rs.grids)[0]; g.labelRow = true; g.cols[0].label = 'Rush'; g.vehicleRow = true; g.cols[0].vehicle = 'Tog 1';
+    rs.tableSets[0].operator = 'TST:Operator:9';
+    const text = serializeERN(rs, '20', { delivery: { name: 'X', codespace: 'TST' }, orgs: [] });
+    const a = useFromState(rs), b = useFromText(text);
+    expect([...a.ids].sort()).toEqual([...b.ids].sort());
+    expect([...a.labels]).toEqual([...b.labels]); expect([...a.labels]).toEqual(['Rush']);
+    expect([...a.vehicles]).toEqual([...b.vehicles]); expect([...a.vehicles]).toEqual(['Tog 1']);
+    expect(a.ids.has('TST:Branding:1')).toBe(true); expect(a.ids.has('TST:Operator:9')).toBe(true);
   });
 });
 

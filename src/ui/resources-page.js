@@ -22,7 +22,7 @@ import { modeLabel } from '../i18n/modes.js';
 import { getLang } from '../i18n/strings.js';
 import { refreshRegister } from './org-register.js';
 import { tableSetOperatorIds } from '../core/set-own.js';
-import { liveRouteTexts } from './line-text.js';
+import { liveLineUse } from './line-use.js';
 
 /**
  * @typedef {import('../project/brandings-store.js').Branding} Branding
@@ -69,10 +69,7 @@ function tagUsage(kind) {
   /** @type {Map<string, string[]>} */
   const count = new Map();
   const flag = TAGS[kind].flag;
-  for (const r of liveRouteTexts()) {
-    const names = new Set([...r.text.matchAll(/^[ \t]*#TTC;[^;\r\n]*;[^;\r\n]*;[^;\r\n]*;([^;\r\n]*);(\d+)\s*$/gm)].filter((m) => Number(m[2]) === flag).map((m) => m[1]));
-    for (const n of names) count.set(n, [...(count.get(n) ?? []), r.code]);
-  }
+  for (const r of liveLineUse()) for (const n of flag === 256 ? r.labels : r.vehicles) count.set(n, [...(count.get(n) ?? []), r.code]);
   return count;
 }
 
@@ -81,10 +78,7 @@ function tagUsage(kind) {
 function usage() {
   /** @type {Map<string, string[]>} */
   const count = new Map();
-  for (const r of liveRouteTexts()) {
-    const ids = new Set([...[...r.text.matchAll(/^[ \t]*#(?:SEK|MRK|BRA);([^;\r\n]*)/gm)].map((m) => m[1].trim()), ...tableSetOperatorIds(r.text)]);
-    for (const id of ids) count.set(id, [...(count.get(id) ?? []), r.code]);
-  }
+  for (const r of liveLineUse()) for (const id of r.ids) count.set(id, [...(count.get(id) ?? []), r.code]);
   return count;
 }
 
