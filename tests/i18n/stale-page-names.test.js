@@ -114,7 +114,7 @@ describe('texts that point at things by name (review 54, E-26 / G-11)', () => {
 // Review 68 (G-9): the handbook for outside builders and the release checklist name the pages as they are today.
 describe('the builders\' handbook and the release checklist name no page that is gone', () => {
   const FILES = ['.claude/skills/nepos-dev/conventions.md', '.claude/skills/nepos-dev/architecture.md', '.claude/skills/nepos-dev/SKILL.md', '.claude/skills/nepos-dev/pr-checklist.md', 'docs/RELEASING.md'];
-  const gone = /\bEdit timetable\b|\bManage lines\b|\*\*Calendars\*\*, \*\*Resources\*\*|`lines`, `calendars`, `assets`|Update outdated\s+files|\bResources page\b|\bCalendars page\b|\bLines page\b/;
+  const gone = /\bEdit timetable\b|\bManage lines\b|\*\*Calendars\*\*, \*\*Resources\*\*|`lines`, `calendars`, `assets`|Update outdated\s+files|\bResources page\b|\bCalendars page\b|\bLines page\b|npm run baseline/;
   for (const file of FILES) {
     it(file, () => {
       const text = readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');

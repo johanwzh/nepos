@@ -786,7 +786,6 @@ table#tbl { border-collapse: collapse; table-layout: fixed; }
 
 /* Results */
 
-@keyframes jpspin { to { transform: rotate(360deg); } }
 
 /* Trip block */
 

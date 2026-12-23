@@ -77,6 +77,5 @@ Run `npm test` in full, check that only the files the work needs have changed, c
 - Don't read, edit or commit anything in `private/`, any `.env`, or real timetable or personal data.
 - Don't change files the work doesn't need, and don't change the normal export's output.
 - Don't edit an existing folder under `tests/fixtures/projects/`.
-- Don't run `npm run baseline`: a one-off maintainer tool that needs files from Nepos 1.x that are not in the repo.
 - Don't edit ERN files through a shell heredoc (Windows-1252, CRLF line ends).
 - Don't add or reorder the main tabs without agreeing it first.
