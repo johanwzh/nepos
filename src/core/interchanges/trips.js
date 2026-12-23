@@ -49,7 +49,7 @@ export function lineTrips(rs, { calendars, memo }) {
         out.push({ uid: col.uid ?? '', set: setKeyOf(set), setId: per.setId, block, main: v.main, days: v.days,
           calls: v.calls.map((c) => {
             const dep = cellToMins(c.depCell);
-            return { ri: c.ri, stopId: c.stopId, arr: cellToMins(c.arrCell) ?? dep, dep, board: c.depCell?.suffix !== 'a', alight: c.depCell?.suffix !== 'p' };
+            return { ri: c.ri, stopId: c.stopId, arr: cellToMins(c.arrCell) ?? dep, dep, board: ![c.arrCell, c.depCell].some((/** @type {any} */ x) => x?.suffix === 'a'), alight: ![c.arrCell, c.depCell].some((/** @type {any} */ x) => x?.suffix === 'p') };
           }) });
       }
     }

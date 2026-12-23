@@ -75,7 +75,7 @@ exports[`today's export, fixed > sample: the same files, names and bytes 1`] = `
   {
     "bytes": 89358,
     "name": "TST-Line-10.xml",
-    "sha256": "854a6e01fe7cd21460b8e064364f20b1677e5dad5134c21225cc55635e37ce12",
+    "sha256": "5c2cb66fb1be6d8eaef8b0fc3a7b6885faeae2985f05fe517e112af893ee35fe",
   },
   {
     "bytes": 41545,

@@ -249,9 +249,14 @@ function checkRoute(code, rs, { orgs, copy, brandings, calendars, quayInfo, add,
         // point without boarding or alighting"; user 2026-10-27)
         const calls = journeyStops(grid, col);
         if (calls.length >= 2 && col.parentCi == null) { // a block's trips: said once, on the first trip
-          if (calls[0].depCell.suffix === 'a') addIssue('error', 'stop-no-use', { ...r, where: { ...at, row: calls[0].ri } });
-          const last = calls[calls.length - 1];
-          if ((last.arrCell ?? last.depCell).suffix === 'p' || last.depCell.suffix === 'p') addIssue('error', 'stop-no-use', { ...r, where: { ...at, row: last.ri } });
+          // an a or p on either time of a stop counts (a waiting stop has two; review 29): and a stop in the middle with an a on one time and a p on
+          // the other has nobody on or off either
+          const mark = (/** @type {any} */ c, /** @type {string} */ m) => [c.arrCell, c.depCell].some((/** @type {any} */ x) => x?.suffix === m);
+          calls.forEach((c, i) => {
+            const noOn = i === calls.length - 1 || mark(c, 'a'), noOff = i === 0 || mark(c, 'p');
+            const bad = i === 0 ? mark(c, 'a') : i === calls.length - 1 ? mark(c, 'p') : mark(c, 'a') && mark(c, 'p');
+            if (bad && noOn && noOff) addIssue('error', 'stop-no-use', { ...r, where: { ...at, row: c.ri } });
+          });
         }
         // A guarantee says little without how long the trip waits (user 2026-10-24; Antu INTERCHANGE_2/3)
         if (col.cells.some((/** @type {any} */ c) => c?.interchange?.type === 'guaranteed' && !c.interchange.maxWait)) addIssue('warning', 'ix-no-wait' /* none, or 0 minutes (user 2026-10-26) */, { ...r, where: at });

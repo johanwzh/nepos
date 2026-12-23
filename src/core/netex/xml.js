@@ -5,7 +5,21 @@ import { VERSION } from '../../version.js';
 export const NETEX_PROFILE = '1.16:NO-NeTEx-networktimetable:1.6';
 
 // ─── XML / NeTEx helpers ──────────────────────────────────────────────────────
-export function xe(s)  { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+// Characters XML cannot hold (the C0 controls but tab, line feed and carriage return, and U+FFFE/U+FFFF) are left out (review 31): one in a note
+// or a name made the whole file unreadable.
+const NOT_XML = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g;
+export function xe(s)  { return (s||'').replace(NOT_XML,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+/**
+ * A cell's time for a passing time: HH:MM:00 with the hour at 00–23 (xs:time has no 24:10), and the day offset it means. A time typed as
+ * 24:10 or 25:10 is 00:10 and 01:10 on the next day (review 26); the ERN file keeps what was typed.
+ * @param {string | undefined} t HHMM @param {number} [dayOffset] @returns {{ time: string, offset: number }}
+ */
+export function passingTime(t, dayOffset = 0) {
+  if (!t || t.length !== 4) return { time: '00:00:00', offset: dayOffset };
+  const h = Number(t.slice(0, 2));
+  const over = h >= 24 ? Math.floor(h / 24) : 0;
+  return { time: `${String(h - over * 24).padStart(2, '0')}:${t.slice(2, 4)}:00`, offset: dayOffset + over };
+}
 export function hhmm2t(t)  { return (!t||t.length!==4)?'00:00:00':`${t.slice(0,2)}:${t.slice(2,4)}:00`; }
 export function yyyymmdd2d(d) { return (!d||d.length!==8)?'':`${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6,8)}`; }
 export function yyyymmdd2ts(d) { const x=yyyymmdd2d(d); return x?`${x}T00:00:00`:''; }

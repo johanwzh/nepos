@@ -1,5 +1,5 @@
 // Line timetable file generator, ported from Nepos 1.5.7 (nepos.html lines 6223–6483).
-import { xe, hhmm2t, ernModeNeTEx, pubDelivery, compositeFrame } from './xml.js';
+import { xe, passingTime, ernModeNeTEx, pubDelivery, compositeFrame } from './xml.js';
 import { authorityNetworkLocalId } from '../orgs.js';
 import { stopLocalId } from '../quays.js';
 import { tripVariants, sjIdFor, variantSjIdOf } from './journeys.js';
@@ -113,8 +113,9 @@ export function genLineXml(routeCode, rs, data, { timestamp } = {}) {
                     if (calls.length < 2) continue;
                     const jpStopList = calls.map(({ stopId, name, arrCell, depCell }) => ({
                         stopId, name, arrCell, depCell,
-                        forBoarding:  depCell.suffix !== 'a',
-                        forAlighting: depCell.suffix !== 'p',
+                        // an a or p on either time of the stop counts (a waiting stop has two; review 29)
+                        forBoarding:  ![arrCell, depCell].some((c) => c?.suffix === 'a'),
+                        forAlighting: ![arrCell, depCell].some((c) => c?.suffix === 'p'),
                         requestStop:  !!(depCell.req || arrCell?.req), // a waiting stop: either of its times
                         booking:      depCell.booking ?? arrCell?.booking ?? null,
                     }));
@@ -160,8 +161,9 @@ export function genLineXml(routeCode, rs, data, { timestamp } = {}) {
                         // a waiting stop in between has both
                         const last = idx === stopList.length - 1;
                         const arr = last ? (s.arrCell ?? s.depCell) : idx === 0 ? null : s.arrCell;
-                        const arrTime = arr ? `\n            <ArrivalTime>${hhmm2t(arr.time)}</ArrivalTime>${arr.dayOffset?`\n            <ArrivalDayOffset>${arr.dayOffset}</ArrivalDayOffset>`:''}` : '';
-                        const depTime = last ? '' : `\n            <DepartureTime>${hhmm2t(s.depCell.time)}</DepartureTime>${s.depCell.dayOffset?`\n            <DepartureDayOffset>${s.depCell.dayOffset}</DepartureDayOffset>`:''}`;
+                        const pa = arr ? passingTime(arr.time, arr.dayOffset) : null, pd = last ? null : passingTime(s.depCell.time, s.depCell.dayOffset); // 24:10 is 00:10 on the next day (review 26)
+                        const arrTime = pa ? `\n            <ArrivalTime>${pa.time}</ArrivalTime>${pa.offset?`\n            <ArrivalDayOffset>${pa.offset}</ArrivalDayOffset>`:''}` : '';
+                        const depTime = pd ? `\n            <DepartureTime>${pd.time}</DepartureTime>${pd.offset?`\n            <DepartureDayOffset>${pd.offset}</DepartureDayOffset>`:''}` : '';
                         ptXml += `
           <TimetabledPassingTime id="${cs}:TimetabledPassingTime:${sjId.split(':').pop()}-${idx+1}" version="1">
             <StopPointInJourneyPatternRef ref="${spijpId}" version="1"/>${arrTime}${depTime}
@@ -173,7 +175,8 @@ export function genLineXml(routeCode, rs, data, { timestamp } = {}) {
                     if (col.note?.trim()) assign(ttAssigns, col.note.trim(), sjId);
                     stopList.forEach((/** @type {any} */ s, /** @type {number} */ idx) => {
                         const tpt = `${cs}:TimetabledPassingTime:${sjId.split(':').pop()}-${idx+1}`;
-                        for (const c of [s.arrCell, s.depCell]) if (c?.note?.trim()) assign(ttAssigns, c.note.trim(), tpt);
+                        // the same note on both times of a waiting stop is one assignment (review 32)
+                        for (const text of new Set([s.arrCell, s.depCell].map((c) => c?.note?.trim()).filter(Boolean))) assign(ttAssigns, /** @type {string} */ (text), tpt);
                     });
                     // The trip number (the grid's trip-number row) is the ServiceJourney's PrivateCode, for every mode. No TrainNumber for rail
                     // (user 2026-12-22): Entur's filter removes them and leaves an empty trainNumbers, which fails the validation (ashur issue 165)

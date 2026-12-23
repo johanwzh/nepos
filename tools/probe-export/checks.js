@@ -56,6 +56,8 @@ export function xmlProblem(xml) {
   if (/<|&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/.test(xml.slice(last))) return 'the file ends inside a tag or text';
   return open.length ? `<${open[open.length - 1]}> is never closed` : null;
 }
+/** What the export leaves out of a text (src/core/netex/xml.js xe). */
+const NOT_XML = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g;
 /** A time of day as xs:time wants it (hours 00–23). @param {string} t */
 const legalTime = (t) => /^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(t);
 
@@ -247,14 +249,14 @@ export function expectedTrips({ codespace: cs, routes, calendars, orgs, orgMode 
               // a destination (even the same text again) that starts between the call before and this one
               const dest = i === 0 ? destAt(c.ri) : !last && segs.some((g) => g.row > v.calls[i - 1].ri && g.row <= c.ri) ? destAt(c.ri) : null;
               return { stopId: c.stopId, arr: cellMins(last ? (c.arrCell ?? c.depCell) : i === 0 ? null : c.arrCell), dep: last ? null : cellMins(c.depCell),
-                notes: both.map((x) => x?.note?.trim()).filter(Boolean),
+                notes: [...new Set(both.map((x) => x?.note?.trim().replace(NOT_XML, '')).filter(Boolean))],
                 // Nobody gets off at the first stop nor on at the last; an "a" (alighting only) or "p" (boarding only) on either time of the stop counts
                 board: !last && !both.some((x) => x?.suffix === 'a'), alight: i > 0 && !both.some((x) => x?.suffix === 'p'),
                 req: both.some((x) => !!x?.req), dd: dest ? dest.text : null, booked: !!both.find((x) => x?.booking)?.booking };
             });
             const label = `${rs.publicCode || code} ${set.name ?? ''} ${col.dayCode} ${fmt(calls[0].dep)}${col.parentCi != null ? ' (interval)' : ''}`;
             const cancelled = cancelledDays(col);
-            trips.set(id, { route: code, label, own, calls, note: col.note?.trim() ?? '', tripNo: col.tripNo ?? '', booked: !!(col.booking ?? rs.booking), cancelled: v.days.filter((d) => cancelled.has(d)).map(isoDate), days: v.days.map(isoDate) });
+            trips.set(id, { route: code, label, own, calls, note: col.note?.trim().replace(NOT_XML, '') ?? '', tripNo: col.tripNo ?? '', booked: !!(col.booking ?? rs.booking), cancelled: v.days.filter((d) => cancelled.has(d)).map(isoDate), days: v.days.map(isoDate) });
             if (col.uid) uids.set(col.uid, [...(uids.get(col.uid) ?? []), { id, label, calls: v.calls.map((/** @type {any} */ c) => ({ ri: c.ri, stopId: c.stopId })), days: new Set(v.days) }]);
             // Interchanges, on the same conditions as the export (line.js)
             for (let ri = 0; ri < grid.stops.length; ri++) {
