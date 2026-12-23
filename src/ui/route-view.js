@@ -67,6 +67,8 @@ let tasks = 0;
 /** What a busy view is waiting for: the map data downloaded so far ('' while it routes). */
 let progress = '';
 let error = '';
+/** The last write of the links file failed: what was kept in this view is not in the file (review F-16). */
+let unsaved = false;
 let fitFor = '';
 /** The pattern's turn marks and arrows, computed again only when its geometry changes (backlog 164). @type {{ key: string, turns: import('../routing/route-marks.js').TurnMark[], arrows: import('../routing/route-marks.js').ArrowPoint[] }} */
 let marks = { key: '', turns: [], arrows: [] };
@@ -203,7 +205,10 @@ let writing = Promise.resolve();
 async function write(s, data) {
   const fs = app.fs, c = code;
   if (!fs || session !== s) return;
-  const w = runAction(() => writeLineLinks(fs, c, data)).then((ok) => { if (ok) app.lineLinks = new Map(app.lineLinks).set(c, data); });
+  const w = runAction(() => writeLineLinks(fs, c, data)).then((ok) => {
+    if (ok) app.lineLinks = new Map(app.lineLinks).set(c, data);
+    if (session === s) unsaved = !ok; // a failed write stays marked until a write goes through
+  });
   writing = w.catch(() => {});
   await w;
 }
@@ -227,7 +232,7 @@ function selectLeg(key) { selLeg = key; selWp = null; render(); }
 /** @param {number} id */
 function selectSet(id) {
   if (id === setId) return;
-  if (session?.pending().length && !confirm(t('rvSwitch'))) return;
+  if ((unsaved && !confirm(t('rvLeaveUnsaved'))) || (!unsaved && session?.pending().length && !confirm(t('rvSwitch')))) return;
   start(id);
 }
 
@@ -547,7 +552,8 @@ function render() {
   /** @type {HTMLElement} */ (root.querySelector('.rv-sets')).innerHTML = sets;
   fillViewSwitch(/** @type {HTMLElement} */ (root.querySelector('.vs-host')));
   /** @type {HTMLElement} */ (root.querySelector('.rv-stops')).innerHTML = stopList();
-  /** @type {HTMLElement} */ (root.querySelector('.rv-info')).innerHTML = info() + (error ? `<div class="rv-error">${esc(error)}</div>` : '');
+  /** @type {HTMLElement} */ (root.querySelector('.rv-info')).innerHTML = info() + (error ? `<div class="rv-error">${esc(error)}</div>` : '')
+    + (unsaved ? `<div class="rv-error rv-unsaved">${esc(t('rvNotSaved'))} <button class="rv-resave">${esc(t('rvSaveAgain'))}</button></div>` : '');
   /** @type {HTMLElement} */ (root.querySelector('.rv-go')).innerHTML = goBar();
   /** @type {HTMLElement} */ (root.querySelector('.rv-strip')).innerHTML = states().map(thumb).join('');
   drawMap();
@@ -579,6 +585,7 @@ function build() {
     else if (el.closest('.rv-unused')) {
       if (confirm(t('rvRemoveUnusedQ', unused()))) enqueue(async (s) => write(s, s.removeUnused()));
     }
+    else if (el.closest('.rv-resave')) enqueue(async (s) => write(s, s.file()));
     else if (el.closest('.rv-set')) selectSet(Number(/** @type {HTMLElement} */ (el.closest('.rv-set')).dataset.set));
     else if (el.closest('.rv-thumb')) selectPattern(/** @type {HTMLElement} */ (el.closest('.rv-thumb')).dataset.id ?? null);
     else if (el.closest('.rv-gap[data-key]')) selectLeg(/** @type {HTMLElement} */ (el.closest('.rv-gap')).dataset.key ?? null);
@@ -600,7 +607,7 @@ async function start(id) {
   await writing;
   if (n !== starts || !isOpen) return;
   setId = id;
-  selPattern = null; selLeg = null; selWp = null; error = ''; busy = false; tasks = 0; fitFor = '';
+  selPattern = null; selLeg = null; selWp = null; error = ''; unsaved = false; busy = false; tasks = 0; fitFor = '';
   marks = { key: '', turns: [], arrows: [] };
   queue = Promise.resolve();
   session = makeSession({ code, rs, setId, onProgress: (done, total) => { progress = done < total ? t('rvFetching', done, total) : t('rvRoutingNow'); render(); } });
@@ -636,6 +643,7 @@ function open() {
 
 function close() {
   isOpen = false;
+  unsaved = false;
   session?.close();
   session = null;
   document.body.classList.remove('route-on');
@@ -657,7 +665,7 @@ export function initRouteView({ createSession } = {}) {
   makeSession = createSession ?? defaultSession;
   if (isOpen) close();
   // Leaving with a proposal, or while it routes or saves, asks first
-  setLeaveGuard('route', () => !session || (!busy && !session.pending().length) || confirm(t('rvLeave')));
+  setLeaveGuard('route', () => !session || (!busy && !unsaved && !session.pending().length) || confirm(t(unsaved ? 'rvLeaveUnsaved' : 'rvLeave')));
   setToolEsc('route', stepBack);
   const available = () => setToolAvailable('route', isRoutedLine(app.routeState), t('ptRouteNoRoad'));
   available();

@@ -738,3 +738,50 @@ describe('review fixes for the new workflow (2026-12-21)', () => {
     expect(btn('.rv-x')).toBeNull();
   });
 });
+
+describe('a routing that could not be saved (review F-16, backlog 153)', () => {
+  /** The links file refuses to be written while `state.failing` is true. */
+  const failWrites = () => {
+    const state = { failing: true };
+    const write = fs.writeBytes;
+    fs.writeBytes = async (/** @type {string} */ p, /** @type {Uint8Array} */ b) => { if (state.failing && p.includes('data/links/')) throw new Error('disk full'); return write(p, b); };
+    return state;
+  };
+  /** Route pattern A and keep it. */
+  const keepA = async () => {
+    thumbs()[0].click(); await settle();
+    /** @type {HTMLButtonElement} */ (btn('.rv-route')).click(); await settle();
+    /** @type {HTMLButtonElement} */ (btn('.rv-accept')).click(); await settle();
+  };
+
+  it('says so, asks before leaving, and Save again writes it', async () => {
+    const w = failWrites();
+    await open(); await keepA();
+    expect(q('.rv-unsaved')?.textContent).toContain('ikke lagret');
+    window.confirm = vi.fn(() => false);
+    setTool(''); await settle();
+    expect(window.confirm).toHaveBeenLastCalledWith('Rutingen ble ikke lagret. Gå ut uten å lagre den?');
+    expect(activeTool()).toBe('route');
+    w.failing = false;
+    /** @type {HTMLButtonElement} */ (btn('.rv-resave')).click(); await settle();
+    expect(q('.rv-unsaved')).toBeNull();
+    expect(JSON.parse(await readText(fs, 'data/links/50.json')).links[K1].distanceM).toBe(1500);
+    window.confirm = vi.fn(() => true);
+    setTool(''); await settle();
+    expect(window.confirm).not.toHaveBeenCalled();
+  });
+  it('a saved routing is not marked, and leaving asks nothing', async () => {
+    await open(); await keepA();
+    expect(q('.rv-unsaved')).toBeNull();
+    setTool(''); await settle();
+    expect(window.confirm).not.toHaveBeenCalled();
+  });
+  it('"yes" to leaving anyway leaves, and the next opening starts clean', async () => {
+    failWrites();
+    await open(); await keepA();
+    setTool(''); await settle();
+    expect(activeTool()).toBe('');
+    await open();
+    expect(q('.rv-unsaved')).toBeNull();
+  });
+});
