@@ -7,7 +7,8 @@
 import { parseERN } from '../../src/core/ern/parse.js';
 import { UUID_PATTERN } from '../../src/core/ern/serialize.js';
 import { expandRoute } from '../../src/core/blocks.js';
-import { unionDays, tripDays, isoDate } from '../../src/core/calendars.js';
+import { unionDays, tripDays, isoDate, cancelledDays } from '../../src/core/calendars.js';
+import { destSegments } from '../../src/core/destinations.js';
 import { tripVariants } from '../../src/core/netex/journeys.js';
 import { uuid5 } from '../../src/core/uuid5.js';
 import { haversineM } from '../../src/routing/geometry.js';
@@ -31,6 +32,32 @@ const refOf = (block, tag) => new RegExp(`<${tag} ref="([^"]+)"`).exec(block)?.[
 const submodeOf = (block) => /<TransportSubmode>\s*<\w+>([^<]*)<\//.exec(block)?.[1];
 /** @param {string} xml @param {string} tag */
 const blocks = (xml, tag) => [...xml.matchAll(new RegExp(`<${tag} [^>]*?id="([^"]+)"[^>]*>([\\s\\S]*?)</${tag}>`, 'g'))].map((m) => ({ id: m[1], body: m[2] }));
+
+/**
+ * What is wrong with the XML as a text, or null: a tag that is not closed or closed in the wrong order, a text that is cut off, a
+ * character XML cannot hold (the control characters), a bare &. Not a schema check, only that it is XML at all.
+ * @param {string} xml
+ */
+export function xmlProblem(xml) {
+  const bad = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.exec(xml);
+  if (bad) return `a control character (code ${bad[0].charCodeAt(0)}) that XML cannot hold, near "${xml.slice(Math.max(0, bad.index - 25), bad.index).replace(/\s+/g, ' ')}"`;
+  /** @type {string[]} */
+  const open = [];
+  const tag = /<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!\[CDATA\[[\s\S]*?\]\]>|<(\/?)([A-Za-z_][\w:.-]*)((?:[^<>"']|"[^"]*"|'[^']*')*?)(\/?)>/g;
+  let last = 0, m;
+  while ((m = tag.exec(xml))) {
+    const between = xml.slice(last, m.index);
+    if (/<|&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/.test(between)) return `a stray "<" or "&" in the text before position ${m.index}`;
+    last = tag.lastIndex;
+    if (m[2] === undefined) continue; // a comment, declaration or CDATA
+    if (m[1]) { const top = open.pop(); if (top !== m[2]) return `</${m[2]}> where ${top ? `</${top}>` : 'nothing'} was expected (position ${m.index})`; }
+    else if (!m[4]) open.push(m[2]);
+  }
+  if (/<|&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/.test(xml.slice(last))) return 'the file ends inside a tag or text';
+  return open.length ? `<${open[open.length - 1]}> is never closed` : null;
+}
+/** A time of day as xs:time wants it (hours 00–23). @param {string} t */
+const legalTime = (t) => /^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(t);
 
 /** Minutes from day 0. @param {string | undefined} time HH:MM:SS @param {string | undefined} off */
 const xmlMins = (time, off) => (time === undefined ? null : Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) + 1440 * Number(off || 0));
@@ -61,6 +88,16 @@ export function readExport(files, skip = new Set()) {
     }
   }
   const refs = [...all.matchAll(/\bref="([^"]+)"/g)].map((m) => m[1]);
+  /** What is wrong with the XML itself, per file (not well-formed, containers with nothing in them, a Line without a name) @type {string[]} */
+  const xmlErrors = [];
+  for (const [name, xml] of files) {
+    const bad = xmlProblem(xml);
+    if (bad) { xmlErrors.push(`${name}: not well-formed XML — ${bad}`); continue; }
+    // NeTEx's containers (a lower-case name: passingTimes, pointsInSequence…) with nothing in them are not valid
+    for (const m of new Set([...xml.matchAll(/<([a-z][A-Za-z]*)>\s*<\/\1>/g)].map((x) => x[1]))) xmlErrors.push(`${name}: <${m}> has nothing in it`);
+    // a Line has a name (the others are optional in NeTEx, and another operator's dataset need not give them)
+    if (!skip.has(name)) for (const b of blocks(xml, 'Line')) if (!val(b.body, 'Name')?.trim()) xmlErrors.push(`${name}: Line ${b.id} has no Name`);
+  }
   /** @type {Map<string, string>} ScheduledStopPoint → Quay */
   const quayOf = new Map();
   for (const { body } of blocks(all, 'PassengerStopAssignment')) quayOf.set(/** @type {string} */ (refOf(body, 'ScheduledStopPointRef')), /** @type {string} */ (refOf(body, 'QuayRef')));
@@ -70,6 +107,12 @@ export function readExport(files, skip = new Set()) {
   const spOf = new Map();
   /** StopPointInJourneyPatterns where nobody may get off, or on (ForAlighting / ForBoarding false) @type {Set<string>} */
   const noAlight = new Set(), noBoard = new Set();
+  /** StopPointInJourneyPatterns that are request stops, or hold a booking; and the destination (its FrontText) that starts at one @type {Set<string>} */
+  const requestAt = new Set(), bookingAt = new Set();
+  /** @type {Map<string, string>} */
+  const ddAt = new Map();
+  /** @type {Map<string, string>} DestinationDisplay → FrontText */
+  const ddText = new Map(blocks(all, 'DestinationDisplay').map(({ id, body }) => [id, val(body, 'FrontText') ?? '']));
   for (const { id, body } of blocks(all, 'JourneyPattern')) {
     const pts = blocks(body, 'StopPointInJourneyPattern');
     jpPoints.set(id, pts.map((p) => p.id));
@@ -77,6 +120,10 @@ export function readExport(files, skip = new Set()) {
       spOf.set(p.id, /** @type {string} */ (refOf(p.body, 'ScheduledStopPointRef')));
       if (val(p.body, 'ForAlighting') === 'false') noAlight.add(p.id);
       if (val(p.body, 'ForBoarding') === 'false') noBoard.add(p.id);
+      if (val(p.body, 'RequestStop') === 'true') requestAt.add(p.id);
+      if (/<BookingArrangements>/.test(p.body)) bookingAt.add(p.id);
+      const dd = refOf(p.body, 'DestinationDisplayRef');
+      if (dd) ddAt.set(p.id, ddText.get(dd) ?? `(${dd} is not a DestinationDisplay)`);
     }
   }
   /** @type {Map<string, string>} Notice → text */
@@ -94,19 +141,24 @@ export function readExport(files, skip = new Set()) {
     const line = blocks(xml, 'Line')[0];
     if (line) lineOf.set(file, { mode: val(line.body, 'TransportMode') ?? '', sub: submodeOf(line.body) ?? '' });
   }
-  /** @type {Map<string, { file: string, jp: string, mode: string, submode: string, operator: string, pts: { id: string, sp: string, arr: number | null, dep: number | null, seconds: boolean }[] }>} */
+  /** @type {string[]} a time that is not a time of day (24:10, 08:60) */
+  const badTimes = [];
+  /** @type {Map<string, { file: string, jp: string, mode: string, submode: string, operator: string, priv: string, booked: boolean, pts: { id: string, sp: string, arr: number | null, dep: number | null, seconds: boolean }[] }>} */
   const sjs = new Map();
   for (const [file, xml] of files) for (const { id, body } of skip.has(file) ? [] : blocks(xml, 'ServiceJourney')) {
     const pts = blocks(body, 'TimetabledPassingTime').map((p) => {
       const at = val(p.body, 'ArrivalTime'), dt = val(p.body, 'DepartureTime');
+      for (const [tag, v] of /** @type {const} */ ([['ArrivalTime', at], ['DepartureTime', dt]])) if (v !== undefined && !legalTime(v)) badTimes.push(`${p.id}: ${tag} ${v} is not a time (hours 00–23, minutes and seconds 00–59)`);
       return { id: p.id, sp: /** @type {string} */ (refOf(p.body, 'StopPointInJourneyPatternRef')), arr: xmlMins(at, val(p.body, 'ArrivalDayOffset')), dep: xmlMins(dt, val(p.body, 'DepartureDayOffset')), seconds: [at, dt].some((x) => x && !x.endsWith(':00')) };
     });
     // the trip's own mode, submode and operator (a table set's own; none when it has the line's)
     const own = body.replace(/<passingTimes>[\s\S]*<\/passingTimes>/, '');
-    sjs.set(id, { file, jp: /** @type {string} */ (refOf(body, 'JourneyPatternRef')), mode: val(own, 'TransportMode') ?? '', submode: submodeOf(own) ?? '', operator: refOf(own, 'OperatorRef') ?? '', pts });
+    sjs.set(id, { file, jp: /** @type {string} */ (refOf(body, 'JourneyPatternRef')), mode: val(own, 'TransportMode') ?? '', submode: submodeOf(own) ?? '', operator: refOf(own, 'OperatorRef') ?? '', priv: val(own, 'PrivateCode') ?? '', booked: /<FlexibleServiceProperties[ >]/.test(own), pts });
   }
   /** @type {Map<string, string[]>} ServiceJourney → its days (YYYY-MM-DD) */
   const daysOf = new Map();
+  /** @type {Map<string, string[]>} ServiceJourney → the days it is cancelled (ServiceAlteration cancellation) */
+  const cancelledOf = new Map();
   /** @type {string[]} */
   const dsjDuplicates = [];
   for (const { body } of blocks(mine, 'DatedServiceJourney')) {
@@ -114,6 +166,7 @@ export function readExport(files, skip = new Set()) {
     const list = daysOf.get(sj) ?? [];
     if (list.includes(day)) dsjDuplicates.push(`${sj} ${day}`);
     list.push(day); daysOf.set(sj, list);
+    if (val(body, 'ServiceAlteration') === 'cancellation') cancelledOf.set(sj, [...(cancelledOf.get(sj) ?? []), day]);
   }
   // Routed links (2.6): each ServiceLink's length, ends and shape; each JourneyPattern's links in order
   const links = blocks(mine, 'ServiceLink').map(({ id, body }) => {
@@ -130,8 +183,9 @@ export function readExport(files, skip = new Set()) {
     if (refs.length) jpLinks.set(id, refs);
   }
   const interchanges = blocks(mine, 'ServiceJourneyInterchange').map(({ id, body }) => ({ id, from: refOf(body, 'FromJourneyRef'), to: refOf(body, 'ToJourneyRef'), fromPt: refOf(body, 'FromPointRef'), toPt: refOf(body, 'ToPointRef'),
-    fromVisit: Number(val(body, 'FromVisitNumber') ?? 1), toVisit: Number(val(body, 'ToVisitNumber') ?? 1) }));
-  return { ids, duplicates, refs, quayOf, jpPoints, spOf, noAlight, noBoard, notesOn, sjs, lineOf, daysOf, dsjDuplicates, interchanges, links, jpLinks };
+    fromVisit: Number(val(body, 'FromVisitNumber') ?? 1), toVisit: Number(val(body, 'ToVisitNumber') ?? 1),
+    guaranteed: val(body, 'Guaranteed') === 'true', staySeated: val(body, 'StaySeated') === 'true', maxWait: /^PT(\d+)M$/.exec(val(body, 'MaximumWaitTime') ?? '')?.[1] ?? null }));
+  return { ids, duplicates, refs, quayOf, jpPoints, spOf, noAlight, noBoard, requestAt, bookingAt, ddAt, notesOn, sjs, lineOf, daysOf, cancelledOf, dsjDuplicates, interchanges, links, jpLinks, xmlErrors, badTimes };
 }
 
 /**
@@ -141,7 +195,7 @@ export function readExport(files, skip = new Set()) {
  *   to be an operator of the export
  */
 export function expectedTrips({ codespace: cs, routes, calendars, orgs, orgMode = 'codespace' }) {
-  /** @type {Map<string, { route: string, label: string, own: { mode: string, submode: string, operator: string }, calls: { stopId: string, arr: number | null, dep: number | null, notes: string[] }[], note: string, days: string[] }>} */
+  /** @type {Map<string, { route: string, label: string, own: { mode: string, submode: string, operator: string }, calls: { stopId: string, arr: number | null, dep: number | null, notes: string[], board: boolean, alight: boolean, req: boolean, dd: string | null, booked: boolean }[], note: string, tripNo: string, booked: boolean, cancelled: string[], days: string[] }>} */
   const trips = new Map();
   /** How an operator is written, as the export defines it (collect.js orgFor). @param {string} orgId */
   const operatorId = (orgId) => {
@@ -149,6 +203,8 @@ export function expectedTrips({ codespace: cs, routes, calendars, orgs, orgMode 
     return hit && hit.role === 'operator' ? exportOrgId(hit.entry, 'operator', orgMode, cs) : netexOrgId(orgId, 'Operator', cs);
   };
   let interchanges = 0;
+  /** The interchanges with what kind they are, by the journeys they join @type {{ from: string, to: string, guaranteed: boolean, staySeated: boolean, maxWait: string | null }[]} */
+  const ixs = [];
   /** Each line's written variants by trip uid, for the Knutepunkt links. @type {Map<string, Map<string, { id: string, label: string, calls: { ri: number, stopId: string }[], days: Set<string> }[]>>} */
   const byUid = new Map();
   /** @type {{ code: string, rs: any }[]} */
@@ -182,13 +238,23 @@ export function expectedTrips({ codespace: cs, routes, calendars, orgs, orgMode 
           for (const v of tripVariants(grid, col, daysOfCol(col))) {
             if (v.calls.length < 2 || !v.days.length) continue;
             const id = variantId(baseId(col, ci), v);
+            // Where a destination starts: the first call's, and a change further on (not the last stop)
+            const segs = destSegments(grid, col).filter((s) => s.state === 'ok');
+            const destAt = (/** @type {number} */ row) => segs.filter((s) => s.row <= row).pop()?.dest ?? null;
             const calls = v.calls.map((/** @type {any} */ c, /** @type {number} */ i) => {
               const last = i === v.calls.length - 1;
+              const both = [c.arrCell, c.depCell];
+              // a destination (even the same text again) that starts between the call before and this one
+              const dest = i === 0 ? destAt(c.ri) : !last && segs.some((g) => g.row > v.calls[i - 1].ri && g.row <= c.ri) ? destAt(c.ri) : null;
               return { stopId: c.stopId, arr: cellMins(last ? (c.arrCell ?? c.depCell) : i === 0 ? null : c.arrCell), dep: last ? null : cellMins(c.depCell),
-                notes: [c.arrCell, c.depCell].map((x) => x?.note?.trim()).filter(Boolean) };
+                notes: both.map((x) => x?.note?.trim()).filter(Boolean),
+                // Nobody gets off at the first stop nor on at the last; an "a" (alighting only) or "p" (boarding only) on either time of the stop counts
+                board: !last && !both.some((x) => x?.suffix === 'a'), alight: i > 0 && !both.some((x) => x?.suffix === 'p'),
+                req: both.some((x) => !!x?.req), dd: dest ? dest.text : null, booked: !!both.find((x) => x?.booking)?.booking };
             });
             const label = `${rs.publicCode || code} ${set.name ?? ''} ${col.dayCode} ${fmt(calls[0].dep)}${col.parentCi != null ? ' (interval)' : ''}`;
-            trips.set(id, { route: code, label, own, calls, note: col.note?.trim() ?? '', days: v.days.map(isoDate) });
+            const cancelled = cancelledDays(col);
+            trips.set(id, { route: code, label, own, calls, note: col.note?.trim() ?? '', tripNo: col.tripNo ?? '', booked: !!(col.booking ?? rs.booking), cancelled: v.days.filter((d) => cancelled.has(d)).map(isoDate), days: v.days.map(isoDate) });
             if (col.uid) uids.set(col.uid, [...(uids.get(col.uid) ?? []), { id, label, calls: v.calls.map((/** @type {any} */ c) => ({ ri: c.ri, stopId: c.stopId })), days: new Set(v.days) }]);
             // Interchanges, on the same conditions as the export (line.js)
             for (let ri = 0; ri < grid.stops.length; ri++) {
@@ -198,14 +264,19 @@ export function expectedTrips({ codespace: cs, routes, calendars, orgs, orgMode 
               const tgt = grid.cols[targetC]?.cells?.[targetR];
               if (!tgt?.time || tgt.time === '|' || grid.stops[ri]?.stopId == null || grid.stops[targetR]?.stopId == null) continue;
               const tv = tripVariants(grid, grid.cols[targetC], daysOfCol(grid.cols[targetC]));
-              if (tv.some((x) => x.calls.some((/** @type {any} */ c) => c.ri === targetR || (c.arrCell && c.ri - 1 === targetR)))) interchanges++;
+              const tgtVariant = tv.find((x) => x.calls.some((/** @type {any} */ c) => c.ri === targetR || (c.arrCell && c.ri - 1 === targetR)));
+              if (tgtVariant) {
+                interchanges++;
+                ixs.push({ from: id, to: variantId(baseId(grid.cols[targetC], targetC), tgtVariant), guaranteed: cell.interchange.type === 'guaranteed', staySeated: cell.interchange.type === 'stayseated',
+                  maxWait: cell.interchange.type === 'guaranteed' && cell.interchange.maxWait != null ? String(cell.interchange.maxWait) : null });
+              }
             }
           }
         });
       }
     });
   }
-  return { trips, interchanges, hubs: hubInterchanges(parsed, byUid) };
+  return { trips, interchanges, ixs, hubs: hubInterchanges(parsed, byUid) };
 }
 
 /**
@@ -239,7 +310,7 @@ function hubInterchanges(parsed, byUid) {
 
 /**
  * Every check. Errors are what is wrong in the export; warnings are worth a look.
- * @param {{ files: Map<string, string>, project?: { codespace: string, routes: { code: string, text: string }[], calendars: any[], links?: Map<string, any>, orgs?: import('../../src/core/orgs.js').Company[], orgMode?: 'codespace' | 'nog', fares?: { categories: any[], products: any[] }, external?: { name: string, exported: boolean, files: Map<string, string>, merge?: Record<string, Record<string, string>> }[] } }} input
+ * @param {{ files: Map<string, string>, project?: { codespace: string, routes: { code: string, text: string }[], calendars: any[], exportFares?: boolean, links?: Map<string, any>, orgs?: import('../../src/core/orgs.js').Company[], orgMode?: 'codespace' | 'nog', fares?: { categories: any[], products: any[] }, external?: { name: string, exported: boolean, files: Map<string, string>, merge?: Record<string, Record<string, string>> }[] } }} input
  *   external (backlog 163): the project's external datasets, `{ name, exported, files: Map<file name, text>, merge? }[]`; only exported ones are checked. `merge`: the picks per organisation id (data/external-datasets.json, part 2). fares: data/fares.json; with it, every product the project exports must be in _fares.xml. links: the project's links files (data/links/<code>.json) by line code; orgs, orgMode: the project's organisations and how the
  *   export writes them (data/orgs.json, the project's setting)
  */
@@ -256,6 +327,7 @@ export function probeExport({ files, project }) {
 
   // ── The XML on its own ──
   if (!names.some((n) => /^_.*-shared\.xml$/.test(n))) errors.push('no shared file (_CS-shared.xml)');
+  errors.push(...x.xmlErrors, ...x.badTimes);
   for (const d of x.duplicates) errors.push(`duplicate id: ${d}`);
   const unresolved = [...new Set(x.refs.filter((r) => own.test(r) && !x.ids.has(r)))];
   for (const r of unresolved) errors.push(`reference to nothing: ${r}`);
@@ -328,11 +400,22 @@ export function probeExport({ files, project }) {
         if (p.dep !== c.dep) errors.push(`${t.label}, call ${i + 1}: departs ${fmt(p.dep)} in the export, ${fmt(c.dep)} in the timetable`);
         const notes = (x.notesOn.get(p.id) ?? []).slice().sort().join(' | '), want = c.notes.slice().sort().join(' | ');
         if (notes !== want) errors.push(`${t.label}, call ${i + 1}: notes "${notes}" in the export, "${want}" in the timetable`);
+        // Who may get on and off, request stops, where a destination starts, a booking on the stop (the pattern point this call has)
+        if (x.noBoard.has(p.sp) === c.board) errors.push(`${t.label}, call ${i + 1}: boarding ${c.board ? 'allowed in the timetable, ForBoarding false in the export' : 'not allowed in the timetable, nothing in the export'}`);
+        if (x.noAlight.has(p.sp) === c.alight) errors.push(`${t.label}, call ${i + 1}: alighting ${c.alight ? 'allowed in the timetable, ForAlighting false in the export' : 'not allowed in the timetable, nothing in the export'}`);
+        if (x.requestAt.has(p.sp) !== c.req) errors.push(`${t.label}, call ${i + 1}: request stop ${c.req ? 'in the timetable, not in the export' : 'in the export, not in the timetable'}`);
+        const dd = x.ddAt.get(p.sp) ?? null;
+        if (dd !== c.dd) errors.push(`${t.label}, call ${i + 1}: destination ${dd === null ? 'none' : `"${dd}"`} in the export, ${c.dd === null ? 'none' : `"${c.dd}"`} in the timetable`);
+        if (x.bookingAt.has(p.sp) !== c.booked) errors.push(`${t.label}, call ${i + 1}: booking ${c.booked ? 'in the timetable, not in the export' : 'in the export, not in the timetable'}`);
       });
       // The set's own mode and submode, and operator: exactly where the timetable says, and nowhere else
       if (sj.mode !== t.own.mode) errors.push(`${t.label}: TransportMode "${sj.mode}" in the export, "${t.own.mode}" in the timetable`);
       if (sj.submode !== t.own.submode) errors.push(`${t.label}: submode "${sj.submode}" in the export, "${t.own.submode}" in the timetable`);
       if (t.own.operator === '*' ? !sj.operator : sj.operator !== t.own.operator) errors.push(`${t.label}: operator "${sj.operator}" in the export, "${t.own.operator === '*' ? 'an operator of its own' : t.own.operator}" in the timetable`);
+      if (sj.priv !== t.tripNo) errors.push(`${t.label}: trip number "${sj.priv}" in the export, "${t.tripNo}" in the timetable`);
+      if (sj.booked !== t.booked) errors.push(`${t.label}: booking ${t.booked ? 'in the timetable, not in the export' : 'in the export, not in the timetable'}`);
+      const cancelled = (x.cancelledOf.get(id) ?? []).slice().sort().join(), wantCancelled = t.cancelled.slice().sort().join();
+      if (cancelled !== wantCancelled) errors.push(`${t.label}: cancelled days "${cancelled}" in the export, "${wantCancelled}" in the timetable`);
       const sjNotes = (x.notesOn.get(id) ?? []).join(' | ');
       if (sjNotes !== t.note) errors.push(`${t.label}: trip note "${sjNotes}" in the export, "${t.note}" in the timetable`);
       const days = (x.daysOf.get(id) ?? []).slice().sort();
@@ -345,6 +428,12 @@ export function probeExport({ files, project }) {
     // Knutepunkt (2.6): each approved link's interchange, From the feeder To our trip
     const written = new Set(x.interchanges.map((ix) => `${ix.from}|${ix.to}`));
     for (const h of exp.hubs) if (!written.has(`${h.from}|${h.to}`)) errors.push(`Knutepunkt: ${h.label} — no interchange in the export (${h.to} ← ${h.from})`);
+    for (const e of exp.ixs) {
+      const w = x.interchanges.find((ix) => ix.from === e.from && ix.to === e.to);
+      if (!w) continue; // a missing one shows in the count below
+      if (w.guaranteed !== e.guaranteed || w.staySeated !== e.staySeated) errors.push(`interchange ${w.id}: ${w.guaranteed ? 'guaranteed' : w.staySeated ? 'stay seated' : 'ordinary'} in the export, ${e.guaranteed ? 'guaranteed' : e.staySeated ? 'stay seated' : 'ordinary'} in the timetable`);
+      if (w.maxWait !== e.maxWait) errors.push(`interchange ${w.id}: longest wait ${w.maxWait ?? 'none'} minutes in the export, ${e.maxWait ?? 'none'} in the timetable`);
+    }
     const want = exp.interchanges + exp.hubs.length;
     if (want !== x.interchanges.length) errors.push(`${x.interchanges.length} interchanges in the export, ${exp.interchanges} in the timetables${exp.hubs.length ? ` and ${exp.hubs.length} from Knutepunkt` : ''}`);
   }
@@ -379,6 +468,10 @@ export function probeExport({ files, project }) {
 
   const stats = { external: ext?.stats ?? [], links: x.links.length, linkKm: x.links.reduce((n, l) => n + (l.distance || 0), 0) / 1000, files: names.length, journeys: x.sjs.size, expected, passingTimes, datedJourneys: [...x.daysOf.values()].reduce((n, d) => n + d.length, 0), maxDayOffset: maxOffset, startAfterMidnight: afterMidnight, interchanges: x.interchanges.length, references: x.refs.length };
   if (files.has('_fares.xml')) checkFares(files, project, errors);
+  else if (project?.fares && exportableProducts(project).length) {
+    const msg = `the project has fares to export (${exportableProducts(project).map((p) => `"${p.name}"`).join(', ')}) and the export has no _fares.xml`;
+    if (project.exportFares) errors.push(msg); else warnings.push(`${msg} (Include fares was off?)`);
+  }
   return { errors, warnings, stats };
 }
 
@@ -404,11 +497,16 @@ function checkFares(files, project, errors) {
   }
   for (const p of blocks(xml, 'PreassignedFareProduct')) if (!/<AccessRightInProduct /.test(p.body)) errors.push(`fares: ${p.id} has no AccessRightInProduct`);
   if (!project?.fares) return;
-  for (const p of project.fares.products) {
+  for (const p of exportableProducts(project)) if (!xml.includes(`:PreassignedFareProduct:${p.id}"`)) errors.push(`fares: the product "${p.name}" is not in _fares.xml`);
+}
+
+/** The fare products the project exports: a stop-to-stop one used by an exported line with a price, a zone one with zones and a price. @param {{ routes: { code: string, text: string }[], fares?: { categories: any[], products: any[] } }} project @returns {any[]} */
+function exportableProducts(project) {
+  return (project.fares?.products ?? []).filter((/** @type {any} */ p) => {
     const stopToStop = p.basis === 'pointToPoint' && project.routes.some((r) => !/^#EKS;0/m.test(r.text) && r.text.includes(`#TAK;${p.id}`)) && Object.keys(p.prices ?? {}).length > 0;
     const zone = p.basis === 'zone' && (p.zones ?? []).length > 0 && (p.zoneSteps ?? []).some((/** @type {any} */ v) => v != null);
-    if ((stopToStop || zone) && !xml.includes(`:PreassignedFareProduct:${p.id}"`)) errors.push(`fares: the product "${p.name}" is not in _fares.xml`);
-  }
+    return stopToStop || zone;
+  });
 }
 
 /**

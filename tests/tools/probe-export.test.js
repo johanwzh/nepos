@@ -142,12 +142,12 @@ describe('the export probe on routed links (2.6)', () => {
 describe('the export probe on Knutepunkt links', () => {
   const OUR_TRIP = '5f0c2e1a-1111-4aaa-8bbb-00000000000a', FEED_TRIP = '5f0c2e1a-1111-4aaa-8bbb-00000000000f';
   const cal = [{ id: 'h1', name: 'Vår', ranges: /** @type {[string, string][]} */ ([['20260105', '20260111']]) }];
-  const ours = ['#LEV;Test;TST', '#RUT;-1;1;Hub - C;;6;', '#TRA;Fram', '#PER;;;;;;', '#KAL;h1', '#TAB;0;;;;',
+  const ours = ['#LEV;Test;TST', '#RUT;-1;1;Hub - C;;6;', '#SEK;NOG:Authority:aaaaaaaaaa1;F;1;0;0;0', '#SEK;NOG:Operator:bbbbbbbbbb2;B;0;1;0;0', '#TRA;Fram', '#PER;;;;;;', '#KAL;h1', '#TAB;0;;;;',
     '#TUR;0;D;0;0;0;0', `#UID;${OUR_TRIP}`,
     '#TRL;0;NSR:Quay:2;Hub;0;-1;-1;-1;0;-1', '#TRC;0;1000;0;0;0;0;0',
     '#TRL;1;NSR:Quay:3;C;0;-1;-1;-1;0;-1', '#TRC;0;1030;0;0;0;0;0',
     '#KNP;0;NSR:Quay:2;NSR:StopPlace:2;;2;15;5;0;;;;;;', `#KNL;0;0;F;${FEED_TRIP};NSR:Quay:2;592;2026-10-31T20:00:00.000Z`].join('\r\n') + '\r\n';
-  const feeder = ['#LEV;Test;TST', '#RUT;-1;2;A - Hub;;6;', '#TRA;Fram', '#PER;;;;;;', '#KAL;h1', '#TAB;0;;;;',
+  const feeder = ['#LEV;Test;TST', '#RUT;-1;2;A - Hub;;6;', '#SEK;NOG:Authority:aaaaaaaaaa1;F;1;0;0;0', '#SEK;NOG:Operator:bbbbbbbbbb2;B;0;1;0;0', '#TRA;Fram', '#PER;;;;;;', '#KAL;h1', '#TAB;0;;;;',
     '#TUR;0;D;0;0;0;0', `#UID;${FEED_TRIP}`,
     '#TRL;0;NSR:Quay:1;A;0;-1;-1;-1;0;-1', '#TRC;0;0900;0;0;0;0;0',
     '#TRL;1;NSR:Quay:2;Hub;0;-1;-1;-1;0;-1', '#TRC;0;0952;0;0;0;0;0',
@@ -163,7 +163,7 @@ describe('the export probe on Knutepunkt links', () => {
   });
 
   it('a feeder calling at the hub twice: clean with FromVisitNumber, caught without it (alighting at its first call is not allowed)', () => {
-    const loop = ['#LEV;Test;TST', '#RUT;-1;2;Hub - Hub;;6;', '#TRA;Fram', '#PER;;;;;;', '#KAL;h1', '#TAB;0;;;;',
+    const loop = ['#LEV;Test;TST', '#RUT;-1;2;Hub - Hub;;6;', '#SEK;NOG:Authority:aaaaaaaaaa1;F;1;0;0;0', '#SEK;NOG:Operator:bbbbbbbbbb2;B;0;1;0;0', '#TRA;Fram', '#PER;;;;;;', '#KAL;h1', '#TAB;0;;;;',
       '#TUR;0;D;0;0;0;0', `#UID;${FEED_TRIP}`,
       '#TRL;0;NSR:Quay:2;Hub;0;-1;-1;-1;0;-1', '#TRC;0;0850;0;0;0;0;0',
       '#TRL;1;NSR:Quay:1;A;0;-1;-1;-1;0;-1', '#TRC;0;0900;0;0;0;0;0',
