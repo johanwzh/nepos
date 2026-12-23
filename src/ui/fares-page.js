@@ -14,7 +14,7 @@ import { renderZoneSection } from './fare-zone-section.js';
 import { toggleCalendarPop, closeCalendarPop } from './calendar-pop.js';
 import { ensureFareZones, loadCachedFareZones } from './fare-zones.js';
 import {
-  currentFares, currentProduct, currentCategory, setProductDraft, setCategoryDraft, saveAllFares, discardAllFares, stopPlaceOf, writeFaresNow,
+  currentFares, currentProduct, currentCategory, setProductDraft, setCategoryDraft, saveFaresNow, discardAllFares, stopPlaceOf, writeFaresNow,
 } from './fare-drafts.js';
 import {
   USER_TYPES, CURRENCIES, defaultCategories, newProduct, matrixStops, squareMate, matrixStatus, signature, setPrice, unusedCategories, zoneStatus,
@@ -129,7 +129,7 @@ const hasName = (key) => !!(key.startsWith('p:') ? currentProduct(key.slice(2)) 
 
 /** Save (the button and Ctrl+S): every fare edit. */
 async function saveOpen() {
-  if (await saveAllFares()) refreshAll();
+  await saveFaresNow();
 }
 
 /** Mark the open editor as having unsaved edits without redrawing it (a field is being typed in). @param {HTMLElement} main */

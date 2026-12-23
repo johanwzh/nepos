@@ -10,8 +10,8 @@ import { lineState } from './line-info.js';
 import { markDirty, refreshAll, setPage } from './shell.js';
 import { isRouteReadOnly } from './route-editor.js';
 import { mareyOn, toggleMarey } from './marey-view.js';
-import { renderMatrix, fillEmpty } from './fare-matrix.js';
-import { currentFares, currentProduct, setProductDraft, saveAllFares, stopPlaceOf } from './fare-drafts.js';
+import { renderMatrix, fillEmpty, parsePrice } from './fare-matrix.js';
+import { currentFares, currentProduct, setProductDraft, saveFaresNow, stopPlaceOf } from './fare-drafts.js';
 import { matrixStops, squareMate, matrixStatus, signature, requiredCells, setPrice } from '../core/fares.js';
 import { quayInfo } from './quays.js';
 
@@ -184,11 +184,12 @@ function draw() {
   chipBar(host, set, ro);
   const ids = /** @type {string[]} */ (set.fareIds ?? []);
   if (!state.chip || !ids.includes(state.chip)) state.chip = ids[0] ?? null;
-  const saved = state.chip ? currentProduct(state.chip) : null;
-  const m = state.chip && saved ? matrixFor(state.chip) : null;
-  if (!saved || !m || !state.chip) return;
+  const m = state.chip && currentProduct(state.chip) ? matrixFor(state.chip) : null;
+  if (!m || !state.chip) return;
   const chipId = state.chip;
   if (state.edits && editsKey !== `${chipId}|${m.key}`) applyFareViewEdits(); // another table: the typed prices stay as an unsaved edit of the product
+  const saved = currentProduct(chipId); // read after that: it holds those prices, so what is typed here is added to them
+  if (!saved) return;
   if (saved.basis === 'zone') {
     // A zone product has no matrix: its prices are on the Fares tab
     const note = el('div', 'fv-zone-note');
@@ -227,9 +228,10 @@ function draw() {
   fill.addEventListener('input', () => { state.fill = fill.value; });
   const fillBtn = el('button', 'fv-fill-btn', t('fareFill'));
   fillBtn.addEventListener('click', () => {
-    const v = Number(state.fill.trim().replace(',', '.'));
-    if (state.fill.trim() === '' || !Number.isFinite(v) || v < 0) return;
-    hold(fillEmpty(state.edits ?? saved, requiredCells(m.stops, m.mateStops), v), `${chipId}|${m.key}`);
+    const r = parsePrice(state.fill);
+    fill.classList.toggle('fm-bad', !r.ok); fill.title = r.ok ? '' : t('fareBadPrice');
+    if (!r.ok || r.value == null) return;
+    hold(fillEmpty(state.edits ?? saved, requiredCells(m.stops, m.mateStops), r.value), `${chipId}|${m.key}`);
     draw();
   });
   tools.append(el('span', 'fr-label', t('fareFillEmpty')), fill, fillBtn);
@@ -252,7 +254,7 @@ async function applyEdits(productId, m) {
   if (m.mate) confirmed[`${m.code}|${m.mate.uid}`] = signature(matrixStops(m.rs, m.mate));
   setProductDraft({ ...base, confirmed });
   state.edits = null;
-  if (await saveAllFares()) refreshAll();
+  await saveFaresNow();
   renderGrid();
   draw();
 }

@@ -1,7 +1,8 @@
 // Unsaved fare edits (backlog 125; the shape of calendar-drafts.js): kept in app.fareDrafts, keyed p:<product id> or
 // c:<category id>, until saved. Lines and the editor's fares view read currentFares(): the saved fares with the drafts in.
 import { app } from './state.js';
-import { runAction } from './shell.js';
+import { runAction, refreshAll, showMessage } from './shell.js';
+import { t } from '../i18n/strings.js';
 import { writeFares } from '../project/fares-store.js';
 import { quayInfo } from './quays.js';
 
@@ -67,6 +68,19 @@ export async function saveAllFares() {
   app.fares = next;
   for (const [key] of named) app.fareDrafts.delete(key);
   return app.fareDrafts.size === 0;
+}
+
+/**
+ * Save for a Save button or Ctrl+S on a fares page: every fare edit, then a redraw (what was written is no longer unsaved, also after a
+ * partial save), and one message about what is left when that is not a failed write (that message is already up).
+ * @returns {Promise<boolean>} true when nothing is left
+ */
+export async function saveFaresNow() {
+  const ok = await saveAllFares();
+  refreshAll();
+  const dlg = document.getElementById('msg-dlg');
+  if (!ok && app.fareDrafts.size && !(dlg instanceof HTMLDialogElement && dlg.open)) showMessage(t('unsavedLeft', app.fareDrafts.size));
+  return ok;
 }
 
 /** Throw away every unsaved fare edit (the caller has asked). */

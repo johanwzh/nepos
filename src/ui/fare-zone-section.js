@@ -6,6 +6,7 @@ import { quayInfo } from './quays.js';
 import { refreshFareZones } from './fare-zones.js';
 import { derivedPrice } from '../core/fares.js';
 import { currentFares } from './fare-drafts.js';
+import { parsePrice } from './fare-matrix.js';
 
 /** @typedef {import('../core/fares.js').FareProduct} FareProduct */
 
@@ -122,8 +123,11 @@ export function renderZoneSection(host, p, { edit, tables, peekPercent }) {
     if (peekPercent != null) { input.readOnly = true; input.classList.add('fm-peek'); }
     input.addEventListener('keydown', (e) => e.stopPropagation());
     input.addEventListener('input', () => {
-      const v = input.value.trim() === '' ? NaN : Number(input.value.replace(',', '.'));
-      const value = Number.isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : null;
+      const r = parsePrice(input.value); // the same reading as the matrix: "1.200" = 1200, "45 kr" = 45
+      input.classList.toggle('fm-bad', !r.ok);
+      input.title = r.ok ? '' : t('fareBadPrice');
+      if (!r.ok) return; // not a price: the step keeps the price it had
+      const value = r.value == null ? null : Math.round(r.value * 100) / 100;
       input.classList.toggle('fm-missing', value == null);
       edit((q) => ({ ...q, zoneSteps: (q.zoneSteps ?? []).map((x, k) => (k === i ? value : x)) }), false);
     });

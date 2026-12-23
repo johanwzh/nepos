@@ -4,10 +4,10 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { loadAppMarkup, flush } from './dom-setup.js';
 import { app } from '../../src/ui/state.js';
 import { initShell } from '../../src/ui/shell.js';
-import { initGrid, loadGrid, render } from '../../src/ui/grid.js';
+import { initGrid, loadGrid, render, grid } from '../../src/ui/grid.js';
 import { initFootnoteEditor } from '../../src/ui/footnote-editor.js';
 import { newRouteState } from '../../src/ui/route-state.js';
-import { initFareView, toggleFareView, fareViewOn, fareViewDirty } from '../../src/ui/fare-view.js';
+import { initFareView, toggleFareView, fareViewOn, fareViewDirty, applyFareViewEdits } from '../../src/ui/fare-view.js';
 import { unsavedTotal, saveEverything, discardEverything } from '../../src/ui/unsaved.js';
 import { currentProduct } from '../../src/ui/fare-drafts.js';
 import { createMemoryFs, readText } from '../../src/project/fs.js';
@@ -157,6 +157,34 @@ describe('prices typed here and not applied yet count as unsaved (review 14)', (
     render();
     expect(fareViewDirty()).toBe(false);
     expect(Object.values(currentProduct(p.id)?.prices ?? {})).toEqual([15]);
+  });
+  it('the fill box reads prices as the matrix does ("1.200", "45 kr"), and says when it cannot', () => {
+    const p = stage();
+    const fill = /** @type {HTMLInputElement} */ (qa('.fv-fill')[0]), go = /** @type {HTMLButtonElement} */ (qa('.fv-fill-btn')[0]);
+    const prices = () => Object.values(currentProduct(p.id)?.prices ?? {});
+    fill.value = '1.200'; fill.dispatchEvent(new Event('input', { bubbles: true })); go.click();
+    applyFareViewEdits();
+    expect(new Set(prices())).toEqual(new Set([1200]));
+  });
+  it('the fill box marks text that is not a price and fills nothing', () => {
+    stage();
+    const fill = /** @type {HTMLInputElement} */ (qa('.fv-fill')[0]), go = /** @type {HTMLButtonElement} */ (qa('.fv-fill-btn')[0]);
+    fill.value = 'gratis'; fill.dispatchEvent(new Event('input', { bubbles: true })); go.click();
+    expect(fareViewDirty()).toBe(false);
+    expect(/** @type {HTMLInputElement} */ (qa('.fv-fill')[0]).classList.contains('fm-bad')).toBe(true);
+  });
+  it('a price typed after moving to the other table is added to the first one, not instead of it (review of A)', () => {
+    const p = stage();
+    typeIn(/** @type {HTMLInputElement} */ (qa('.fm-in')[0]), '15');
+    const rs = app.routeState, first = rs.tableSets.find((/** @type {any} */ s) => s.id === rs.activeSet), per = rs.periods.find((/** @type {any} */ x) => x.setId === first.id);
+    rs.tableSets.push({ id: 99, name: 'Tilbake', uid: 'u2', fareIds: [p.id] });
+    rs.periods.push({ ...per, id: 'p99', setId: 99 });
+    rs.grids['p99:99'] = { ...structuredClone(rs.grids[`${per.id}:${first.id}`] ?? {}), stops: structuredClone(grid.stops), cols: structuredClone(grid.cols) };
+    rs.activeSet = 99; rs.activePeriod = 'p99';
+    render();
+    typeIn(/** @type {HTMLInputElement} */ (qa('.fm-in')[1]), '30');
+    applyFareViewEdits();
+    expect(Object.values(currentProduct(p.id)?.prices ?? {}).sort()).toEqual([15, 30]);
   });
 });
 

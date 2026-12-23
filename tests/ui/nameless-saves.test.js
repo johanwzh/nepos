@@ -61,6 +61,17 @@ describe('fare products and rider categories', () => {
     expect((await faresOnDisk()).categories.map((x) => x.name)).toContain('Voksen');
     expect(app.fareDrafts.has(`c:${c.id}`)).toBe(true);
   });
+  it('Save on a named item next to a nameless one: the page shows it as saved, and one message says what is left (review of A)', async () => {
+    app.fareDrafts.set('p:p1', { kind: 'product', value: { ...prod, name: '' } });
+    setPage('fares'); app.fareSelected = `c:${cats[1].id}`; setPage('edit'); setPage('fares');
+    typeIn(/** @type {HTMLInputElement} */ (q('.fr-name')), 'Ungdom');
+    expect(/** @type {HTMLButtonElement} */ (q('.ce-save')).disabled).toBe(false);
+    /** @type {HTMLButtonElement} */ (q('.ce-save')).click(); await settle();
+    expect((await faresOnDisk()).categories.map((x) => x.name)).toContain('Ungdom');
+    expect(q('.ce-state')?.textContent ?? '').not.toContain('●'); // what was written is no longer unsaved
+    expect(document.getElementById('msg-text')?.textContent).toContain('1');
+    expect([...app.fareDrafts.keys()]).toEqual(['p:p1']);
+  });
   it('a named edit is saved next to a nameless one', async () => {
     app.fareDrafts.set('p:p1', { kind: 'product', value: { ...prod, name: '' } });
     app.fareDrafts.set(`c:${cats[1].id}`, { kind: 'category', value: { ...cats[1], name: 'Ungdom' } });

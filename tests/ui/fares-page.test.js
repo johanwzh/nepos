@@ -212,6 +212,25 @@ describe('Takster: zone products', () => {
     expect(q('.fr-step-price').classList.contains('fm-missing')).toBe(false);
   });
 
+  it('a zone step price reads "1.200" as 1200, and text that is not a price keeps the old price and is marked (review of A)', () => {
+    newZone();
+    tick('A:FareZone:1');
+    q('.fr-zone-add').click();
+    const step = () => /** @type {HTMLInputElement} */ (q('.fr-step-price'));
+    const steps = () => [...app.fareDrafts.values()].find((d) => d.kind === 'product')?.value.zoneSteps;
+    typeIn(step(), '40');
+    typeIn(step(), '1.200');
+    expect(steps()).toEqual([1200]);
+    typeIn(step(), 'gratis');
+    expect(steps()).toEqual([1200]);
+    expect(step().classList.contains('fm-bad')).toBe(true);
+    typeIn(step(), '45 kr');
+    expect(steps()).toEqual([45]);
+    expect(step().classList.contains('fm-bad')).toBe(false);
+    typeIn(step(), '');
+    expect(steps()).toEqual([null]);
+  });
+
   it('with no cache and a failing fetch, shows that the zones could not be fetched', async () => {
     app.fareZones = null; app.fareZonesStatus = 'idle';
     localStorage.clear();
