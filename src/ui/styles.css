@@ -17,7 +17,12 @@
     --border-lt:    #dcdcdc;
     --text:         #1a1a1a;
     --text-m:       #606060;
-    --text-f:       #aaaaaa;
+    --text-f:       #6a6a6a;
+    /* Status text colours (review 55): each at least 4.5 : 1 on the panel and the raised background, in both themes */
+    --danger:       #c62828;
+    --warn:         #9a5b00;
+    --ok:           #2e7d32;
+    --muted:        #666666;
 
     --top-h:  38px;
     --tab-h:  34px;
@@ -51,8 +56,12 @@
     --border:    #3d3830;
     --border-lt: #312d28;
     --text:      #d8d0c0;
-    --text-m:    #998a78;
-    --text-f:    #554a3a;
+    --text-m:    #a89a88;
+    --text-f:    #9a8c7a;
+    --danger:    #ff7070;
+    --warn:      #e0a040;
+    --ok:        #66bb6a;
+    --muted:     #9ca3af;
     --accent-bg: #1a2d3f;
 
     --g-sel:    #1e3a58;
@@ -1466,7 +1475,7 @@ table#tbl { border-collapse: collapse; table-layout: fixed; }
 
 /* Virtual intervals (2.4). Tool off: a block looks like ordinary columns, with a faint mark that its band and end cannot
    be typed in. Tool on: every block is lit, framed, and its end jog shows (user 2026-10-24). */
-.g-td-time.g-locked { color: var(--muted, #8a8f99); cursor: default; background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgba(128,128,128,.07) 6px 7px); }
+.g-td-time.g-locked { color: #8a8f99; cursor: default; background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgba(128,128,128,.07) 6px 7px); }
 .g-dc-cell.g-locked { cursor: default; }
 body.pt-intervals .g-td-time.g-blk { background-color: var(--accent-bg, #eef3ff); }
 body.pt-intervals .g-td-time.g-blk-l { box-shadow: inset 2px 0 0 var(--accent, #9db8e8); }
@@ -1589,7 +1598,7 @@ body.hub-on .hub-view { display: grid; flex: 1; min-width: 0; min-height: 0; gri
 .rv-lg-back, .rv-lg-sharp { box-sizing: border-box; width: 8px; height: 8px; margin: 0 7px; border: 2px solid #d32f2f; border-left: none; border-radius: 0 3px 3px 0; }
 .rv-lg-sharp { border-color: #e08a00; border-left: none; }
 .pm.rv-uturn { display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: #6a3fc4; background: #fff; border: 2px solid #6a3fc4; border-radius: 50%; }
-.rv-around { cursor: pointer; color: #c62828; margin-top: 2px; }
+.rv-around { cursor: pointer; color: var(--danger); margin-top: 2px; }
 .rv-around a { margin-left: 4px; color: #0078d4; }
 .rv-mapwrap { position: relative; min-width: 0; min-height: 0; }
 #rv-map { position: absolute; inset: 0; }
@@ -1600,12 +1609,12 @@ body.hub-on .hub-view { display: grid; flex: 1; min-width: 0; min-height: 0; gri
 .rv-check { list-style: none; margin: 4px 0; padding: 0; }
 .rv-check li { cursor: pointer; padding: 1px 3px; border-radius: 3px; }
 .rv-check li:hover { background: var(--bg-hover, rgba(0,0,0,.06)); }
-.rv-check .rv-failed { color: #c62828; }
+.rv-check .rv-failed { color: var(--danger); }
 .rv-check .rv-flagged { color: #b36b00; }
 .rv-proposal { margin-top: 8px; padding: 4px 6px; border-left: 3px solid #6a3fc4; }
 .rv-proposal ul { margin: 2px 0; padding-left: 16px; }
 .rv-leg-info { margin-top: 8px; padding: 4px 6px; border-left: 3px solid #0078d4; }
-.rv-why, .rv-error { color: #c62828; }
+.rv-why, .rv-error { color: var(--danger); }
 .rv-note, .rv-hint { font-size: 11px; opacity: .8; margin-top: 6px; }
 /* the action bar floats at the bottom centre of the map, above the attribution (backlog 165) */
 .rv-go { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); display: flex; gap: 8px; z-index: 2; pointer-events: none; }
@@ -1655,10 +1664,10 @@ body.pt-intervals #tbl .g-dc-cell { pointer-events: auto; opacity: 1; cursor: gr
 
 /* A block in the day-code row (user 2026-10-24): a line from the day code across the band, ending with a tick */
 .g-dc-cell.g-blk-dc-start, .g-dc-cell.g-blk-dc, .g-dc-cell.g-blk-dc-end { position: relative; }
-.g-dc-cell.g-blk-dc-start::after { content: ''; position: absolute; left: calc(50% - 10px + 1em); right: 0; top: 50%; border-top: 1.5px solid var(--muted, #9aa0aa); }
-.g-dc-cell.g-blk-dc::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 1.5px solid var(--muted, #9aa0aa); }
-.g-dc-cell.g-blk-dc-end::after { content: ''; position: absolute; left: 0; width: calc(50% - 10px); top: 50%; border-top: 1.5px solid var(--muted, #9aa0aa); }
-.g-dc-cell.g-blk-dc-end::before { content: ''; position: absolute; left: calc(50% - 10px); top: calc(50% - 5px); height: 11.5px; border-left: 1.5px solid var(--muted, #9aa0aa); }
+.g-dc-cell.g-blk-dc-start::after { content: ''; position: absolute; left: calc(50% - 10px + 1em); right: 0; top: 50%; border-top: 1.5px solid #9aa0aa; }
+.g-dc-cell.g-blk-dc::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 1.5px solid #9aa0aa; }
+.g-dc-cell.g-blk-dc-end::after { content: ''; position: absolute; left: 0; width: calc(50% - 10px); top: 50%; border-top: 1.5px solid #9aa0aa; }
+.g-dc-cell.g-blk-dc-end::before { content: ''; position: absolute; left: calc(50% - 10px); top: calc(50% - 5px); height: 11.5px; border-left: 1.5px solid #9aa0aa; }
 body.pt-intervals .g-dc-cell.g-blk-dc-end::after { width: calc(50% - 22px); }
 body.pt-intervals .g-dc-cell.g-blk-dc-end::before { left: calc(50% - 22px); }
 
@@ -1680,7 +1689,7 @@ body.pt-intervals .g-dc-cell.g-blk-dc-end::before { left: calc(50% - 22px); }
 /* The booking form (2.4): inputs like the app's others, the fields to fix, and what to fix (user 2026-10-25) */
 .bk-form input, .bk-form select { height: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-raised); color: var(--text); font: inherit; box-sizing: border-box; }
 .bk-form .bk-row > input, .bk-form .bk-row > select { width: 100%; }
-.bk-form input::placeholder { color: var(--muted, #8a8f99); opacity: .6; }
+.bk-form input::placeholder { color: #8a8f99; opacity: .6; }
 .bk-form .bk-modes input[type="radio"] { height: auto; }
 .bk-form .bk-bad { border-color: var(--danger, #d23c3c); box-shadow: 0 0 0 1px var(--danger, #d23c3c); }
 .bk-errs { color: var(--danger, #d23c3c); font-size: 12px; display: flex; flex-direction: column; gap: 2px; min-height: 0; }
