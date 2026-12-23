@@ -29,7 +29,7 @@ import { variantKey, sameRouteFor, groupOfKey } from '../core/vehicle-links.js';
  * leg's key → the key of the leg it replaced (the comparison draws the old route).
  * A routed leg may carry free (the route without limits, drawn red; never saved); a leg with no route for this vehicle
  * carries it with around (what blocks it).
- * @typedef {{ legs: Map<string, (SavedLink & { free?: LonLat[], freeM?: number, freeS?: number }) | { state: 'no-route' | 'no-road' | 'no-route-vehicle', error?: string,
+ * @typedef {{ legs: Map<string, (SavedLink & { free?: LonLat[], freeM?: number, freeS?: number }) | { state: 'no-route' | 'no-road' | 'no-route-vehicle' | 'far-snap', error?: string, metres?: number, stopAt?: number,
  *   around?: import('../core/vehicle-limits.js').LimitAt[], free?: LonLat[], freeM?: number, freeS?: number }>, via: Map<string, LonLat[]>, old: Map<string, string> }} Proposal
  */
 
@@ -142,6 +142,7 @@ export function createRoutingSession({ code, rs, setId, calendars, lineLinks, qu
       const f = /** @type {any} */ (r);
       // no route for this vehicle (§10): the route without limits and what blocks it go with the failed leg
       if (keys.length === 1) pr.legs.set(keys[0], f.error === 'no-route-vehicle' ? { state: 'no-route-vehicle', around: f.around, free: f.free, freeM: f.freeM, freeS: f.freeS }
+        : f.error === 'far-snap' ? { state: 'far-snap', metres: f.metres, stopAt: Math.max(0, at.indexOf(f.point)) }
         : { state: f.error === 'no-road' ? 'no-road' : 'no-route' });
       return false;
     }

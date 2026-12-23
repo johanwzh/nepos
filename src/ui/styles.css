@@ -1631,6 +1631,10 @@ body.hub-on .hub-view { display: grid; flex: 1; min-width: 0; min-height: 0; gri
 /* line-height 1: the map's own 20 px line pushed the number below the circle's middle (user 2026-10-31) */
 .rv-stop b { width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 2px solid #333; box-sizing: border-box; font-size: 9px; line-height: 1; display: flex; align-items: center; justify-content: center; color: #333; }
 .rv-stop span { background: rgba(255,255,255,.85); color: #222; padding: 0 3px; border-radius: 2px; }
+/* a stop 20 to 100 m from its route: a yellow ring round its number (review 34); the metres are in the stop list and the tooltip */
+.rv-stop.rv-far { pointer-events: auto; }
+.rv-stop.rv-far b { box-shadow: 0 0 0 3px #f2c200; }
+.rv-st .rv-farm { color: #8a6d00; font-size: 11px; }
 .pm.rt-wp { border-radius: 50%; background: #fff; border: 3px solid #0078d4; box-sizing: border-box; cursor: grab; }
 .pm.rt-wp.on { background: #0078d4; }
 body.pt-on #tbl :is(.g-row-ins, .g-row-bot, .g-td-name, .g-td-btn, .g-td-ins, .g-dc-cell, .g-fn-cell, .g-lb-cell, .g-tn-cell, .cw-dest, .cw-ins) { pointer-events: none; opacity: .55; }

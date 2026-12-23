@@ -26,12 +26,12 @@ const onBranch = stop(1000 + 500 * Math.cos(Math.PI / 6), 500 * Math.sin(Math.PI
 describe('the rules table', () => {
   it('has the spec\'s values', () => {
     expect(Object.keys(RULES).sort()).toEqual(['bus', 'cable', 'ferry', 'metro', 'rail', 'tram']);
-    expect(rulesFor('rail')).toEqual({ set: 'rail', kmh: 100, radius: 75, vmax: 70, farSnap: 25, track: true });
-    expect(rulesFor('tram')).toEqual({ set: 'tram', kmh: 40, radius: 75, vmax: 25, farSnap: 25, track: true });
-    expect(rulesFor('metro')).toEqual({ set: 'metro', kmh: 60, radius: 75, vmax: 30, farSnap: 25, track: true });
-    expect(rulesFor('ferry')).toEqual({ set: 'ferry', kmh: 30, radius: 500, vmax: 25, farSnap: 170, track: false, turnAtStops: true });
-    expect(rulesFor('cable')).toEqual({ set: 'cable', kmh: 15, radius: 150, vmax: 15, farSnap: 50, track: true });
-    expect(rulesFor('bus')).toEqual({ set: 'road', kmh: null, radius: 75, vmax: 25, farSnap: 25, track: false });
+    expect(rulesFor('rail')).toEqual({ set: 'rail', kmh: 100, radius: 75, vmax: 70, farSnap: 20, track: true });
+    expect(rulesFor('tram')).toEqual({ set: 'tram', kmh: 40, radius: 75, vmax: 25, farSnap: 20, track: true });
+    expect(rulesFor('metro')).toEqual({ set: 'metro', kmh: 60, radius: 75, vmax: 30, farSnap: 20, track: true });
+    expect(rulesFor('ferry')).toEqual({ set: 'ferry', kmh: 30, radius: 500, vmax: 25, farSnap: 20, track: false, turnAtStops: true });
+    expect(rulesFor('cable')).toEqual({ set: 'cable', kmh: 15, radius: 150, vmax: 15, farSnap: 20, track: true });
+    expect(rulesFor('bus')).toEqual({ set: 'road', kmh: null, radius: 75, vmax: 25, farSnap: 20, track: false });
   });
 });
 
@@ -130,13 +130,14 @@ describe('speeds, snaps and flags per profile', () => {
     const leg = { metres: 1000, ferryMetres: 1000, seconds: 120, coords: [], roads: [] };
     const a = { lon: 10, lat: 60 }, b = { lon: 10.02, lat: 60 };
     expect(legFlags(leg, a, b, { off: 150 })).toEqual(['far-snap']);
-    expect(legFlags(leg, a, b, { off: 150 }, 170)).toEqual([]);
+    expect(legFlags(leg, a, b, { off: 150 }, 170)).toEqual([]); // the limit is a parameter; every profile has 20 now (review 34)
   });
 
-  it('a ferry router does not flag its first quay 150 m off', () => {
+  it('a ferry router flags its first quay 50 m off, and gives no route at 150 m (review 34: 20 and 100 m for every mode; it was 170)', () => {
     const router = createRouter('ferry');
     router.addTiles([{ key: 't', buf: tileOf({ nodes: [P(0, 0), P(3000, 0)], attrs: [{ cls: 4, ferry: true }], edges: [{ from: 0, to: 1 }] }) }]);
-    const r = router.route([stop(0, -150), stop(3000, -150)]);
-    expect(r.ok && r.flags).toEqual([[]]);
+    const r = router.route([stop(0, -50), stop(3000, -50)]);
+    expect(r.ok && r.flags).toEqual([['far-snap']]);
+    expect(router.route([stop(0, -150), stop(3000, -150)])).toMatchObject({ ok: false, error: 'far-snap', point: 0 });
   });
 });

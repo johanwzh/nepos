@@ -18,9 +18,9 @@ describe('legFlags', () => {
     const near = { lon: P(100, 0)[0], lat: LAT };
     expect(legFlags(leg(290), a, near, { off: 3 })).toEqual([]);
   });
-  it('flags a stop snapped more than 25 m away', () => {
-    expect(legFlags(leg(1000), a, b, { off: 26 })).toEqual(['far-snap']);
-    expect(legFlags(leg(1000), a, b, { off: 25 })).toEqual([]);
+  it('flags a stop snapped more than 20 m away (Antu\'s limit, review 34: it was 25)', () => {
+    expect(legFlags(leg(1000), a, b, { off: 21 })).toEqual(['far-snap']);
+    expect(legFlags(leg(1000), a, b, { off: 20 })).toEqual([]);
   });
 });
 

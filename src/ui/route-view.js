@@ -29,7 +29,7 @@ import { DEFAULT_SETTINGS } from '../project/settings.js';
 import { styleUrlFor } from '../core/map-style.js';
 import { patternThumb } from '../core/pattern-thumb.js';
 import { pruneLineLinks } from '../core/route-patterns.js';
-import { hasRoute } from '../core/link-state.js';
+import { hasRoute, endGaps, FAR_WARN_M } from '../core/link-state.js';
 import { fit, KINDS } from '../core/vehicle-limits.js';
 
 /** @typedef {[number, number]} LonLat */
@@ -147,18 +147,40 @@ function coordsOf(p, i, l) {
 /** The waypoints of a leg: set in the proposal, else saved. @param {any} st @param {string} key @returns {LonLat[]} */
 const viaOf = (st, key) => st.proposal?.via.get(key) ?? /** @type {any} */ (session?.file().links[savedKey(st, key)])?.via ?? [];
 
+/** How far each end of a leg's line is from its stop, in metres (the proposal's line, else the saved one). @param {any} st @param {number} i @returns {{ from: number, to: number } | null} */
+function legGap(st, i) {
+  const k = st.pattern.keys[i], l = k ? legNow(st, k) : null;
+  return isLink(l) ? endGaps(savedKey(st, /** @type {string} */ (k)), /** @type {any} */ (l), quayInfo) : null;
+}
+/** Which end of the leg is the far one (0: its first stop, 1: its last). @param {any} st @param {number} i */
+function stopGapAt(st, i) {
+  const g = legGap(st, i);
+  return g && g.to > g.from ? 1 : 0;
+}
+/** "Stop 12 m from the road" with the metres of the larger end. @param {any} st @param {number} i */
+function farText(st, i) {
+  const g = legGap(st, i);
+  return g ? t('rtFarSnapM', Math.round(Math.max(g.from, g.to))) : t('rtFarSnap');
+}
+/** How far the route is from stop i: the larger of the leg in and the leg out (review 34). @param {any} st @param {number} i */
+function stopGap(st, i) {
+  return Math.max(i > 0 ? legGap(st, i - 1)?.to ?? 0 : 0, legGap(st, i)?.from ?? 0);
+}
+
 /** Why a leg needs a look ('' when it does not). @param {any} st @param {number} i */
 function reason(st, i) {
   const leg = st.legs[i], pair = st.pattern.keys[i];
   const p = pair ? st.proposal?.legs.get(pair) : null;
   if (p && !isLink(p)) {
+    if (p.state === 'far-snap') return t('rtFarStop', st.pattern.stops[i + (p.stopAt ?? 0)]?.name ?? '', p.metres);
     if (p.state === 'no-route-vehicle') return t('rvNoRouteVehicle', (p.around ?? []).map((/** @type {any} */ l) => overText(st, l)).join('; '));
     return p.error ? message({ message: p.error }) : t(p.state === 'no-road' ? 'rtNoRoad' : 'rtNoRoute');
   }
+  if (!p && leg.state === 'far') return t('rtFarStop', st.pattern.stops[i + (stopGapAt(st, i) ?? 0)]?.name ?? '', leg.gap);
   if (!p && leg.state === 'over') return (leg.over ?? []).map((/** @type {any} */ l) => overText(st, l)).join('; ');
   if (!p && REASON[leg.state]) return t(REASON[leg.state]);
   const l = /** @type {any} */ (pair ? legNow(st, pair) : null);
-  return [...(l?.flags ?? []).map((/** @type {string} */ f) => (f === 'detour' ? t('rtDetour') : t('rtFarSnap'))), ...closeOf(st, i).map((c) => closeText(st, c))].join(', ');
+  return [...(l?.flags ?? []).map((/** @type {string} */ f) => (f === 'detour' ? t('rtDetour') : farText(st, i))), ...closeOf(st, i).map((c) => closeText(st, c))].join(', ');
 }
 
 /** The limits a leg's vehicle is close to: on its proposal, else as its state says. @param {any} st @param {number} i @returns {import('../core/vehicle-limits.js').LimitAt[]} */
@@ -331,7 +353,11 @@ function drawMap() {
     marks = st ? { key: markKey, turns: turnMarks(path), arrows: arrowPoints(path) } : { key: '', turns: [], arrows: [] };
   }
   if (pushed.v !== v || pushed.marks !== marks.turns) { v.setTurnMarks(marks.turns); v.setArrows(marks.arrows); pushed = { v, marks: marks.turns }; }
-  v.setStopLabels((st?.pattern.stops ?? []).flatMap((s, i) => (s.quay ? [{ lon: s.quay.lon, lat: s.quay.lat, name: s.name, n: i + 1 }] : [])));
+  v.setStopLabels((st?.pattern.stops ?? []).flatMap((s, i) => {
+    if (!s.quay) return [];
+    const gap = st ? Math.round(stopGap(st, i)) : 0;
+    return [{ lon: s.quay.lon, lat: s.quay.lat, name: s.name, n: i + 1, ...(gap > FAR_WARN_M ? { far: t('rtFarSnapM', gap) } : {}) }];
+  }));
   const via = st && selLeg ? viaOf(st, selLeg) : [];
   /** @type {{ at: LonLat, road: string, where: string }[]} the U-turns of the pattern's legs (107) */
   const turns = st ? st.pattern.keys.flatMap((k) => { const l = /** @type {any} */ (k ? legNow(st, k) : null); return isLink(l) ? l.uturns ?? [] : []; }) : [];
@@ -419,7 +445,7 @@ function info() {
   const check = st.legs.map((_, i) => i).filter((i) => reason(st, i));
   if (check.length) {
     html += `<div class="rv-sub">${esc(t('rvToCheck'))}</div><ul class="rv-check">${check.map((i) =>
-      `<li data-key="${esc(p.keys[i] ?? '')}" class="rv-${st.state === 'red' && (!isLink(legNow(st, p.keys[i] ?? '')) || st.legs[i].state === 'over') ? 'failed' : 'flagged'}">${esc(p.stops[i].name)} – ${esc(p.stops[i + 1].name)}: ${esc(reason(st, i))}</li>`).join('')}</ul>`;
+      `<li data-key="${esc(p.keys[i] ?? '')}" class="rv-${st.state === 'red' && (!isLink(legNow(st, p.keys[i] ?? '')) || st.legs[i].state === 'over' || st.legs[i].state === 'far') ? 'failed' : 'flagged'}">${esc(p.stops[i].name)} – ${esc(p.stops[i + 1].name)}: ${esc(reason(st, i))}</li>`).join('')}</ul>`;
   }
   if (st.proposal) {
     // The comparison: before → after, per leg and for the pattern
@@ -536,7 +562,8 @@ function stopList() {
     }
     const i = r.call;
     leg = i;
-    let li = `<li class="rv-st${p.stops[i].quay ? '' : ' rv-nopos'}"><b class="rv-n">${i + 1}</b>${esc(r.name)}</li>`;
+    const gap = Math.round(stopGap(st, i));
+    let li = `<li class="rv-st${p.stops[i].quay ? '' : ' rv-nopos'}${gap > FAR_WARN_M ? ' rv-farstop' : ''}"><b class="rv-n">${i + 1}</b>${esc(r.name)}${gap > FAR_WARN_M ? ` <span class="rv-farm">${esc(t('rtFarSnapM', gap))}</span>` : ''}</li>`;
     if (i < p.keys.length) {
       const k = p.keys[i];
       li += `<li class="rv-gap${bad(i) ? ' rv-bad' : ''}${k && k === selLeg ? ' on' : ''}"${k ? ` data-key="${esc(k)}"` : ''}></li>`;

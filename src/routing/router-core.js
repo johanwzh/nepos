@@ -10,6 +10,7 @@ import { rulesFor } from './rules.js';
 import { placeRoute } from './place.js';
 import { pointAt } from './edge-geometry.js';
 import { KINDS, isOver } from '../core/vehicle-limits.js';
+import { FAR_MAX_M } from '../core/link-state.js';
 
 /** @typedef {import('./search.js').ChainPoint} ChainPoint */
 /** @typedef {import('../core/vehicle-limits.js').Sizes} Sizes */
@@ -20,6 +21,7 @@ import { KINDS, isOver } from '../core/vehicle-limits.js';
  * @typedef {import('./search.js').Leg & { around?: LimitAt[], free?: [number, number][], freeM?: number, freeS?: number }} RoutedLeg
  * @typedef {({ ok: true, legs: RoutedLeg[], snaps: import('./search.js').Snap[], ms: number, settled: number, flags?: ('detour' | 'far-snap')[][] })
  *   | { ok: false, error: 'no-road' | 'no-route', point?: number, leg?: number, blockedSnap?: { point: number, edge: number } }
+ *   | { ok: false, error: 'far-snap', point: number, metres: number }
  *   | { ok: false, error: 'no-route-vehicle', leg: number, around: LimitAt[], free: [number, number][], freeM: number, freeS: number, point?: number, blockedSnap?: { point: number, edge: number } }} RouteResult
  */
 /** @typedef {{ vehicle?: Sizes, uturnLength?: number }} RouteOpts */
@@ -65,6 +67,11 @@ export function createRouter(profile = 'bus') {
     route(chain, opts = {}) {
       const v = opts.vehicle && Object.keys(opts.vehicle).length ? opts.vehicle : null;
       const r = /** @type {any} */ (routeChain(G, chain, opts));
+      if (r.ok) {
+        // a stop over 100 m from the road gets no route, for every mode (review 34: Entur refuses the import otherwise)
+        const far = chain.findIndex((p, i) => !p.via && r.snaps[i].off > FAR_MAX_M);
+        if (far >= 0) return { ok: false, error: 'far-snap', point: far, metres: Math.round(r.snaps[far].off) };
+      }
       if (!r.ok) {
         if (!v) return r;
         // Is there a route without the limits? Then this vehicle is what stops it

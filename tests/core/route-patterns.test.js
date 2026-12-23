@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { tablePatterns, patternStates, pruneLineLinks } from '../../src/core/route-patterns.js';
+import { encodePolyline } from '../../src/routing/geometry.js';
 
 const stop = (/** @type {string} */ name, /** @type {string | null} */ stopId, extra = {}) => ({ name, stopId, bold: false, sep: false, isDwellArr: false, price: null, ...extra });
 const cell = (/** @type {string} */ time, extra = {}) => ({ time, dayOffset: 0, suffix: '', interchange: null, ...extra });
@@ -14,7 +15,8 @@ const k = (/** @type {string} */ a, /** @type {string} */ b) => `NSR:Quay:${a}|N
 /** A routed link between two of QUAYS' positions. @param {string} key */
 const link = (key, extra = {}) => {
   const [a, b] = key.split('|').map((id) => QUAYS.get(id));
-  return { polyline: 'x', distanceM: 1000, status: 'OK', from: [a?.lon, a?.lat], to: [b?.lon, b?.lat], tiles: { set: 'road', built: '2026-10-01', dataDate: '', hashes: {} }, ...extra };
+  // a real line between the Quays (it was the placeholder 'x'): a saved route's ends are measured against its stops now (review 34)
+  return { polyline: encodePolyline([[a?.lon ?? 0, a?.lat ?? 0], [b?.lon ?? 0, b?.lat ?? 0]], 6), precision: 6, distanceM: 1000, status: 'OK', from: [a?.lon, a?.lat], to: [b?.lon, b?.lat], tiles: { set: 'road', built: '2026-10-01', dataDate: '', hashes: {} }, ...extra };
 };
 /** The file after accepting `patterns` (their legs routed, the pattern recorded). @param {any[]} patterns @returns {any} */
 const accepted = (patterns) => ({ version: 1, line: 'L', snaps: {},
@@ -308,5 +310,27 @@ describe('routing patterns per vehicle group (backlog 93/107, design 2026-11-03 
     // a 2.6.0 file with another network's key keeps it (Review Focus 4)
     const tram = 'NSR:Quay:1|NSR:Quay:2|tram';
     expect(pruneLineLinks(rs, /** @type {any} */ ({ ...file, links: { [L12]: link(L12), [L23]: link(L23), [tram]: link(L12) } }), V)).toBeNull();
+  });
+});
+
+describe('a saved route with a stop over 100 m from it counts as not routed (review 34)', () => {
+  const M = 1 / 111195; // degrees of latitude per metre
+  /** @param {string} key @param {number} m metres the line starts north of its first Quay @param {any} [extra] */
+  const farLink = (key, m, extra = {}) => {
+    const [a, b] = key.split('|').map((id) => /** @type {any} */ (QUAYS.get(id)));
+    return link(key, { polyline: encodePolyline([[a.lon, a.lat + m * M], [b.lon, b.lat]], 6), precision: 6, ...extra });
+  };
+  const one = (/** @type {any} */ file) => { const [p] = pats(line([t('u1', ['0700', '0710'])], STOPS.slice(0, 2))); return states([p], file)[0]; };
+  const file = (/** @type {number} */ m, extra = {}) => ({ version: 1, line: 'L', snaps: {}, links: { [k('1', '2')]: farLink(k('1', '2'), m, extra) }, patterns: {} });
+
+  it('99 m is routed, 101 m is far: red, with the metres', () => {
+    expect(one(file(99)).legs[0].state).toBe('routed');
+    const far = one(file(101));
+    expect(far.legs[0]).toMatchObject({ state: 'far', gap: 101 });
+    expect(far.state).toBe('red');
+  });
+  it('an imported route is judged the same way, and without a flag', () => {
+    expect(one(file(99, { status: 'imported' })).legs[0].state).toBe('imported');
+    expect(one(file(150, { status: 'imported', flags: [] })).legs[0].state).toBe('far');
   });
 });

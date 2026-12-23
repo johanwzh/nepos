@@ -173,7 +173,7 @@ export function createMapView(el, { style, dark = false }) {
     onLinkClick(fn) { linkClick.push(fn); },
     /**
      * The stops of a routing pattern with their number and name (2026-10-31): HTML labels, so they work on every map
-     * style (raster styles have no fonts). @param {{ lon: number, lat: number, name: string, n: number }[]} stops
+     * style (raster styles have no fonts). far: the tooltip of a stop 20 to 100 m from its route (a yellow ring). @param {{ lon: number, lat: number, name: string, n: number, far?: string }[]} stops
      */
     setStopLabels(stops) {
       for (const m of labels) m.remove();
@@ -185,6 +185,7 @@ export function createMapView(el, { style, dark = false }) {
         const name = document.createElement('span');
         name.textContent = s.name;
         box.append(n, name);
+        if (s.far) { box.classList.add('rv-far'); box.title = s.far; }
         return new maplibregl.Marker({ element: box, anchor: 'left', offset: [-8, 0] }).setLngLat([s.lon, s.lat]).addTo(map);
       });
     },

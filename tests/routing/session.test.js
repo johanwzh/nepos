@@ -162,7 +162,7 @@ describe('routing session: orange patterns', () => {
     const saved = await acceptedFile();
     const moved = new Map(QUAYS);
     const q = /** @type {any} */ (QUAYS.get('NSR:Quay:5181'));
-    moved.set('NSR:Quay:5181', { lon: q.lon, lat: q.lat + 0.0015 }); // about 170 m north
+    moved.set('NSR:Quay:5181', { lon: q.lon, lat: q.lat + 0.0005 }); // about 55 m north (it was 170 m: over 100 m from its route a leg is not routed, review 34)
     const s = session([SARPSBORG], saved, { quayInfo: moved });
     await s.open();
     expect(stateOf(s, pid(SARPSBORG)).state).toBe('orange');
@@ -221,7 +221,7 @@ describe('routing session: orange patterns', () => {
     const saved = await acceptedFile();
     const moved = new Map(QUAYS);
     const q = /** @type {any} */ (QUAYS.get('NSR:Quay:5181'));
-    moved.set('NSR:Quay:5181', { lon: q.lon, lat: q.lat + 0.0015 });
+    moved.set('NSR:Quay:5181', { lon: q.lon, lat: q.lat + 0.0005 });
     const s = session([SARPSBORG], asImported(saved), { quayInfo: moved });
     await s.open();
     expect(stateOf(s, pid(SARPSBORG)).legs.map((/** @type {any} */ l) => l.state)).toEqual(['moved', 'moved']);
@@ -234,7 +234,7 @@ describe('routing session: orange patterns', () => {
     const saved = await acceptedFile();
     const moved = new Map(QUAYS);
     const q = /** @type {any} */ (QUAYS.get('NSR:Quay:5181'));
-    moved.set('NSR:Quay:5181', { lon: q.lon, lat: q.lat + 0.0015 });
+    moved.set('NSR:Quay:5181', { lon: q.lon, lat: q.lat + 0.0005 });
     const s = session([SARPSBORG], saved, { quayInfo: moved });
     await s.open();
     await s.route(pid(SARPSBORG));
@@ -371,5 +371,14 @@ describe('routing session: failures stay contained', () => {
     expect(r.links[key('1', '2')]).toBe(other);
     expect(r.snaps['NSR:Quay:1'].road).toBe('x');
     expect(Object.keys(r.patterns ?? {})).toContain('NSR:Quay:1 NSR:Quay:2');
+  });
+});
+
+describe('routing session: a stop over 100 m from the road (review 34)', () => {
+  it('the leg fails with the stop and the metres, and nothing is proposed as a route', async () => {
+    const router = { has: () => true, addTiles: () => [], route: () => ({ ok: false, error: 'far-snap', point: 1, metres: 150 }) };
+    const s = session([SARPSBORG.slice(0, 2)], EMPTY, { router: /** @type {any} */ (router) });
+    await s.route(pid(SARPSBORG.slice(0, 2)));
+    expect(leg(s, pid(SARPSBORG.slice(0, 2)), key('4455', '5181'))).toEqual({ state: 'far-snap', metres: 150, stopAt: 1 });
   });
 });

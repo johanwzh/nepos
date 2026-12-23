@@ -1,7 +1,7 @@
 // A link's status, computed live and cheaply, without routing (spec §6): routed, not routed, imported (a route that came
 // with a dataset: exported as it is, a warning until kept or routed again), or out of date (a Quay has moved more than
 // 5 m since it was routed or imported). Newer map data is only a notice in the session, never a status. Pure.
-import { linkMoved, hasRoute, IMPORTED } from './link-state.js';
+import { linkMoved, hasRoute, tooFar, IMPORTED } from './link-state.js';
 import { eachTrip, quayRef } from './link-pairs.js';
 import { isRoutedLine, profileFor } from '../routing/profiles.js';
 import { groupOf, groupKey } from './vehicle-limits.js';
@@ -14,7 +14,7 @@ import { linkFor } from './vehicle-links.js';
  * @param {Map<string, any>} quayInfo @returns {LinkStatus}
  */
 export function linkStatus(key, link, quayInfo) {
-  if (!link || !hasRoute(link)) return 'not-routed';
+  if (!link || !hasRoute(link) || tooFar(key, link, quayInfo)) return 'not-routed'; // a stop over 100 m from it: Entur refuses it (review 34)
   if (linkMoved(key, link, quayInfo)) return 'out-of-date';
   return link.status === IMPORTED ? 'imported' : 'routed';
 }

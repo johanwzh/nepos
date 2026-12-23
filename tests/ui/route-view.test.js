@@ -785,3 +785,41 @@ describe('a routing that could not be saved (review F-16, backlog 153)', () => {
     expect(q('.rv-unsaved')).toBeNull();
   });
 });
+
+describe('a stop far from its route (review 34, backlog 153)', () => {
+  /** A saved link whose line starts `m` metres north of Quay 1. @param {number} m */
+  const farLink = (m) => link(K13, { polyline: encodePolyline([[POS['NSR:Quay:1'][0], POS['NSR:Quay:1'][1] + m / 111195], POS['NSR:Quay:3']], 6) });
+
+  it('20 to 100 m: a ring on the stop on the map, and the metres in the stop list', async () => {
+    session.file().links[K13] = farLink(50);
+    await open();
+    thumbs()[1].click();
+    await settle();
+    expect(drawn.labels.map((s) => [s.n, s.far])).toEqual([[1, 'Stoppet ligger 50 m fra veien'], [2, undefined]]);
+    const first = /** @type {HTMLElement} */ (rv().querySelector('.rv-st'));
+    expect(first.classList.contains('rv-farstop')).toBe(true);
+    expect(first.textContent).toContain('50 m');
+    expect(rv().querySelectorAll('.rv-farstop')).toHaveLength(1);
+  });
+
+  it('under 20 m there is no ring', async () => {
+    session.file().links[K13] = farLink(15);
+    await open();
+    thumbs()[1].click();
+    await settle();
+    expect(drawn.labels.every((s) => s.far === undefined)).toBe(true);
+    expect(rv().querySelectorAll('.rv-farstop')).toHaveLength(0);
+  });
+
+  it('over 100 m the leg is not routed: the info says which stop and how far', async () => {
+    session.file().links[K13] = farLink(150);
+    const base = session.states;
+    session.states = () => base().map((x) => (x.pattern.id === 'B' ? { ...x, state: 'red', legs: [{ key: K13, state: 'far', gap: 150 }] } : x));
+    await open();
+    thumbs()[1].click();
+    await settle();
+    expect(drawn.links.find((l) => l.key === K13)?.state).toBe('failed');
+    expect(q('.rv-info')?.textContent).toContain('Stopp 1 ligger 150 m fra nærmeste vei');
+    expect(q('.rv-check .rv-failed')).not.toBeNull();
+  });
+});
