@@ -31,3 +31,15 @@ describe('parseCellInput (the 1.5.7 grid rules)', () => {
     for (const bad of ['', '7', '12345', '3000', '0760', 'abcd', '25:99']) expect(parseCellInput(bad)).toBe(null);
   });
 });
+
+describe('times from a spreadsheet with a dot (review 41)', () => {
+  it('07.05 and 7.05 are 07:05; 24.10 is allowed as 24:10', () => {
+    expect(parseCellInput('07.05')).toEqual({ time: '0705', dayOffset: 0, suffix: '' });
+    expect(parseCellInput('7.05')).toEqual({ time: '0705', dayOffset: 0, suffix: '' });
+    expect(parseCellInput('24.10')).toEqual({ time: '2410', dayOffset: 0, suffix: '' });
+    expect(parseCellInput('07.05p')).toEqual({ time: '0705', dayOffset: 0, suffix: 'p' });
+  });
+  it('a lone 5 or 45, a dash, a bad hour or minute are not times', () => {
+    for (const s of ['5', '45', '07-05', '07.60', '30.00', '7.5', '1.200']) expect(parseCellInput(s)).toBeNull();
+  });
+});

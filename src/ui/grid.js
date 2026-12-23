@@ -2223,8 +2223,10 @@ function onPaste(e) {
   let cols = 0, usedRows = 0, usedCols = 0;
   block.forEach((row, dr) => { cols = Math.max(cols, row.length); row.forEach((p, dc) => { if (p) { usedRows = dr + 1; usedCols = Math.max(usedCols, dc + 1); } }); });
   if (!usedRows && !block.some((row) => row.includes(''))) return; // nothing that reads as a time
-  pasteBlock({ rows: block.length, cols, usedRows, usedCols }, (r, c, sr, sc) => {
+  let skipped = 0;
+  const done = pasteBlock({ rows: block.length, cols, usedRows, usedCols }, (r, c, sr, sc) => {
     const p = block[sr][sc];
+    if (p === false) skipped++; // text that is not a time: the cell keeps its time
     if (p === undefined || p === false) return;
     const col = grid.cols[c];
     if (p === '') { col.cells[r] = null; return; }
@@ -2236,6 +2238,7 @@ function onPaste(e) {
     if (prev && cell.time !== '|') keepMarks(prev, cell);
     col.cells[r] = cell;
   });
+  if (done && skipped) showMessage(t('pasteSkipped', skipped)); // no silent skipping (review 41)
 }
 
 /**

@@ -14,7 +14,7 @@ export function parseCellInput(raw) {
   if (marks.includes('a') && marks.includes('p')) return null;
   /** @type {'' | 'a' | 'p'} */
   const suffix = marks.includes('a') ? 'a' : marks.includes('p') ? 'p' : '';
-  const cm = raw.match(/^(\d{1,2}):(\d{2})(?::\d+)?$/);
+  const cm = raw.match(/^(\d{1,2})[:.](\d{2})(?::\d+)?$/); // 07:05, and 07.05 from a spreadsheet (review 41)
   if (cm) {
     const h = parseInt(cm[1], 10), m = parseInt(cm[2], 10);
     if (h <= 29 && m <= 59) return { time: String(h).padStart(2, '0') + String(m).padStart(2, '0'), dayOffset: 0, suffix };

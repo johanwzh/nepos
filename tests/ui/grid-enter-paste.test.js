@@ -51,3 +51,17 @@ describe('a paste after Enter or a typed digit is kept', () => {
     expect(times()[1]).toBe('0800 1234 0820 0830');
   });
 });
+
+describe('a paste that has cells that are not times (review 41)', () => {
+  const msg = () => document.getElementById('msg-text')?.textContent ?? '';
+  it('07.05 from a spreadsheet is read as 07:05', () => {
+    click(td(0, 0)); paste('07.05');
+    expect(times()[0].split(' ')[0]).toBe('0705');
+    expect(document.getElementById('msg-dlg')?.hasAttribute('open')).toBeFalsy();
+  });
+  it('cells that are not times keep their old time, and one message says how many', () => {
+    click(td(0, 0)); paste('5\n45\n0120\n0130');
+    expect(times()[0]).toBe('0700 0710 0120 0130'); // the first two are skipped: old times stay
+    expect(msg()).toContain('2');
+  });
+});
