@@ -151,11 +151,10 @@ describe('from the first Antu run (user 2026-10-27)', () => {
     expect(line.split('<ServiceJourney ').length - 1).toBe(6);
   });
 
-  it('warns when a/p leaves a stop with no use: a on the first stop, p on the last (JourneyPattern stop point without boarding or alighting)', () => {
+  it('an a on the first stop and a p on the last are ignored: no error (user 2026-12-23, review 39; they were an error from 2026-10-27, and an old file that has them could not be opened clean)', () => {
     const { rs, grid } = gridOf(miniErn());
     grid.cols[1].cells[0].suffix = 'a';
     grid.cols[2].cells[2].suffix = 'p';
-    const issues = check(rs).filter((i) => i.code === 'stop-no-use');
-    expect(issues.map((i) => [i.level, i.where?.column, i.where?.row])).toEqual([['error', 2, 0], ['error', 3, 2]]); // not allowed (user 2026-10-27)
+    expect(check(rs).filter((i) => i.code === 'stop-no-use')).toEqual([]);
   });
 });

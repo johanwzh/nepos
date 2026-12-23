@@ -262,17 +262,16 @@ function checkRoute(code, rs, { orgs, copy, brandings, calendars, quayInfo, add,
         if (col.block && !col.cells.some(timed)) { addIssue('error', 'block-empty', { ...r, where: { ...where, column: ci + 1 } }); return; }
         if (!col.cells.some(timed)) return;
         const at = { ...where, column: (col.parentCi ?? ci) + 1 };
-        // a on a trip's first stop or p on its last leaves nobody getting on or off there (Antu: "JourneyPattern stop
-        // point without boarding or alighting"; user 2026-10-27)
+        // a stop in the middle with an a on one of its times and a p on the other leaves nobody getting on or off there (Antu: "JourneyPattern
+        // stop point without boarding or alighting"). An a on a trip's first stop or a p on its last says nothing there and is ignored
+        // (user 2026-12-23, review 39: it was an error, and an old file with such a mark could not be opened clean)
         const calls = journeyStops(grid, col);
         if (calls.length >= 2 && col.parentCi == null) { // a block's trips: said once, on the first trip
           // an a or p on either time of a stop counts (a waiting stop has two; review 29): and a stop in the middle with an a on one time and a p on
           // the other has nobody on or off either
           const mark = (/** @type {any} */ c, /** @type {string} */ m) => [c.arrCell, c.depCell].some((/** @type {any} */ x) => x?.suffix === m);
           calls.forEach((c, i) => {
-            const noOn = i === calls.length - 1 || mark(c, 'a'), noOff = i === 0 || mark(c, 'p');
-            const bad = i === 0 ? mark(c, 'a') : i === calls.length - 1 ? mark(c, 'p') : mark(c, 'a') && mark(c, 'p');
-            if (bad && noOn && noOff) addIssue('error', 'stop-no-use', { ...r, where: { ...at, row: c.ri } });
+            if (i > 0 && i < calls.length - 1 && mark(c, 'a') && mark(c, 'p')) addIssue('error', 'stop-no-use', { ...r, where: { ...at, row: c.ri } });
           });
         }
         // A guarantee says little without how long the trip waits (user 2026-10-24; Antu INTERCHANGE_2/3)

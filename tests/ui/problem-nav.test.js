@@ -104,6 +104,14 @@ describe('the problems marker', () => {
     expect(cell?.classList.contains('is-anchor')).toBe(true);
   });
 
+  it('"nobody can get on or off here" marks the time it is about, not the stop name of the first row (review 39)', () => {
+    goToProblem({ level: 'error', code: 'stop-no-use', route: '50', where: { tableSet: 'Fram', period: '', column: 1, row: 1, setId: app.routeState.tableSets[0].id } });
+    const cell = document.querySelector('#tbl td[data-r="1"][data-c="0"]');
+    expect(cell?.classList.contains('go-here')).toBe(true);
+    expect(cell?.classList.contains('is-anchor')).toBe(true);
+    expect(document.querySelectorAll('.go-here')).toHaveLength(1);
+  });
+
   it('a table set without a name: opens its edit dialog', () => {
     const issue = lineIssues('50').find((i) => i.code === 'table-set-name');
     goToProblem(/** @type {any} */ (issue));

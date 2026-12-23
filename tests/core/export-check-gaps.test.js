@@ -21,11 +21,11 @@ describe('the export check, rules that were not tested', () => {
     const i = checkForExport({ routes: [{ code: '1', rs: a, status: 'ok' }, { code: '2', rs: b, status: 'ok' }], orgs: [], register: null, orgMode: 'codespace', codespace: 'TST', orgsProblem: '', brandings: [], calendars: [], quayInfo: new Map() });
     expect(i.map((x) => x.code)).toContain('network-copies-differ');
   });
-  it('p on the departure of a waiting last stop is said', () => {
+  it('p on the departure of a waiting last stop is ignored (it was said: user 2026-12-23, review 39: a p on a trip\'s last stop says nothing)', () => {
     const { rs, grid } = gridOf(miniErn({ times: [['0700', '0710', '0720']] }));
     grid.stops[1] = { ...grid.stops[2], isDwellArr: true };
     const base = check(rs).map((i) => i.code); grid.cols[0].cells[2].suffix = 'p';
     const extra = check(rs).map((i) => i.code).filter((c) => !base.includes(c));
-    expect(extra.length).toBeGreaterThan(0);
+    expect(extra).toEqual([]);
   });
 });

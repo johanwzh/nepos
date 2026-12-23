@@ -111,11 +111,12 @@ export function genLineXml(routeCode, rs, data, { timestamp } = {}) {
                 for (const variant of tripVariants(grid, col, colDays.get(col) ?? [])) {
                     const calls = variant.calls;
                     if (calls.length < 2) continue;
-                    const jpStopList = calls.map(({ stopId, name, arrCell, depCell }) => ({
+                    const jpStopList = calls.map(({ stopId, name, arrCell, depCell }, idx) => ({
                         stopId, name, arrCell, depCell,
-                        // an a or p on either time of the stop counts (a waiting stop has two; review 29)
-                        forBoarding:  ![arrCell, depCell].some((c) => c?.suffix === 'a'),
-                        forAlighting: ![arrCell, depCell].some((c) => c?.suffix === 'p'),
+                        // an a or p on either time of the stop counts (a waiting stop has two; review 29), except an a on the trip's first stop and a p on its
+                        // last: nobody alights where a trip starts or boards where it ends, so the mark says nothing there (review 39)
+                        forBoarding:  idx === 0 || ![arrCell, depCell].some((c) => c?.suffix === 'a'),
+                        forAlighting: idx === calls.length - 1 || ![arrCell, depCell].some((c) => c?.suffix === 'p'),
                         requestStop:  !!(depCell.req || arrCell?.req), // a waiting stop: either of its times
                         booking:      depCell.booking ?? arrCell?.booking ?? null,
                     }));

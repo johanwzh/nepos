@@ -120,14 +120,15 @@ export function goToProblem(issue) {
     markHere(document.querySelector(`.cw-dest[data-dr="${first}"][data-dc="${col}"]`), c === 'dest-missing' ? fill : fix);
     return;
   }
-  if (c.startsWith('stop-')) {
-    const ri = stopRowFor(c);
-    if (ri >= 0) { selectStopCell(ri); markHere(document.querySelector(`.g-td-name[data-ri="${ri}"]`), c === 'stop-missing' ? fill : fix); }
-    return;
-  }
+  // a problem about one time (a leg too fast, nobody on or off a stop, a booking) marks that time; 'stop-no-use' is tested before the stop- rule below (review 39)
   if ((c === 'speed-over' || c === 'stop-no-use' || c.startsWith('booking-')) && issue.where?.row != null) {
     selectCell(issue.where.row, col);
     markHere(document.querySelector(`#tbl td[data-r="${issue.where.row}"][data-c="${col}"]`), fix);
+    return;
+  }
+  if (c.startsWith('stop-')) {
+    const ri = stopRowFor(c);
+    if (ri >= 0) { selectStopCell(ri); markHere(document.querySelector(`.g-td-name[data-ri="${ri}"]`), c === 'stop-missing' ? fill : fix); }
     return;
   }
   if (issue.where?.column != null) {

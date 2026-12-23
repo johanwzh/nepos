@@ -251,7 +251,7 @@ export function expectedTrips({ codespace: cs, routes, calendars, orgs, orgMode 
               return { stopId: c.stopId, arr: cellMins(last ? (c.arrCell ?? c.depCell) : i === 0 ? null : c.arrCell), dep: last ? null : cellMins(c.depCell),
                 notes: [...new Set(both.map((x) => x?.note?.trim().replace(NOT_XML, '')).filter(Boolean))],
                 // Nobody gets off at the first stop nor on at the last; an "a" (alighting only) or "p" (boarding only) on either time of the stop counts
-                board: !last && !both.some((x) => x?.suffix === 'a'), alight: i > 0 && !both.some((x) => x?.suffix === 'p'),
+                board: !last && (i === 0 || !both.some((x) => x?.suffix === 'a')), alight: i > 0 && (last || !both.some((x) => x?.suffix === 'p')), // an a on the first stop and a p on the last say nothing (review 39)
                 req: both.some((x) => !!x?.req), dd: dest ? dest.text : null, booked: !!both.find((x) => x?.booking)?.booking };
             });
             const label = `${rs.publicCode || code} ${set.name ?? ''} ${col.dayCode} ${fmt(calls[0].dep)}${col.parentCi != null ? ' (interval)' : ''}`;

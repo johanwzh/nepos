@@ -144,3 +144,21 @@ describe('21: two line files with the same trips (a copied file, a sync conflict
     for (const lang of ['en', 'no']) expect(/** @type {any} */ (STRINGS)[lang]['chk:duplicate-trip-ids']('50|3')).toContain('50');
   });
 });
+
+describe('39: an a on a trip\'s first stop and a p on its last say nothing (user 2026-12-23)', () => {
+  const plain = ern({ rows: [0, 1, 2], cols: [{ t: ['0700', '0710', '0720'] }] });
+  const marked = ern({ rows: [0, 1, 2], cols: [{ t: ['0700', '0710', '0720'], m: [1, 0, 2] }] }); // a on the first, p on the last
+  it('the export check does not stop the export for them', () => {
+    expect(run(marked).issues.filter((i) => i.code === 'stop-no-use')).toEqual([]);
+  });
+  it('the export is the same as without the marks: nothing written for them, the same pattern', () => {
+    const a = run(plain), b = run(marked);
+    expect(b.line).toBe(a.line);
+    expect(b.probe.errors).toEqual([]);
+  });
+  it('the a still means no boarding on a stop that is not the first', () => {
+    const x = run(ern({ rows: [0, 1, 2], cols: [{ t: ['0700', '0710', '0720'], m: [0, 1, 0] }] }));
+    expect(x.line).toContain('<ForBoarding>false</ForBoarding>');
+    expect(x.probe.errors).toEqual([]);
+  });
+});
