@@ -337,7 +337,7 @@ describe('the stop at the selected row, at the top of the map pane', () => {
 describe('stop picking review fixes', () => {
   it('points unlinked stops at the map pane, not the removed menu item', () => {
     expect(nameCell(3).title).not.toContain('Finn stopp');
-    expect(nameCell(3).title).toContain('F6');
+    expect(nameCell(3).title).toContain('Alt+M'); // review 54: F6 never had a handler; the map pane is Alt+M
   });
 });
 
