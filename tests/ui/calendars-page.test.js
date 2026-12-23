@@ -306,3 +306,33 @@ describe('the save / discard bar on Kalendere (2.5)', () => {
     expect((await saved())[0].name).toBe('Vinter 2');
   });
 });
+
+describe('a name typed first is not lost at the next click (review 5)', () => {
+  const typeName = (/** @type {string} */ v) => { const i = /** @type {HTMLInputElement} */ (other().querySelector('.ce-name')); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); };
+  const clickDay = (/** @type {string} */ d) => { day(d).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })); document.body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); };
+  it('rename a saved calendar, then click a day: the draft has the new name and the new day', () => {
+    app.calendars = [{ id: 'c1', name: 'Vinter', ranges: [['20261201', '20261231']] }];
+    showInEditor('calendar', 'c1');
+    typeName('Vinter 2027');
+    clickDay('20261215');
+    const d = app.calendarDrafts.get('c1');
+    expect(d?.name).toBe('Vinter 2027');
+    expect(calendarDays(/** @type {any} */ (d)).includes('20261215')).toBe(false);
+    expect(/** @type {HTMLInputElement} */ (other().querySelector('.ce-name')).value).toBe('Vinter 2027');
+  });
+  it('rename, then "remove holidays": the name stays', () => {
+    app.calendars = [{ id: 'c1', name: 'Vinter', ranges: [['20261201', '20261231']] }];
+    showInEditor('calendar', 'c1');
+    typeName('Vinter 2027');
+    /** @type {HTMLElement} */ (other().querySelector('.ce-hol-off')).click();
+    expect(app.calendarDrafts.get('c1')?.name).toBe('Vinter 2027');
+  });
+  it('rename, then Duplicate: the copy is named after the new name', () => {
+    app.calendars = [{ id: 'c1', name: 'Vinter', ranges: [['20261201', '20261231']] }];
+    showInEditor('calendar', 'c1');
+    typeName('Vinter 2027');
+    /** @type {HTMLElement} */ (other().querySelector('.ce-dup')).click();
+    expect([...app.calendarDrafts.values()].find((c) => c.id !== 'c1')?.name).toContain('Vinter 2027');
+    expect(app.calendarDrafts.get('c1')?.name).toBe('Vinter 2027');
+  });
+});

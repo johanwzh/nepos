@@ -139,7 +139,8 @@ function addMonths(ym, n) {
 
 /** Change the open calendar: the change is a draft until saved. @param {Calendar} cal @param {(c: Calendar) => Calendar} fn */
 function edit(cal, fn) {
-  app.calendarDrafts.set(cal.id, fn({ ...cal, ranges: cal.ranges.map((r) => /** @type {[string, string]} */ ([...r])) }));
+  const base = current(cal.id) ?? cal; // a name typed before is in the draft, not in the calendar the editor was drawn with
+  app.calendarDrafts.set(cal.id, fn({ ...base, ranges: base.ranges.map((r) => /** @type {[string, string]} */ ([...r])) }));
   renderCalendarsPage();
 }
 
@@ -329,7 +330,8 @@ export function renderCalendarEditor(host, cal) {
   next.addEventListener('click', () => { app.calendarMonth = addMonths(start, 3); renderCalendarsPage(); });
   const dup = el('button', 'ce-dup', t('calDuplicate'));
   dup.addEventListener('click', () => {
-    const copy = { ...newCalendar(t('calCopyName', cal.name)), ranges: shiftRanges(cal.ranges, 364) };
+    const latest = current(cal.id) ?? cal;
+    const copy = { ...newCalendar(t('calCopyName', latest.name)), ranges: shiftRanges(latest.ranges, 364) };
     app.calendarDrafts.set(copy.id, copy);
     open(copy.id);
   });
