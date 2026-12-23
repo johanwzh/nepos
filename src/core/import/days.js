@@ -51,7 +51,7 @@ export function clippedPeriodsUsed(ld) {
   if (!clipped.size) return [];
   /** @type {Set<string>} */
   const used = new Set();
-  for (const t of ld.trips) for (const dt of t.dayTypes) for (const a of dayAssignmentsOf(ld.scope, dt)) if (a.period && clipped.has(a.period)) used.add(a.period);
+  for (const t of ld.trips) for (const dt of t.dayTypes) for (const a of dayAssignmentsOf(ld.scope, dt)) if (a.available && a.period && clipped.has(a.period)) used.add(a.period);
   return [...used].sort();
 }
 

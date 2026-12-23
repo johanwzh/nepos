@@ -250,6 +250,7 @@ async function start() {
 
 /** @param {LineHeader[]} lines @param {boolean} on */
 function tick(lines, on) {
+  if (imp.problem.startsWith('line-twice:')) imp.problem = ''; // it named a pick that has changed
   for (const l of lines) if (!l.flexible) { if (on) imp.ticked.add(l.file); else imp.ticked.delete(l.file); }
   render();
 }
@@ -320,7 +321,10 @@ function renderBatch(body) {
       <aside class="imp-nav" id="imp-nav"></aside>
     </div>`;
     q(body, '#imp-discard').addEventListener('click', () => {
-      if (imp.writing || !confirm(t('impDiscardConfirm'))) return;
+      if (imp.writing) return;
+      // routes that could not be written are lost with the batch: say so (review 61)
+      const left = linksLeft();
+      if (!confirm(left ? `${t('impDiscardConfirm')}\n${t('impDiscardLinks', left)}` : t('impDiscardConfirm'))) return;
       discardBatch();
       render();
     });
@@ -795,12 +799,13 @@ async function runImport(trigger) {
   // the app's state follows the writes only while the project is the one that was open when Import started (review 25, C-7)
   const same = () => app.fs === fs;
   const retry = [...b.pendingLinks];
-  imp.writing = { done: 0, total: plan.lines.length + retry.length };
-  const bodyEl = $('import-body');
-  if (bodyEl) renderFoot(bodyEl);
   let painted = Date.now();
   const ok = await runAction(async () => {
     try {
+      // set inside the try: whatever fails below, `writing` is cleared and the project can be closed again
+      imp.writing = { done: 0, total: plan.lines.length + retry.length };
+      const bodyEl = $('import-body');
+      if (bodyEl) renderFoot(bodyEl);
       // the routes a failed try left behind: the lines are in the project, only their routes are to write
       for (const [id, p] of retry) {
         await writeLineLinks(fs, p.code, p.links);
@@ -808,8 +813,9 @@ async function runImport(trigger) {
         b.pendingLinks.delete(id);
         if (imp.writing) imp.writing.done++;
       }
-      if (plan.calendars) { await writeCalendars(fs, plan.calendars); if (same()) app.calendars = plan.calendars; }
-      if (plan.companies) { await writeOrgs(fs, plan.companies); if (same()) app.orgs = plan.companies; }
+      // no line left to write (only routes): the calendars and organisations are not written again
+      if (plan.calendars && plan.lines.length) { await writeCalendars(fs, plan.calendars); if (same()) app.calendars = plan.calendars; }
+      if (plan.companies && plan.lines.length) { await writeOrgs(fs, plan.companies); if (same()) app.orgs = plan.companies; }
       for (const l of plan.lines) {
         await writeRoute(fs, l.code, l.text);
         // written: the line is in the project, and a second try must not write it again
@@ -862,7 +868,8 @@ function quaysLoaded() {
  */
 async function leaveGuard(reason) {
   // Import is writing into this project: closing it or opening another now would put the lines in the wrong one (review 25, C-7)
-  if (imp.writing) { showMessage(t('impWritingClose')); return false; }
+  // (an export, which leaves the project open, goes on)
+  if (imp.writing && !reason) { showMessage(t('impWritingClose')); return false; }
   if (reason || !batchOpen()) return true;
   return confirm(t('impLeaveProject'));
 }

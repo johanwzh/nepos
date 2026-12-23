@@ -102,6 +102,13 @@ describe('60: a period that ends in the year 9999', () => {
     expect(lineIssues(draft).some((x) => x.code === 'period-clipped')).toBe(true);
   });
 
+  it('review: a cut period that a trip only takes days away with (isAvailable false) is not said', () => {
+    const sh = sharedXml(base({ dayTypes: [{ id: 'D:x' }], periods: [{ id: 'P', from: '2026-01-05', to: '9999-12-31' }],
+      dayAssignments: [{ dayType: 'D:x', date: '2026-01-06' }, { dayType: 'D:x', period: 'P', available: false }] }));
+    const draft = draftOf(sh, line({ trips: [trip('T:1', ['D:x'])] }));
+    expect(lineIssues(draft).some((x) => x.code === 'period-clipped')).toBe(false);
+  });
+
   it('an ordinary period is not touched and not said', () => {
     const draft = draftOf(sharedXml(base()), line());
     expect(lineIssues(draft).some((x) => x.code === 'period-clipped')).toBe(false);
@@ -128,6 +135,15 @@ describe('61: the count of routes counts the stops the trip serves', () => {
     const { stats, links } = importedLinks(draft, ctx, new Set(['T:1']));
     expect(stats).toEqual({ pairs: 1, imported: 1, missing: 0 });
     expect(Object.keys(links)).toEqual(['NSR:Quay:1|NSR:Quay:3|bus']);
+  });
+
+  it('review: a pattern whose links end at the passed stop does not hide a link the file holds from the first served stop to the next', () => {
+    const links = [L('L12', 1, 2), L('L23', 2, 3), L('L13', 1, 3)];
+    const draft = draftOf(sharedXml(base({ links })),
+      line({ patterns: [{ id: 'JP', route: 'R', links: ['L12', 'L23'], points: ['S:1', { ssp: 'S:2', board: false, alight: false }, 'S:3'] }] }));
+    const r = importedLinks(draft, ctx, new Set(['T:1']));
+    expect(r.stats).toEqual({ pairs: 1, imported: 1, missing: 0 });
+    expect(Object.keys(r.links)).toEqual(['NSR:Quay:1|NSR:Quay:3|bus']);
   });
 
   it('a trip with no passed stop counts as before', () => {

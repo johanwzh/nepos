@@ -118,7 +118,10 @@ export function importedLinks(draft, ctx, trips) {
       seen.add(key);
       stats.pairs++;
       const ref = jp?.links[i];
-      const l = (ref && lookup(draft.ld.scope, 'links', ref)) || findBySsp(a.ssp, b.ssp);
+      // the pattern's link for this place; when it does not run between these two served stops (it ends at a passed stop), the
+      // file's own link between them is the one
+      let l = ref ? lookup(draft.ld.scope, 'links', ref) : undefined;
+      if (!l || l.from !== a.ssp || l.to !== b.ssp) l = findBySsp(a.ssp, b.ssp);
       if (!l || l.coords.length < 2 || l.from !== a.ssp || l.to !== b.ssp) { stats.missing++; continue; }
       let dist = l.distance;
       if (dist == null) { dist = 0; for (let k = 1; k < l.coords.length; k++) dist += haversineM(/** @type {any} */ (l.coords[k - 1]), /** @type {any} */ (l.coords[k])); }

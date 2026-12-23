@@ -634,6 +634,19 @@ describe('review D: the import page and closing the project', () => {
     expect(imp.batch).toBeNull();
   });
 
+  it('review 25: an export, which leaves the project open, is not refused with the “close the project” message while Import writes', async () => {
+    await ready();
+    const held = holdWrites();
+    button('#imp-import').click();
+    await settle();
+    expect(imp.writing).not.toBeNull();
+    /** @type {HTMLElement} */ (document.getElementById('msg-text')).textContent = '';
+    expect(await beforeLeave('export')).toBe(true);
+    expect(/** @type {HTMLElement} */ (document.getElementById('msg-text')).textContent).toBe('');
+    held.release();
+    await settle();
+  });
+
   it('25 (C-7): the app state follows the writes only while the project is still the one that was open', async () => {
     await ready();
     const held = holdWrites();
@@ -707,13 +720,38 @@ describe('review D: the import page and closing the project', () => {
     expect(imp.stage).toBe('choose');
     expect(text('.imp-notice')).toContain('TST:Line:1');
     expect(text('.imp-notice')).toContain('samme linje');
+    // review: the message goes when the ticks change (it said something that is no longer true)
+    const one = /** @type {HTMLInputElement} */ (all('.lv-row')[1].querySelector('.imp-tick'));
+    one.checked = false;
+    one.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(text('.imp-notice')).not.toContain('samme linje');
+  });
+
+  it('review 61: discarding while routes are left says so before it throws them away', async () => {
+    await ready();
+    const write = fs.writeBytes.bind(fs);
+    fs.writeBytes = async (/** @type {string} */ path, /** @type {Uint8Array} */ bytes) => {
+      if (path.startsWith('data/links/')) throw new Error('disk full');
+      return write(path, bytes);
+    };
+    button('#imp-import').click();
+    await settle();
+    expect(imp.batch?.pendingLinks.size).toBe(1);
+    const ask = vi.fn(() => false);
+    window.confirm = ask;
+    button('#imp-discard').click();
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(/** @type {any} */ (ask.mock.calls[0])[0]).toContain('Rutene til 1 linje');
+    expect(imp.batch).not.toBeNull(); // the user said no
   });
 
   it('61 (C-20): when the routes cannot be written the line is kept as written, Import stays on for the routes, and the next try writes only them', async () => {
     await ready();
     const write = fs.writeBytes.bind(fs);
     let fail = true;
+    const wrote = /** @type {string[]} */ ([]);
     fs.writeBytes = async (/** @type {string} */ path, /** @type {Uint8Array} */ bytes) => {
+      wrote.push(path);
       if (fail && path.startsWith('data/links/')) { fail = false; throw new Error('disk full'); }
       return write(path, bytes);
     };
@@ -725,8 +763,12 @@ describe('review D: the import page and closing the project', () => {
     expect(imp.batch).not.toBeNull();
     expect(button('#imp-import').disabled).toBe(false);
     expect(text('.imp-foot-state')).toBe('Rutene til 1 linje er ikke skrevet ennå. Importer skriver dem.');
+    const before = wrote.length;
     button('#imp-import').click();
     await settle();
+    // the retry writes the routes only: not the calendars or the organisations again
+    expect(wrote.slice(before).every((p) => p.startsWith('data/links/'))).toBe(true);
+    expect(wrote.length).toBeGreaterThan(before);
     expect(await fs.list('data/routes')).toHaveLength(1); // the line is not written again
     expect(await fs.list('data/links')).toHaveLength(1);
     expect(app.lineLinks.size).toBe(1);
