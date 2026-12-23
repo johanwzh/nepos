@@ -46,7 +46,7 @@ export const app = {
   faresError: null,
   /** @type {string | null} the open fare product (p:<id>) or rider category (c:<id>) */
   fareSelected: null,
-  /** @type {Map<string, { kind: 'product' | 'category', value: any }>} unsaved fare edits */
+  /** @type {Map<string, { kind: 'product' | 'category', value: any, seed?: boolean }>} unsaved fare edits (`seed`: the three starting categories a first visit makes; they count as unsaved only together with a real edit) */
   fareDrafts: new Map(),
   /** @type {Map<string, import('../core/networks.js').Network>} the Networks created this session (the lines carry the saved ones, in #NTV) */
   networks: new Map(),

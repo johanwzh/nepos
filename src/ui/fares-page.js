@@ -14,7 +14,7 @@ import { renderZoneSection } from './fare-zone-section.js';
 import { toggleCalendarPop, closeCalendarPop } from './calendar-pop.js';
 import { ensureFareZones, loadCachedFareZones } from './fare-zones.js';
 import {
-  currentFares, currentProduct, currentCategory, setProductDraft, setCategoryDraft, saveAllFares, discardAllFares, unsavedFareCount, stopPlaceOf, writeFaresNow,
+  currentFares, currentProduct, currentCategory, setProductDraft, setCategoryDraft, saveAllFares, discardAllFares, stopPlaceOf, writeFaresNow,
 } from './fare-drafts.js';
 import {
   USER_TYPES, CURRENCIES, defaultCategories, newProduct, matrixStops, squareMate, matrixStatus, signature, setPrice, unusedCategories, zoneStatus,
@@ -413,7 +413,7 @@ export function renderFaresPage() {
   if (app.faresError) { body.appendChild(el('p', 'assets-status bad', t('faresUnreadable'))); return; }
   // A project's first visit: the three starting categories, as unsaved entries the first Save writes
   if (!app.fares.categories.length && ![...app.fareDrafts.values()].some((d) => d.kind === 'category')) {
-    for (const c of defaultCategories({ adult: t('fareCatAdult'), child: t('fareCatChild'), senior: t('fareCatSenior') })) setCategoryDraft(c);
+    for (const c of defaultCategories({ adult: t('fareCatAdult'), child: t('fareCatChild'), senior: t('fareCatSenior') })) app.fareDrafts.set(`c:${c.id}`, { kind: 'category', value: c, seed: true });
   }
   const f = currentFares();
   const sel = app.fareSelected;
@@ -447,7 +447,7 @@ export function initFaresPage() {
     if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 's' || currentPage() !== 'fares' || document.querySelector('dialog[open]')) return;
     e.preventDefault();
     commitFocusedField(); // a price still being typed goes in first
-    if (unsavedFareCount()) void saveOpen();
+    if (app.fareDrafts.size) void saveOpen();
   }, true);
 }
 

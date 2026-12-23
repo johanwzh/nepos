@@ -9,7 +9,11 @@ import { quayInfo } from './quays.js';
 /** @typedef {import('../core/fares.js').FareProduct} FareProduct */
 /** @typedef {import('../core/fares.js').RiderCategory} RiderCategory */
 
-export const unsavedFareCount = () => app.fareDrafts.size;
+/** Fare edits that count as unsaved: the starting categories a first visit to the Fares page makes do not, until something else is edited. */
+export function unsavedFareCount() {
+  const all = [...app.fareDrafts.values()];
+  return all.some((d) => !d.seed) ? all.length : 0;
+}
 
 /** @returns {Fares} */
 export function currentFares() {

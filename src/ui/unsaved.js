@@ -30,7 +30,7 @@ export async function saveEverything(trigger = null) {
   if (!(await saveAllRoutes(trigger))) ok = false;
   if ((await saveAllCalendars()) === false) ok = false;
   applyFareViewEdits(); // prices typed in the timetable's Fares view and not applied: they become a fare edit, which is saved next
-  if ((await saveAllFares()) === false) ok = false;
+  if (unsavedFareCount() && (await saveAllFares()) === false) ok = false; // not for the starting categories of a visit alone
   if ((await saveAllResources()) === false) ok = false;
   refreshAll();
   if (!ok && !(/** @type {HTMLDialogElement | null} */ (document.getElementById('msg-dlg'))?.open)) { // a failed write has said why; a nameless draft has not

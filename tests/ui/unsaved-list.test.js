@@ -16,6 +16,7 @@ import { initResourcesPage } from '../../src/ui/resources-page.js';
 import { initListsPage } from '../../src/ui/lists-page.js';
 import { initFaresPage } from '../../src/ui/fares-page.js';
 import { MENUS, initMenus } from '../../src/ui/menus.js';
+import { unsavedTotal } from '../../src/ui/unsaved.js';
 import { createMemoryFs, readText } from '../../src/project/fs.js';
 import { createProject } from '../../src/project/create.js';
 import { writeRoute } from '../../src/project/routes.js';
@@ -68,6 +69,37 @@ describe('closing the project', () => {
     brandDraft(); expect(await beforeLeave('export')).toBe(true);
     expect(/** @type {any} */ (window.confirm).mock.calls[0][0]).toContain('Eksporten');
     expect(JSON.stringify(await brandingsOnDisk())).toContain('NYTT NAVN');
+  });
+});
+
+describe('just visiting Fares (review 50)', () => {
+  it('seeds the three starting categories, but they are not an unsaved change', async () => {
+    setPage('fares'); await settle();
+    expect(app.fareDrafts.size).toBe(3); expect(unsavedTotal()).toBe(0);
+    expect(editItem('Lagre alle endringer').disabled).toBe(true);
+  });
+  it('closing the project does not ask, and "Save all" does not write them', async () => {
+    setPage('fares'); await settle();
+    await closeProject(); await settle();
+    expect(window.confirm).not.toHaveBeenCalled(); expect(app.meta).toBeNull();
+  });
+  it('Ctrl+Shift+S after a visit does not create data/fares.json', async () => {
+    setPage('fares'); await settle(); key({ key: 's', ctrlKey: true, shiftKey: true }); await settle();
+    expect(await readText(fs, 'data/fares.json')).toBeNull();
+  });
+  it('they count once a category is edited, and Save on the page writes them', async () => {
+    setPage('fares'); await settle();
+    const first = [...app.fareDrafts][0]; app.fareDrafts.set(first[0], { kind: 'category', value: { ...first[1].value, name: 'Vanlig' } });
+    expect(unsavedTotal()).toBe(3);
+    app.fareSelected = first[0]; setPage('edit'); setPage('fares'); await settle();
+    /** @type {HTMLButtonElement} */ (document.querySelector('#fares-body .ce-save')).click(); await settle();
+    expect(await readText(fs, 'data/fares.json')).toContain('Vanlig'); expect(app.fareDrafts.size).toBe(0);
+  });
+  it('the Save button of a seeded category still writes the starting categories', async () => {
+    setPage('fares'); await settle();
+    app.fareSelected = [...app.fareDrafts.keys()][0]; setPage('edit'); setPage('fares'); await settle();
+    /** @type {HTMLButtonElement} */ (document.querySelector('#fares-body .ce-save')).click(); await settle();
+    expect(await readText(fs, 'data/fares.json')).toContain('Honnør'); expect(app.fareDrafts.size).toBe(0);
   });
 });
 
