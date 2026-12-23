@@ -1,6 +1,6 @@
 // Which stops a column (one trip) calls at, and which DayType it runs on — exactly as the export
 // writes it. Shared by collect.js, line.js and the export check so they can never disagree.
-import { rangeDays } from '../calendars.js';
+import { rangeDays, unionDays, tripDays } from '../calendars.js';
 import { uuid5 } from '../uuid5.js';
 import { UUID_PATTERN } from '../ern/serialize.js';
 
@@ -49,11 +49,17 @@ export function isExportedTrip(grid, col) {
   return journeyStops(grid, col).length >= 2;
 }
 
-/** Whether a route has at least one exported trip. @param {any} rs */
-export function routeHasTrips(rs) {
+/**
+ * Whether a route has at least one exported trip. With the project's calendars: one that runs on some day (a line where nothing runs
+ * has nothing to export either, review 27).
+ * @param {any} rs @param {import('../calendars.js').Calendar[]} [calendars]
+ */
+export function routeHasTrips(rs, calendars) {
   for (const per of rs?.periods ?? []) {
     const grid = rs.grids?.[`${per.id}:${per.setId}`];
-    if (grid?.cols.some((/** @type {any} */ col) => isExportedTrip(grid, col))) return true;
+    if (!grid) continue;
+    const periodDays = calendars ? unionDays(calendars.filter((c) => (per.calendarIds ?? []).includes(c.id))) : null;
+    if (grid.cols.some((/** @type {any} */ col) => isExportedTrip(grid, col) && (!periodDays || tripDays(periodDays, col).length))) return true;
   }
   return false;
 }

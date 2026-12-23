@@ -3,14 +3,17 @@
 import { setRows, hasFork, hasWarnBlock } from './tree.js';
 import { hasViaWord } from '../destinations.js';
 import { NSR_QUAY_PATTERN } from '../quays.js';
-import { TRANSMODEL_MODES } from '../modes.js';
+import { TRANSMODEL_MODES, ANTU_SUBMODES } from '../modes.js';
+import { setSubmodeProblem } from '../set-own.js';
 
 /**
  * @typedef {{ level: 'red' | 'amber', code: string, [k: string]: any }} Issue
  * codes, red: fork {set}, stop-order {set, trips}, org-unmapped {org, role}, trip-no-calendar {trips}, trip-other-mode {trips},
  *   broken-data {trips: {trip, code, at}[]}, no-trips, no-submode {mode} (a mode that has submodes, and the line has none),
- *   bad-submode {mode, submode} (the line's submode is not one of its mode's: another mode's, or one Nepos does not know);
- * amber: stop-unplaced {stops: {ssp, name, quay}[]}, via-in-sign {signs}, code-shared {field, value, lines}, dates-outside {trips, dates},
+ *   bad-submode {mode, submode} (the line's submode is not one of its mode's: another mode's, or one Nepos does not know),
+ *   bad-mode {mode} (a transport mode Nepos does not know: the line would open read-only);
+ * amber: no-mode (the line has no transport mode: set it in the Editor), submode-refused {mode, submode} (a submode of the mode that Entur's validator
+ *   does not accept), set-submode {set, submode} (a table set's own submode is not one of the line's mode, or routes differently), stop-unplaced {stops: {ssp, name, quay}[]}, via-in-sign {signs}, code-shared {field, value, lines}, dates-outside {trips, dates},
  *   notice-unplaced {notices: {notice, object, text}[]}, branding-unmatched {branding}, seconds-dropped {trips}, dated-skipped {cancelled, replaced}, trip-no-days {trips} (it runs on no day: not imported),
  *   order-check {set} (a set whose stop order Nepos had to guess), already-in-project {lines} (a project line has the same line number
  *   and name: importing adds a second copy)
@@ -38,8 +41,14 @@ export function lineIssues(draft, ctx = {}) {
   if (known?.submodes.length) {
     if (!submode) red('no-submode', { mode });
     else if (!known.submodes.includes(submode)) red('bad-submode', { mode, submode });
+    else if (!ANTU_SUBMODES.includes(submode)) amber('submode-refused', { mode, submode });
   }
+  // An unknown mode made the line open read-only after import (review 30, C-12); none at all can be set in the Editor
+  if (!mode) amber('no-mode');
+  else if (!known) red('bad-mode', { mode });
   for (const set of tree.sets) {
+    // A table set's own submode must be one of the line's mode that routes as the line does (what the export check asks)
+    if (known && set.submode && setSubmodeProblem(mode, submode, set.submode)) amber('set-submode', { set: set.id, submode: set.submode });
     if (hasFork(set.layout)) red('fork', { set: set.id });
     else {
       const broken = setRows(tree, set).broken;

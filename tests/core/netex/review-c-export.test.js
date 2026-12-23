@@ -73,3 +73,44 @@ describe('32: the same note on both times of a waiting stop is exported once', (
     expect(x.line).toContain('<Text>Avgang</Text>');
   });
 });
+
+describe('27: a line that runs on no day is left out of the export, with a message', () => {
+  const live = ern({ rows: [0, 1], cols: [{ t: ['0700', '0710'] }] });
+  const dead = ern({ rows: [0, 1], cols: [{ t: ['0800', '0810'] }], code: '51' }).replaceAll('8bbb', '8ccc'); // its own trip ids
+  const empty = [{ id: 'h1', name: 'Tom', ranges: /** @type {[string, string][]} */ ([]) }];
+  const monFri = [{ id: 'h1', name: 'Uke', ranges: /** @type {[string, string][]} */ ([['20260105', '20260109']]) }];
+
+  it('a calendar without dates: no line file, a warning that names the line, and nothing else exported from it', () => {
+    const x = run([live, dead], { calendars: empty });
+    expect(x.files.some((f) => f.name.includes('-Line-'))).toBe(false);
+    const issue = x.issues.find((i) => i.code === 'route-never-runs');
+    expect(issue).toMatchObject({ level: 'warning', route: '50' });
+    expect(x.issues.find((i) => i.code === 'route-never-runs' && i.route === '51')).toBeDefined();
+  });
+  it('with nothing left to export the check still stops the export', () => {
+    expect(run(live, { calendars: empty }).issues.some((i) => i.code === 'no-trips' && i.level === 'error')).toBe(true);
+  });
+  it('a Saturday trip in a Monday to Friday period: that line is left out, the other line is exported', () => {
+    const sat = ern({ rows: [0, 1], cols: [{ t: ['0800', '0810'], dc: '6' }], code: '51' }).replaceAll('8bbb', '8ccc');
+    const x = run([live, sat], { calendars: monFri });
+    const files = x.files.filter((f) => f.name.includes('-Line-')).map((f) => f.name);
+    expect(files).toHaveLength(1);
+    expect(files[0]).toContain('-Line-50');
+    expect(x.issues.filter((i) => i.code === 'route-never-runs').map((i) => i.route)).toEqual(['51']);
+    expect(x.issues.some((i) => i.level === 'error' && i.code === 'no-trips')).toBe(false);
+    expect(x.probe.errors).toEqual([]);
+  });
+  it('one dead trip among living ones is still only a warning, and the line is exported', () => {
+    const two = ern({ rows: [0, 1, 2], cols: [{ t: ['0700', '0710', '0720'] }, { t: ['0800', '0810', ''], dc: '6' }] });
+    const x = run(two, { calendars: monFri });
+    expect(x.issues.map((i) => i.code)).toContain('no-operating-days');
+    expect(x.issues.map((i) => i.code)).not.toContain('route-never-runs');
+    expect(x.line.match(/<ServiceJourney /g)).toHaveLength(1);
+  });
+  it('the new warning has a text in both languages', async () => {
+    const { STRINGS } = await import('../../../src/i18n/strings.js');
+    const { CHECK_CODES } = await import('../../../src/core/export-check.js');
+    expect(CHECK_CODES).toContain('route-never-runs');
+    for (const lang of ['en', 'no']) expect(/** @type {any} */ (STRINGS)[lang]['chk:route-never-runs']).toBeTruthy();
+  });
+});

@@ -38,7 +38,7 @@ const NORDIC = /** @type {Record<string, string[]>} */ ({
   cableway: ['telecabin'],
   coach: ['internationalCoach', 'nationalCoach', 'touristCoach'],
   funicular: ['funicular'],
-  metro: ['metro', 'urbanRailway'],
+  metro: ['metro'], // Entur only uses metro with the submode metro (user 2026-12-23, review 30); urbanRailway is refused by Antu
   rail: ['airportLinkRail', 'international', 'interregionalRail', 'local', 'longDistance', 'nightRail', 'regionalRail', 'touristRailway'],
   taxi: ['charterTaxi', 'communalTaxi', 'waterTaxi'],
   tram: ['cityTram', 'localTram'],
@@ -47,6 +47,21 @@ const NORDIC = /** @type {Record<string, string[]>} */ ({
   snowAndIce: ['snowCoach'],
 });
 export const NORDIC_MODES = TRANSMODEL_MODES.filter((m) => NORDIC[m.mode]).map((m) => ({ mode: m.mode, submodes: m.submodes.filter((s) => NORDIC[m.mode].includes(s)) }));
+
+/**
+ * What Antu accepts for a Line (ValidateAllowedTransportMode and ValidateAllowedTransportSubMode in netex-validator-java, ERROR on a
+ * Line, WARNING on a ServiceJourney): the menu offers only these, and the export check names a line that has anything else (review 30).
+ */
+export const ANTU_MODES = ['coach', 'bus', 'tram', 'rail', 'metro', 'air', 'taxi', 'water', 'cableway', 'funicular', 'snowAndIce', 'unknown'];
+export const ANTU_SUBMODES = [
+  'internationalCoach', 'nationalCoach', 'touristCoach', 'snowCoach', 'localTram', 'cityTram',
+  'airportLinkBus', 'expressBus', 'localBus', 'nightBus', 'railReplacementBus', 'regionalBus', 'schoolBus', 'sightseeingBus', 'shuttleBus',
+  'metro', 'highSpeedPassengerService', 'highSpeedVehicleService', 'telecabin', 'funicular',
+  'international', 'interregionalRail', 'local', 'longDistance', 'nightRail', 'airportLinkRail', 'regionalRail', 'touristRailway',
+  'helicopterService', 'domesticFlight', 'internationalFlight',
+  'internationalCarFerry', 'internationalPassengerFerry', 'localCarFerry', 'localPassengerFerry', 'nationalCarFerry', 'sightseeingService',
+  'charterTaxi', 'communalTaxi', 'waterTaxi', 'unknown',
+];
 
 /**
  * The submodes a line of this mode may be given when the user picks one (Import, backlog 155): the Nordic profile's, or all of the

@@ -27,9 +27,9 @@ import { tripVehicleRef, normalizeVehicle } from '../vehicles.js';
 export function collectNeTExData({ codespace, routes: inputRoutes, orgs: orgList = [], orgMode = 'codespace', brandings: brandingList = [], calendars: calendarList = [], links = undefined, quayInfo = new Map(), vehicles = [], groups: groupList = [] }) {
     const cs = codespace || '1869';
 
-    // Routes without a trip (two or more calls) have nothing to export: no line file at all
+    // Routes without a trip (two or more calls, running on some day) have nothing to export: no line file at all (review 27)
     // A block's trips are ordinary trips here (power tools spec 2026-10-24), after the real columns
-    const routes = inputRoutes.map((r) => ({ ...r, rs: expandRoute(r.rs) })).filter(({ rs }) => rs && rs.periods?.length && routeHasTrips(rs));
+    const routes = inputRoutes.map((r) => ({ ...r, rs: expandRoute(r.rs) })).filter(({ rs }) => rs && rs.periods?.length && routeHasTrips(rs, calendarList.length ? calendarList : undefined)); // a project with no calendar at all is stopped by the check (no-calendar): its trips' days are not asked for
 
     // Brandings used by the exported lines (line header spec §6)
     const brandings = new Map();

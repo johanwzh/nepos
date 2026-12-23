@@ -260,8 +260,8 @@ describe('checkForExport', () => {
       expect(codes(check(rs))).toContain('error:calendar-missing');
     });
 
-    it('warns about an empty calendar and a trip with no operating days', () => {
-      expect(codes(check(route(), { calendars: [{ id: CAL, name: 'Tom', ranges: [] }] }))).toEqual(['warning:calendar-empty', 'warning:no-operating-days']);
+    it('warns about an empty calendar and a trip with no operating days; the only line then never runs: left out, and nothing is left to export (review 27)', () => {
+      expect(codes(check(route(), { calendars: [{ id: CAL, name: 'Tom', ranges: [] }] }))).toEqual(['error:no-trips', 'warning:calendar-empty', 'warning:no-operating-days', 'warning:route-never-runs']);
     });
 
     it('blocks a day code Nepos cannot turn into dates (S)', () => {
@@ -273,7 +273,7 @@ describe('checkForExport', () => {
     it('warns about a trip whose own dates take away every day', () => {
       const rs = route();
       grid0(rs).cols[0].dates = [{ from: '20200101', to: '20351231', on: false }];
-      expect(codes(check(rs))).toEqual(['warning:no-operating-days']);
+      expect(codes(check(rs))).toEqual(['error:no-trips', 'warning:no-operating-days', 'warning:route-never-runs']); // the only line never runs (review 27)
     });
   });
 

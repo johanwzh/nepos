@@ -151,7 +151,7 @@ function lineSection(ctx) {
 /** The button that picks the line's submode: red while the line has none (or a wrong one), a plain change once the user picked one. @param {LineViewContext} ctx */
 function submodeButton(ctx) {
   if (!ctx.pickSubmode) return '';
-  const needs = ctx.check.issues.some((i) => i.code === 'no-submode' || i.code === 'bad-submode');
+  const needs = ctx.check.issues.some((i) => i.code === 'no-submode' || i.code === 'bad-submode' || i.code === 'submode-refused');
   if (!needs && !ctx.submodePicked) return '';
   return ` <button class="pop-btn imp-submode-btn${needs ? ' imp-missing' : ''}">${needs ? '⚠ ' : ''}${esc(t(needs ? 'impPickSubmode' : 'impChangeSubmode'))}</button>`;
 }

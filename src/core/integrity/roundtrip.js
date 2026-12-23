@@ -179,6 +179,11 @@ export function findLostRecords(text) {
   /** @type {Map<string, number>} */
   const available = new Map();
   for (const { key } of keyRecords(saved)) available.set(key, (available.get(key) ?? 0) + 1);
+  // A file with a mode name (#TRM) but no mode number in #RUT is not damaged by that: a save writes the number from the mode (review 64).
+  // A number that is there and differs from the mode's still counts.
+  const savedRut = saved.split(/\r?\n/).map((l) => l.trim().split(';')).find((f) => f[0] === '#RUT') ?? [];
+  const hasMode = /^#(TRM|MOD);/m.test(text);
+  if (hasMode && savedRut[5] && ['', '0'].includes((rut[5] ?? '').trim())) text = text.replace(/^(#RUT;[^\r\n]*)$/m, (l) => { const f = l.split(';'); f[5] = savedRut[5]; return f.join(';'); });
 
   /** @type {{ line: number, record: string }[]} */
   const lost = [];

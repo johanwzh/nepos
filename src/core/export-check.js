@@ -8,7 +8,7 @@ import { ROUTE_CODE_PATTERN } from './route-names.js';
 import { journeyStops, tripVariants } from './netex/journeys.js';
 import { calendarDays, unionDays, tripDays, cancelledDays } from './calendars.js';
 import { isAllowedDayCode } from './day-codes.js';
-import { TRANSMODEL_MODES } from './modes.js';
+import { TRANSMODEL_MODES, ANTU_MODES, ANTU_SUBMODES } from './modes.js';
 import { destSegments, hasViaWord, firstWord } from './destinations.js';
 import { speedProfile, SPEED_LIMITS, HIGH_LIMIT } from './speed-profile.js';
 import { ERN_MODES } from './ern/modes.js';
@@ -34,7 +34,7 @@ export const CHECK_CODES = [
   'stop-unchecked', 'col-decreasing', 'cell-dates-also', 'cell-dates-short', 'cancel-not-running', 'route-no-trips',
   'route-changed-on-disk', 'org-alias-missing', 'no-submode', 'speed-over', 'speed-limit-high', 'dest-missing', 'vehicle-train-empty', 'vehicle-compound-empty', 'vehicle-ref-missing', 'dest-last-dropped', 'dest-via-text', 'dest-unserved', 'dest-not-on-route', 'vehicle-mode',
   'link-missing', 'link-imported', 'hub-lost', 'hub-stale', 'hub-missing-feeder', 'vehicle-limit', 'vehicle-limit-close', 'vehicle-route-check', 'tripno-overflow', 'tripno-parity', 'tripno-duplicate',
-  'network-authority-mismatch', 'network-code-duplicate', 'network-copies-differ', 'set-submode', 'set-operator',
+  'network-authority-mismatch', 'network-code-duplicate', 'network-copies-differ', 'set-submode', 'set-operator', 'mode-refused', 'submode-refused', 'set-submode-refused', 'route-never-runs',
   'fares-unreadable', 'fare-price-missing', 'fare-not-accepted', 'fare-product-missing', 'fare-zones-empty', 'fare-no-base-price', 'fare-calendar-missing', 'ix-wait-long',
 ];
 
@@ -100,8 +100,9 @@ export function checkForExport({ routes, orgs, register, orgMode, codespace, org
     if (!ROUTE_CODE_PATTERN.test(code)) add('error', 'route-code', { route: code });
     // A block's trips are checked as the export writes them, their problems shown on the parent column
     const ex = expandRoute(rs); // once per line: the links and vehicle limits read the same expansion (backlog 96)
-    const routeTrips = checkRoute(code, ex, { orgs: register ?? orgs, copy: orgMode === 'codespace' ? orgs : null, brandings, calendars, quayInfo, add, localIds, usedOrgIds, speedLimits, modesUsed });
+    const { trips: routeTrips, running } = checkRoute(code, ex, { orgs: register ?? orgs, copy: orgMode === 'codespace' ? orgs : null, brandings, calendars, quayInfo, add, localIds, usedOrgIds, speedLimits, modesUsed });
     if (!routeTrips) add('warning', 'route-no-trips', { route: code });
+    else if (!running) add('warning', 'route-never-runs', { route: code }); // left out of the export (review 27)
     checkVehicles(code, rs, vehicles, add);
     checkBookings(code, rs, add);
     // Trip numbers against the table set's template (backlog 83): a duplicate is an error (only checked when the table set
@@ -115,7 +116,7 @@ export function checkForExport({ routes, orgs, register, orgMode, codespace, org
     if (links) checkLinks(code, ex, links.get(code), { calendars, quayInfo, vehicles, add });
     if (links) checkVehicleLimits(code, ex, vehicles, links.get(code), { quayInfo, add });
     checkHubs(code, rs, () => hubLines?.() ?? routes.filter((x) => x.rs && x.status !== 'damaged'), { calendars, quayInfo, add });
-    trips += routeTrips;
+    trips += running; // only what the export writes: a trip that runs on some day
     // The line's own Network must belong to the line's Authority (backlog 132)
     const auth = (rs.sek ?? []).find((/** @type {any} */ s) => s.isAuthority)?.orgId ?? '';
     if (rs.network && !networkIsValid(rs.network, String(auth))) add('error', 'network-authority-mismatch', { route: code, detail: rs.network.code || rs.network.name });
@@ -149,7 +150,7 @@ export function checkForExport({ routes, orgs, register, orgMode, codespace, org
  * @param {any} rs
  * @param {{ orgs: import('./orgs.js').Company[], quayInfo: Map<string, any>, localIds: Map<string, string>, usedOrgIds: Set<string>, copy: import('./orgs.js').Company[] | null, brandings: { id: string }[], calendars: import('./calendars.js').Calendar[],
  *           add: (level: 'error' | 'warning', code: string, extra?: Partial<CheckIssue>) => void, speedLimits: Record<string, number> | null, modesUsed: Set<string> }} ctx
- * @returns {number} trips (columns with times) in the route
+ * @returns {{ trips: number, running: number }} trips (columns with times) in the route, and those that run on some day
  */
 function checkRoute(code, rs, { orgs, copy, brandings, calendars, quayInfo, add, localIds, usedOrgIds, speedLimits, modesUsed }) {
   const addIssue = add;
@@ -161,6 +162,9 @@ function checkRoute(code, rs, { orgs, copy, brandings, calendars, quayInfo, add,
   if (!rs.mode || rs.mode === 'other') add('error', 'no-mode', r); // 'other' is what a new line starts as
   // A mode with submodes needs one (user 2026-10-19); lift, trolleyBus, ferry and other have none
   else if (!rs.submode && (TRANSMODEL_MODES.find((m) => m.mode === rs.mode)?.submodes.length ?? 0) > 0) add('error', 'no-submode', r);
+  // A mode or submode Entur's validator refuses on a line is an error there (review 30; a table set's own only a warning, below)
+  if (rs.mode && rs.mode !== 'other' && !ANTU_MODES.includes(rs.mode)) add('error', 'mode-refused', { ...r, detail: rs.mode });
+  else if (rs.submode && !ANTU_SUBMODES.includes(rs.submode)) add('error', 'submode-refused', { ...r, detail: rs.submode });
   if (rs.brandingId && !brandings.some((b) => b.id === rs.brandingId)) add('error', 'branding-missing', { ...r, detail: rs.brandingId });
 
   const sek = rs.sek ?? [];
@@ -176,11 +180,12 @@ function checkRoute(code, rs, { orgs, copy, brandings, calendars, quayInfo, add,
   }
 
   // Table sets, their periods and calendars (timetable structure spec §8)
-  let trips = 0;
+  let trips = 0, running = 0;
   for (const set of rs.tableSets ?? []) {
     if (!set.name?.trim()) add('error', 'table-set-name', { ...r, where: { tableSet: '', period: '', setId: set.id } });
     // The set's own submode must be one of the line's mode that routes as the line does (a line with no mode is said above)
     if (rs.mode && setSubmodeProblem(rs.mode, rs.submode, set.submode ?? '')) add('error', 'set-submode', { ...r, detail: set.submode, where: { tableSet: set.name, period: '', setId: set.id } });
+    else if (set.submode && set.submode !== rs.submode && !ANTU_SUBMODES.includes(set.submode)) add('warning', 'set-submode-refused', { ...r, detail: set.submode, where: { tableSet: set.name, period: '', setId: set.id } });
     // Its own operator is written like the line's: an operator the register knows and, in codespace mode, the project's copy holds
     if (set.operator) {
       const hit = findRole(orgs, set.operator);
@@ -270,7 +275,7 @@ function checkRoute(code, rs, { orgs, copy, brandings, calendars, quayInfo, add,
         // What the export writes (journeys.js): two or more calls make a trip. Timed rows
         // without a stop ID count too here — they are already errors of their own.
         const unnamed = grid.stops.filter((/** @type {any} */ st, /** @type {number} */ ri) => timed(col.cells[ri]) && (st.stopId == null || st.stopId === '') && !st.isDwellArr).length;
-        if (journeyStops(grid, col).length + unnamed >= 2) trips++;
+        if (journeyStops(grid, col).length + unnamed >= 2) { trips++; if (tripDays(periodDays, col).length || !col.dayCode || !isAllowedDayCode(col.dayCode)) running++; } // a day code that is no code is an error of its own
         else add('error', 'col-one-stop', { ...r, where: at });
         checkCellDates(grid, col, periodDays, at, (level, c, extra) => add(level, c, { ...r, ...extra }));
         // A cancelled day the trip does not run is left out of the export (backlog 144)
@@ -302,7 +307,7 @@ function checkRoute(code, rs, { orgs, copy, brandings, calendars, quayInfo, add,
       });
     }
   }
-  return trips;
+  return { trips, running };
 }
 
 /** An own train with no elements, or a PEN element without its id. @param {any} v */

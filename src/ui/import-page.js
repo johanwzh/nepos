@@ -69,6 +69,10 @@ export function issueText(i, draft = null) {
     case 'no-trips': return t('impIss_no-trips');
     case 'no-submode': return t('impIss_no-submode', modeLabel(i.mode, langOf()));
     case 'bad-submode': return t('impIss_bad-submode', modeLabel(i.mode, langOf()), i.submode);
+    case 'bad-mode': return t('impIss_bad-mode', i.mode);
+    case 'no-mode': return t('impIss_no-mode');
+    case 'submode-refused': return t('impIss_submode-refused', modeLabel(i.mode, langOf()), i.submode);
+    case 'set-submode': return t('impIss_set-submode', setName(i.set), i.submode);
     case 'stop-unplaced': return t('impIss_stop-unplaced', i.stops.length, list(i.stops.map((/** @type {any} */ s) => s.name || s.ssp)));
     case 'via-in-sign': return t('impIss_via-in-sign', i.signs.length, list(i.signs.map((/** @type {string} */ s) => `«${s}»`)));
     case 'already-in-project': return t('impIss_already-in-project');
