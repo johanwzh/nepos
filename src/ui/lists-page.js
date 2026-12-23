@@ -48,10 +48,10 @@ function networkGroup() {
       rows: () => [...allNetworks().values()],
       rowId: (n) => n.id,
       columns: [
-        { key: 'name', label: () => t('ltCol_name'), width: 'minmax(0, 2fr)', sort: (n) => n.name, cell: (n) => `${esc(n.name || t('tableSetUnnamed'))}${app.networkDrafts.has(n.id) ? unsavedDot() : ''}${n.code ? ` <span class="lv-sub">${esc(n.code)}</span>` : ''}`, text: (n) => n.name },
+        { key: 'name', label: () => t('ltCol_name'), width: 'minmax(0, 2fr)', sort: (n) => n.name, cell: (n) => `${esc(n.name || t('tableSetUnnamed'))}${app.networkDrafts.has(n.id) ? unsavedDot() : ''}${n.code ? ` <span class="lv-sub">${esc(n.code)}</span>` : ''}${linesOfNetwork(n.id).length ? '' : ` <span class="lv-tag none" title="${esc(t('ntUnusedNote'))}">${esc(t('calStatusUnused'))}</span>`}`, text: (n) => n.name },
         { key: 'code', label: () => t('ltCol_code'), width: '90px', sort: (n) => n.code, cell: (n) => itemChipHtml('network', { name: n.name, code: n.code, colour: n.colour }, { size: 'sm', link: false }), text: (n) => n.code },
         { key: 'authority', label: () => t('ntAuthority'), width: 'minmax(0, 1.5fr)', sort: (n) => authorityName(n.authorityId), cell: (n) => esc(authorityName(n.authorityId)), text: (n) => authorityName(n.authorityId) },
-        { key: 'lines', label: () => t('calColLines'), width: '90px', sort: (n) => linesOfNetwork(n.id).length, cell: (n) => (linesOfNetwork(n.id).length ? String(linesOfNetwork(n.id).length) : `<span class="lv-tag none" title="${esc(t('ntUnusedNote'))}">${esc(t('calStatusUnused'))}</span>`), text: (n) => String(linesOfNetwork(n.id).length) },
+        { key: 'lines', label: () => t('calColLines'), width: '90px', sort: (n) => linesOfNetwork(n.id).length, cell: (n) => String(linesOfNetwork(n.id).length), text: (n) => String(linesOfNetwork(n.id).length) },
       ],
       search: (n) => [n.name, n.code, authorityName(n.authorityId)],
       tools: [
