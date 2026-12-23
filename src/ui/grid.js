@@ -2024,7 +2024,11 @@ function keyNav(e) {
     case 'F2': e.preventDefault(); editStop(ancR); break;
     case 'F7': e.preventDefault(); openNoteOnSelection(ancR, ancC); break;
     case 'F8': e.preventDefault(); openXOnSelection(); break;
-    case 'Enter': break; // Enter only confirms a typed time: it never opens one, and never deletes one (review 43)
+    // Enter never opens a time and never deletes one (review 43); on a selected time it is ArrowDown: the marker steps down a row (user 2026-12-23)
+    // Plain Enter only; on a focused button or link Enter is theirs (it clicks them)
+    case 'Enter':
+      if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || /** @type {Element | null} */ (e.target)?.closest?.('button, a[href], [role="button"]')) break;
+      e.preventDefault(); setAnchor(ancR + 1, ancC); update(); scrollTo(ancR, ancC); break;
     case 'Delete': case 'Backspace': e.preventDefault(); clearSelection(); render(); break;
     case '|': e.preventDefault(); grid.cols[ancC].cells[ancR] = { time: '|', dayOffset: 0, suffix: '', interchange: null }; render(); break;
     // + and − step the selection a minute, through the Tidsforskyver (user 2026-10-28)
