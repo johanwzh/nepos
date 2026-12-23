@@ -961,6 +961,7 @@ select option { background: var(--bg-panel); color: var(--text); }
 /* A vehicle's own fields (user 2026-10-20): a field with a hint after it, the low-floor box */
 .re-field { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .re-hint { font-size: 11px; color: var(--text-m); }
+.ce-note { margin: 8px 0; font-size: 12px; color: var(--text); }
 .re-check { width: 16px; height: 16px; margin: 0; justify-self: start; }
 /* Vehicles, trains and compound trains (backlog 108 + 123): switches, the source radios, the train's element grid */
 .re-switch { appearance: none; -webkit-appearance: none; position: relative; width: 30px; height: 16px; margin: 0; border-radius: 8px; background: var(--border); cursor: pointer; justify-self: start; flex: none; transition: background .12s; }

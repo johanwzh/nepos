@@ -30,7 +30,7 @@ import { pruneProjectCopy } from './org-register.js';
 import { compareRouteCodes } from '../core/route-codes.js';
 import { writeRoute } from '../project/routes.js';
 import { openBookingForm } from './booking-form.js';
-import { chipHtml, chipClick, groupsOfLine, allNetworks } from './networks.js';
+import { chipHtml, chipClick, groupsOfLine, allNetworks, keepNetworksOf } from './networks.js';
 import { newNetworkDraft } from './network-editor.js';
 import { networkIsValid } from '../core/networks.js';
 import { showProjectCheck } from './project-ui.js';
@@ -372,6 +372,7 @@ function renderHeader() {
     const v = $('rh-network').value;
     if (v === '__new') { renderHeader(); newNetworkDraft([String(app.activeRoute)]); return; }
     const n = v ? allNetworks().get(v) : null;
+    keepNetworksOf([String(app.activeRoute)]); // the one the line had stays in the project when no other line has it
     rs.network = n ? { ...n } : null;
     markDirty();
     renderHeader();

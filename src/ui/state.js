@@ -50,6 +50,8 @@ export const app = {
   fareDrafts: new Map(),
   /** @type {Map<string, import('../core/networks.js').Network>} the Networks created this session (the lines carry the saved ones, in #NTV) */
   networks: new Map(),
+  /** @type {null | 'unreadable'} data/networks.json could not be read (it is then never overwritten) */
+  networksError: null,
   /** @type {import('../project/exports-store.js').ExportRecords} when each line was last exported (Oversikt) */
   exports: {},
   /** @type {Map<string, import('../project/links-store.js').LineLinks>} routed links by line code, from data/links/ (2.6;

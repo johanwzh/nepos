@@ -154,6 +154,27 @@ describe('export page', () => {
     expect((await fs.list(`exports/${dir.name}`)).map((/** @type {any} */ e) => e.name)).toEqual(['TST-Line-50.xml', '_TST-shared.xml']);
   });
 
+  it('networks that no line uses (data/networks.json) are kept in the project and not in the export (review 17)', async () => {
+    const exportXml = async () => {
+      const zip = /** @type {HTMLInputElement} */ (document.getElementById('chk-zip'));
+      if (zip.checked) { zip.checked = false; zip.dispatchEvent(new Event('change')); await settle(); }
+      await click('btn-netex');
+      const dirs = (await fs.list('exports')).map((/** @type {any} */ e) => e.name).sort();
+      const dir = dirs[dirs.length - 1];
+      return Object.fromEntries(await Promise.all((await fs.list(`exports/${dir}`)).map(async (/** @type {any} */ e) => [e.name, await readText(fs, `exports/${dir}/${e.name}`)])));
+    };
+    await openProjectWith(route('NSR:Quay:11972'));
+    const without = await exportXml();
+    await fs.writeBytes('data/networks.json', new TextEncoder().encode(JSON.stringify([{ id: 'n9', name: 'Ubrukt nettverk', code: 'U9', authorityId: 'NOG:Authority:aaaaaaaaaa1', colour: '' }])));
+    await openFs(fs); /** @type {any} */ (document.getElementById('check-dlg'))?.close(); await settle(); setPage('export'); await settle();
+    expect([...app.networks.keys()]).toEqual(['n9']);
+    await new Promise((r) => setTimeout(r, 1100)); // the export folder is named by the second
+    const withFile = await exportXml();
+    expect(Object.keys(withFile)).toEqual(Object.keys(without));
+    for (const name of Object.keys(without)) expect(withFile[name].replace(/created="[^"]*"/g, '')).toBe(without[name].replace(/created="[^"]*"/g, ''));
+    expect(Object.values(withFile).join('')).not.toContain('Ubrukt nettverk');
+  });
+
   it('a routed line checks clean and its links go into the export as ServiceLinks (2.6)', async () => {
     await openProjectWith(route('NSR:Quay:11972'));
     routeAllLegs('50');

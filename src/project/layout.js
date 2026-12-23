@@ -8,6 +8,7 @@ export const BRANDINGS_FILE = 'data/brandings.json';
 export const LABELS_FILE = 'data/labels.json';
 export const VEHICLES_FILE = 'data/vehicles.json';
 export const GROUPS_FILE = 'data/groups-of-lines.json'; // GroupOfLines (backlog 132)
+export const NETWORKS_FILE = 'data/networks.json'; // networks that no line uses, kept in the project (review 17); the lines carry the ones they use
 export const FARES_FILE = 'data/fares.json'; // fare products and rider categories (backlog 125)
 export const EXPORTS_FILE = 'data/exports.json';
 export const CALENDARS_FILE = 'data/calendars.json';

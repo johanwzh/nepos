@@ -13,6 +13,7 @@ import { writeRoute, deleteRoute } from '../project/routes.js';
 import { writeOrgs } from '../project/orgs-store.js';
 import { fillMissingPeriod } from './route-state.js';
 import { storeGrid, closeRoute } from './route-editor.js';
+import { keepNetworksOf } from './networks.js';
 import { fileText } from '../core/ern/win1252.js';
 import { confirmLostLetters } from './lost-letters.js';
 import { lineLabel } from './line-info.js';
@@ -111,6 +112,7 @@ export async function duplicateLines(codes) {
 export async function deleteLines(codes) {
   const fs = app.fs;
   if (!fs || !codes.length || !confirm(t('deleteLinesConfirm', codes.length))) return;
+  keepNetworksOf(codes); // a Network the last of them carried stays in the project
   for (const code of codes) {
     if (!(await runAction(() => deleteRoute(fs, code)))) break;
     app.routes = app.routes.filter((r) => r.code !== code);

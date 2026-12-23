@@ -69,6 +69,7 @@ function renderNetworkEditor(host) {
   // the lines that carry the network (read-only: lines join or leave from the Lists)
   const carriers = exists ? new Set(linesOfNetwork(id)) : new Set();
   main.appendChild(usedByList([...carriers], { title: `${t('ntLinesHeading')} (${carriers.size})` }));
+  if (exists && !carriers.size) { const note = el('p', 'ce-note', t('ntUnusedNote')); note.id = 'nt-unused'; main.appendChild(note); } // kept in the project, not exported (review 17)
 
   // footer: Delete on the left, then the hint, the state, Discard and Apply
   const foot = el('div', 'ce-foot');

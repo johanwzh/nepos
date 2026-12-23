@@ -50,6 +50,12 @@ export function networkFromFields(f) {
 /** @param {unknown} v @returns {v is string} */
 const str = (v) => typeof v === 'string';
 
+/** A network from a project file entry, or null when it is not one (it needs an id). Fields this Nepos does not know are kept. @param {any} n @returns {Network | null} */
+export function normalizeNetwork(n) {
+  if (!n || typeof n !== 'object' || !str(n.id) || !n.id) return null;
+  return { ...n, id: n.id, name: str(n.name) ? n.name : '', code: str(n.code) ? n.code : '', authorityId: str(n.authorityId) ? n.authorityId : '', colour: str(n.colour) ? n.colour : '' };
+}
+
 /** A group from a project file entry, or null when it is not one. @param {any} g @returns {Group | null} */
 export function normalizeGroup(g) {
   if (!g || typeof g !== 'object' || !str(g.id) || !g.id) return null;

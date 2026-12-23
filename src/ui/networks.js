@@ -9,6 +9,8 @@ import { itemChipHtml } from './components.js';
 import { editLines } from './line-batch.js';
 import { lineRows } from './line-rows.js';
 import { writeGroups } from '../project/groups-store.js';
+import { writeNetworks } from '../project/networks-store.js';
+import { NETWORKS_FILE } from '../project/layout.js';
 import { LABEL_COLOURS } from '../project/labels-store.js';
 import { camelPog, chipText, networkIsValid } from '../core/networks.js';
 import { GROUPS_UI } from './features.js';
@@ -26,6 +28,38 @@ export function allNetworks() {
   for (const r of lineRows()) if (r.network && !map.has(r.network.id)) map.set(r.network.id, r.network);
   for (const [id, n] of app.networks) if (!map.has(id)) map.set(id, n);
   return map;
+}
+
+/** The writes of the networks file run one after the other, so the last one wins. @type {Promise<unknown>} */
+let writingNetworks = Promise.resolve();
+
+/**
+ * Write the networks that are not on a line (made in the editor, taken off their last line, left by a deleted line) to
+ * data/networks.json, at once. A file that could not be read is never overwritten; no file is made for an empty list.
+ */
+function persistNetworks() {
+  const fs = app.fs;
+  if (!fs || app.networksError) return;
+  const list = [...app.networks.values()];
+  writingNetworks = writingNetworks.then(() => runAction(async () => {
+    if (!list.length && (await fs.readBytes(NETWORKS_FILE)) === null) return;
+    await writeNetworks(fs, list);
+  }));
+}
+
+/**
+ * The lines' Networks are about to leave them (taken off, changed, or the lines deleted): keep each in the project, so the last
+ * line to give one up does not make it disappear.
+ * @param {string[]} codes
+ */
+export function keepNetworksOf(codes) {
+  const rows = new Map(lineRows().map((r) => [r.code, r]));
+  let added = false;
+  for (const code of codes) {
+    const n = rows.get(code)?.network;
+    if (n && !app.networks.has(n.id)) { app.networks.set(n.id, { ...n }); added = true; }
+  }
+  if (added) persistNetworks();
 }
 
 /** The authorities of the project: id and name. @returns {{ id: string, name: string }[]} */
@@ -76,6 +110,7 @@ export function applyNetwork(codes, id) {
   const n = id ? allNetworks().get(id) : null;
   const rows = new Map(lineRows().map((r) => [r.code, r]));
   const ok = codes.filter((c) => !n || networkIsValid(n, rows.get(c)?.authorityId ?? ''));
+  keepNetworksOf(ok);
   editLines(ok, (rs) => { rs.network = n ? { ...n } : null; });
   return codes.filter((c) => !ok.includes(c));
 }
@@ -87,6 +122,7 @@ export function applyNetwork(codes, id) {
 export function saveNetwork(n, applyTo = [], quiet = false) {
   const before = allNetworks().get(n.id);
   app.networks.set(n.id, n);
+  persistNetworks();
   const carriers = linesOfNetwork(n.id);
   if (carriers.length) reportDamaged(editLines(carriers, (rs) => { rs.network = { ...n }; }));
   if (applyTo.length) {
@@ -133,6 +169,7 @@ function reportDamaged(result) {
 export function deleteNetwork(id) {
   const carriers = linesOfNetwork(id);
   app.networks.delete(id);
+  persistNetworks();
   app.networkDrafts.delete(id); // an unapplied edit of it would bring it back
   if (carriers.length) reportDamaged(editLines(carriers, (rs) => { rs.network = null; }));
 }
