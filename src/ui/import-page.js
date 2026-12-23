@@ -71,6 +71,7 @@ export function issueText(i, draft = null) {
     case 'bad-submode': return t('impIss_bad-submode', modeLabel(i.mode, langOf()), i.submode);
     case 'bad-mode': return t('impIss_bad-mode', i.mode);
     case 'no-mode': return t('impIss_no-mode');
+    case 'mode-refused': return t('impIss_mode-refused', modeLabel(i.mode, langOf()));
     case 'submode-refused': return t('impIss_submode-refused', modeLabel(i.mode, langOf()), i.submode);
     case 'set-submode': return t('impIss_set-submode', setName(i.set), i.submode);
     case 'stop-unplaced': return t('impIss_stop-unplaced', i.stops.length, list(i.stops.map((/** @type {any} */ s) => s.name || s.ssp)));

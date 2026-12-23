@@ -286,7 +286,7 @@ function checkRoute(code, rs, { orgs, copy, brandings, calendars, quayInfo, add,
         // What the export writes (journeys.js): two or more calls make a trip. Timed rows
         // without a stop ID count too here — they are already errors of their own.
         const unnamed = grid.stops.filter((/** @type {any} */ st, /** @type {number} */ ri) => timed(col.cells[ri]) && (st.stopId == null || st.stopId === '') && !st.isDwellArr).length;
-        if (journeyStops(grid, col).length + unnamed >= 2) { trips++; if (tripDays(periodDays, col).length || !col.dayCode || !isAllowedDayCode(col.dayCode)) running++; } // a day code that is no code is an error of its own
+        if (journeyStops(grid, col).length + unnamed >= 2) { trips++; if (!calendars.length || tripDays(periodDays, col).length || !col.dayCode || !isAllowedDayCode(col.dayCode)) running++; } // a day code that is no code is an error of its own
         else add('error', 'col-one-stop', { ...r, where: at });
         checkCellDates(grid, col, periodDays, at, (level, c, extra) => add(level, c, { ...r, ...extra }));
         // A cancelled day the trip does not run is left out of the export (backlog 144)

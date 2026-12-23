@@ -47,9 +47,10 @@ export function lineTrips(rs, { calendars, memo }) {
       for (const v of variants) {
         if (v.calls.length < 2) continue;
         out.push({ uid: col.uid ?? '', set: setKeyOf(set), setId: per.setId, block, main: v.main, days: v.days,
-          calls: v.calls.map((c) => {
+          calls: v.calls.map((c, i) => {
             const dep = cellToMins(c.depCell);
-            return { ri: c.ri, stopId: c.stopId, arr: cellToMins(c.arrCell) ?? dep, dep, board: ![c.arrCell, c.depCell].some((/** @type {any} */ x) => x?.suffix === 'a'), alight: ![c.arrCell, c.depCell].some((/** @type {any} */ x) => x?.suffix === 'p') };
+            // an a on a trip's first stop and a p on its last are ignored, as the export ignores them (review 39)
+            return { ri: c.ri, stopId: c.stopId, arr: cellToMins(c.arrCell) ?? dep, dep, board: i === 0 || ![c.arrCell, c.depCell].some((/** @type {any} */ x) => x?.suffix === 'a'), alight: i === v.calls.length - 1 || ![c.arrCell, c.depCell].some((/** @type {any} */ x) => x?.suffix === 'p') };
           }) });
       }
     }

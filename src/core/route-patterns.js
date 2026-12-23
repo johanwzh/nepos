@@ -100,7 +100,7 @@ export function patternStates(patterns, lineLinks, { quayInfo }) {
       if (key && link) {
         // a stop over 100 m from the saved route (made here or imported): not routed, whatever its flags say (review 34)
         const gaps = endGaps(key, link, quayInfo);
-        if (gaps && Math.max(gaps.from, gaps.to) > FAR_MAX_M) return { key: pair, pair, state: 'far', gap: Math.round(Math.max(gaps.from, gaps.to)) };
+        if (gaps && Math.max(gaps.from, gaps.to) > FAR_MAX_M) return { key, pair, state: 'far', gap: Math.round(Math.max(gaps.from, gaps.to)) };
         if (linkMoved(key, link, quayInfo)) return { key, pair, state: 'moved' };
         if (link.status === IMPORTED) return { key, pair, state: 'imported' };
         if (sized && !link.limits) return { key, pair, state: 'unchecked' };

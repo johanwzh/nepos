@@ -256,7 +256,7 @@ export function expectedTrips({ codespace: cs, routes, calendars, orgs, orgMode 
             });
             const label = `${rs.publicCode || code} ${set.name ?? ''} ${col.dayCode} ${fmt(calls[0].dep)}${col.parentCi != null ? ' (interval)' : ''}`;
             const cancelled = cancelledDays(col);
-            trips.set(id, { route: code, label, own, calls, note: col.note?.trim().replace(NOT_XML, '') ?? '', tripNo: col.tripNo ?? '', booked: !!(col.booking ?? rs.booking), cancelled: v.days.filter((d) => cancelled.has(d)).map(isoDate), days: v.days.map(isoDate) });
+            trips.set(id, { route: code, label, own, calls, note: col.note?.trim().replace(NOT_XML, '') ?? '', tripNo: (col.tripNo ?? '').replace(NOT_XML, ''), booked: !!(col.booking ?? rs.booking), cancelled: v.days.filter((d) => cancelled.has(d)).map(isoDate), days: v.days.map(isoDate) });
             if (col.uid) uids.set(col.uid, [...(uids.get(col.uid) ?? []), { id, label, calls: v.calls.map((/** @type {any} */ c) => ({ ri: c.ri, stopId: c.stopId })), days: new Set(v.days) }]);
             // Interchanges, on the same conditions as the export (line.js)
             for (let ri = 0; ri < grid.stops.length; ri++) {

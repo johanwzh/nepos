@@ -33,6 +33,10 @@ describe('the mode of an imported line', () => {
     expect(find(issuesOf('', ''), 'bad-mode')).toBeUndefined();
     expect(statusOf(issuesOf('', ''))).not.toBe('red');
   });
+  it('a mode Nepos knows but Entur refuses (lift, trolleyBus, ferry) is amber: the export would stop on it (review 30)', () => {
+    for (const mode of ['lift', 'trolleyBus', 'ferry']) expect(find(issuesOf(mode, ''), 'mode-refused'), mode).toMatchObject({ level: 'amber', mode });
+    for (const mode of ['bus', 'rail', 'metro', 'water', 'tram']) expect(find(issuesOf(mode, mode === 'water' ? 'localCarFerry' : mode === 'tram' ? 'localTram' : mode === 'rail' ? 'local' : mode === 'metro' ? 'metro' : 'localBus'), 'mode-refused'), mode).toBeUndefined();
+  });
   it('a mode Nepos knows has no such issue', () => {
     for (const mode of ['bus', 'rail', 'metro', 'water', 'lift', 'ferry']) expect(find(issuesOf(mode, 'localBus'), 'bad-mode'), mode).toBeUndefined();
   });
@@ -63,6 +67,6 @@ describe("a table set's own submode", () => {
 
 describe('the words', () => {
   it('every new issue has a text in both languages', () => {
-    for (const lang of ['en', 'no']) for (const code of ['bad-mode', 'no-mode', 'submode-refused', 'set-submode']) expect(/** @type {any} */ (STRINGS)[lang][`impIss_${code}`], `${lang} ${code}`).toBeTruthy();
+    for (const lang of ['en', 'no']) for (const code of ['bad-mode', 'no-mode', 'mode-refused', 'submode-refused', 'set-submode']) expect(/** @type {any} */ (STRINGS)[lang][`impIss_${code}`], `${lang} ${code}`).toBeTruthy();
   });
 });

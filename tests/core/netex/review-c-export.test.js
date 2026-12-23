@@ -107,6 +107,12 @@ describe('27: a line that runs on no day is left out of the export, with a messa
     expect(x.issues.map((i) => i.code)).not.toContain('route-never-runs');
     expect(x.line.match(/<ServiceJourney /g)).toHaveLength(1);
   });
+  it('a project with no calendar at all: the check does not say lines never run or that nothing is left (the export does not ask for days then)', () => {
+    const x = run([live, dead], { calendars: [] });
+    expect(x.issues.some((i) => i.code === 'route-never-runs')).toBe(false);
+    expect(x.issues.some((i) => i.code === 'no-trips')).toBe(false);
+    expect(x.issues.some((i) => i.code === 'calendar-missing' && i.level === 'error')).toBe(true);
+  });
   it('the new warning has a text in both languages', async () => {
     const { STRINGS } = await import('../../../src/i18n/strings.js');
     const { CHECK_CODES } = await import('../../../src/core/export-check.js');

@@ -104,6 +104,8 @@ export function goToProblem(issue) {
   const focus = (/** @type {string} */ id, /** @type {string} */ text) => { const el = /** @type {HTMLElement | null} */ (document.getElementById(id)); el?.focus(); markHere(el, text); };
   if (c === 'no-name') { focus('rh-name', fill); return; }
   if (c === 'no-mode' || c === 'no-submode') { focus('rh-mode-tile', fill); return; }
+  // a mode or submode Entur refuses is changed in the same tile (review 30)
+  if (c === 'mode-refused' || c === 'submode-refused') { focus('rh-mode-tile', fix); return; }
   if (c === 'no-authority') { focus('ef-pick-authority', fill); markHere(document.querySelector('#ef-pick-authority .org-pick-btn'), fill); return; }
   if (c === 'no-operator') { focus('ef-pick-operator', fill); markHere(document.querySelector('#ef-pick-operator .org-pick-btn'), fill); return; }
   if (c.startsWith('org-')) { markHere(document.getElementById('ef-pick-authority') ?? document.getElementById('ef-pick-operator'), fix); return; }
@@ -112,7 +114,7 @@ export function goToProblem(issue) {
   if (c.startsWith('booking-') && issue.detail === 'line') { const el = /** @type {HTMLElement | null} */ (document.querySelector('#kom-bar .kom-booking')); el?.focus(); markHere(el, fix); return; }
   goToPlace(issue);
   // the table set's name, own submode and operator are all fixed in its Edit dialog
-  if (c === 'table-set-name' || c === 'set-submode' || c === 'set-operator') { const w = /** @type {any} */ (issue.where); if (w?.setId != null) openEditDialog(w.setId); return; }
+  if (c === 'table-set-name' || c === 'set-submode' || c === 'set-submode-refused' || c === 'set-operator') { const w = /** @type {any} */ (issue.where); if (w?.setId != null) openEditDialog(w.setId); return; }
   if (c === 'no-period' || c === 'no-calendar' || c.startsWith('calendar-')) { markHere(document.getElementById('cal-add') ?? document.querySelector('#cal-bar .ic-calendar'), c === 'no-calendar' ? fill : fix); return; }
   if (c.startsWith('dest-')) {
     const first = grid.cols[col] ? servedRows(grid, grid.cols[col])[0] ?? 0 : 0;

@@ -47,6 +47,14 @@ describe('lineTrips', () => {
   });
 });
 
+describe('lineTrips: an a on the first stop and a p on the last are ignored, as the export ignores them (review 39)', () => {
+  it('boarding at the first call and alighting at the last stay possible; an a in the middle still stops boarding', () => {
+    const c = { dayCode: 'D', uid: uid(), cells: [cell('0900', { suffix: 'a' }), cell('0910', { suffix: 'a' }), cell('0920', { suffix: 'p' })] };
+    const [trip] = lineTrips(line([stop('A', 'NSR:Quay:1'), stop('B', 'NSR:Quay:2'), stop('C', 'NSR:Quay:3')], [c]), { calendars: CAL });
+    expect(trip.calls.map((x) => [x.board, x.alight])).toEqual([[true, true], [false, true], [true, true]]);
+  });
+});
+
 describe('candidates', () => {
   it('a feeder arriving in the window is a candidate, with its transfer in minutes', () => {
     const got = find('1000', [feeder('0952', { publicCode: '7' })]);
@@ -81,9 +89,11 @@ describe('candidates', () => {
     expect(find('1000', [starts])).toEqual([]);
   });
 
-  it('a call that only lets passengers board is not a feeder arrival', () => {
-    const f = line(FEED_STOPS, [{ dayCode: 'D', uid: uid(), cells: [cell('0900'), cell('0952', { suffix: 'p' })] }]);
+  it('a call that only lets passengers board is not a feeder arrival (a p on a trip\'s last stop is ignored since review 39, so the call is in the middle)', () => {
+    const f = line([...FEED_STOPS, stop('D', 'NSR:Quay:3')], [{ dayCode: 'D', uid: uid(), cells: [cell('0900'), cell('0952', { suffix: 'p' }), cell('1030')] }]);
     expect(find('1000', [{ code: 'F', rs: f }])).toEqual([]);
+    const last = line(FEED_STOPS, [{ dayCode: 'D', uid: uid(), cells: [cell('0900'), cell('0952', { suffix: 'p' })] }]);
+    expect(find('1000', [{ code: 'F', rs: last }])).toHaveLength(1);
   });
 
   it('a quay of the same StopPlace matches; a quay of another StopPlace matches only within the radius', () => {
@@ -131,8 +141,13 @@ describe('candidates', () => {
 
   it('our trip not calling at the hub row, or not letting passengers board there, has none', () => {
     expect(find('', [feeder('0952')], hub(), col(['', '1100']))).toEqual([]);
-    const alightOnly = col(['1000', '1100']);
-    alightOnly.cells[0] = cell('1000', { suffix: 'a' });
-    expect(find('', [feeder('0952')], hub(), alightOnly)).toEqual([]);
+    // an a in the middle of the trip (on its first stop it is ignored since review 39)
+    const stops3 = [stop('X', 'NSR:Quay:1'), stop('Hub', 'NSR:Quay:2'), stop('C', 'NSR:Quay:3')];
+    const mid = line(stops3, [{ dayCode: 'D', uid: uid(), cells: [cell('0930'), cell('1000', { suffix: 'a' }), cell('1100')] }]);
+    const trip = lineTrips(mid, { calendars: CAL })[0];
+    expect(candidates(hub(), 1, trip, [{ code: 'OUR', rs: mid }, feeder('0952')], ctx)).toEqual([]);
+    const first = col(['1000', '1100']);
+    first.cells[0] = cell('1000', { suffix: 'a' });
+    expect(find('', [feeder('0952')], hub(), first)).toHaveLength(1);
   });
 });

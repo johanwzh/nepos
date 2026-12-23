@@ -329,6 +329,15 @@ describe('a saved route with a stop over 100 m from it counts as not routed (rev
     expect(far.legs[0]).toMatchObject({ state: 'far', gap: 101 });
     expect(far.state).toBe('red');
   });
+  it('a leg of a vehicle group keeps the key of its own link (the ring and the metres look it up)', () => {
+    const col = { ...t('u1', ['0700', '0710']), vehicle: 'TB' };
+    const V = /** @type {any[]} */ ([{ name: 'TB', height: 4, width: null, length: null, weight: null }]);
+    const [p] = tablePatterns(line([col], STOPS.slice(0, 2)), { calendars: CAL, quayInfo: QUAYS, setId: 0, vehicles: V });
+    const own = `${k('1', '2')}|h4`;
+    const f = { version: 1, line: 'L', snaps: {}, links: { [own]: farLink(own, 150) }, patterns: {} };
+    const leg = states([p], f)[0].legs[0];
+    expect(leg).toMatchObject({ state: 'far', key: own, gap: 150 });
+  });
   it('an imported route is judged the same way, and without a flag', () => {
     expect(one(file(99, { status: 'imported' })).legs[0].state).toBe('imported');
     expect(one(file(150, { status: 'imported', flags: [] })).legs[0].state).toBe('far');
