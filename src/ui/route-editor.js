@@ -13,7 +13,7 @@ import { newRouteState, fillMissingPeriod, gridKey, periodsOf } from './route-st
 import { parseERN } from '../core/ern/parse.js';
 import { serializeERN } from '../core/ern/serialize.js';
 import { changesWithoutStart } from '../core/destinations.js';
-import { fileText } from '../core/ern/win1252.js';
+import { fileText, asSaved } from '../core/ern/win1252.js';
 import { confirmLostLetters } from './lost-letters.js';
 import { lineLabel } from './line-info.js';
 import { checkRouteFile } from '../core/integrity/check.js';
@@ -160,7 +160,7 @@ export async function saveRoute(trigger = null) {
   saving = true; // one save at a time (Ctrl+S held down, or Ctrl+S during a button save)
   const ok = await runAction(() => writeRoute(fs, code, text), trigger).finally(() => { saving = false; });
   if (!ok) return false;
-  app.routes = app.routes.map((r) => (r.code === code ? { code, text, status, issues } : r));
+  app.routes = app.routes.map((r) => (r.code === code ? { code, text: asSaved(text), status, issues } : r));
   // A line saved without a name gets its name field outlined until it has one (user test 2026-10-16)
   if (app.routeState?.routeName) savedNameless.delete(code); else savedNameless.add(code);
   await pruneProjectCopy();
@@ -228,7 +228,7 @@ export async function saveRoutes(codes, trigger = null) {
     if (status === 'damaged') { failed.push(code); const noStart = changesWithoutStartText(rs); if (noStart) why.push(`${code}:\n${noStart}`); continue; }
     try {
       await writeRoute(fs, code, text);
-      app.routes = app.routes.map((r) => (r.code === code ? { code, text, status, issues } : r));
+      app.routes = app.routes.map((r) => (r.code === code ? { code, text: asSaved(text), status, issues } : r));
       app.drafts.delete(code);
     } catch {
       failed.push(code);

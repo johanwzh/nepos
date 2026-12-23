@@ -158,14 +158,17 @@ export function createHandleFs(root, { retryDelayMs = 300 } = {}) {
     const dir = await dirHandle(p, true);
     // A file that is new here: if its first write fails it must not stay behind empty (an empty file is a broken one)
     const isNew = await dir.getFileHandle(/** @type {string} */ (name)).then(() => false, (/** @type {any} */ e) => { if (isMissing(e)) return true; throw e; });
-    const writable = await (await dir.getFileHandle(/** @type {string} */ (name), { create: true })).createWritable();
+    const handle = await dir.getFileHandle(/** @type {string} */ (name), { create: true });
+    /** @type {any} */
+    let writable = null;
     try {
+      writable = await handle.createWritable(); // a lock can refuse here, before any write
       await writable.write(bytes);
       await writable.close();
     } catch (e) {
       // Cancel the half-done write: Chrome then drops its temporary .crswap file and the lock at
       // once, instead of keeping the file locked for the saves that follow.
-      try { await writable.abort?.(); } catch { /* the write already failed; keep that error */ }
+      try { await writable?.abort?.(); } catch { /* the write already failed; keep that error */ }
       if (isNew) { try { await dir.removeEntry(/** @type {string} */ (name)); } catch { /* keep the write's error */ } }
       throw e;
     }

@@ -24,6 +24,9 @@ export function encodeWin1252(str) {
   return out;
 }
 
+/** The text as a file saved from it holds it: letters the encoding cannot hold are '?'. What the project keeps after a save. @param {string} str */
+export const asSaved = (str) => decodeWin1252(encodeWin1252(str));
+
 /**
  * Decode Windows-1252 bytes to text.
  * @param {Uint8Array | ArrayBuffer} bytes

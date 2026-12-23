@@ -139,7 +139,7 @@ export function checkForExport({ routes, orgs, register, orgMode, codespace, org
     const normal = SPEED_LIMITS[m];
     if (modesUsed.has(m) && normal && v > normal * HIGH_LIMIT) add('warning', 'speed-limit-high', { detail: `${m}: ${v} km/h` });
   }
-  if (fares || faresProblem) checkFares({ routes, fares, faresProblem, stopPlaceOf, calendars, add });
+  if (fares || faresProblem) checkFares({ routes, fares, faresProblem, stopPlaceOf, calendars: calendarsProblem === 'unreadable' ? null : calendars, add });
 
   return [...issues.filter((i) => i.level === 'error'), ...issues.filter((i) => i.level === 'warning')];
 }
@@ -510,7 +510,7 @@ function checkVehicleLimits(code, rs, vehicles, lineLinks, { quayInfo, add }) {
  * zones with a price for every step. Only products applied to an exported table set are checked (a zone product that is
  * started but not applied is checked too).
  * @param {{ routes: { code: string, rs: any }[], fares: import('./fares.js').Fares | null, faresProblem: string, stopPlaceOf: (s: { stopId: string, name: string }) => string,
- *           calendars: { id: string, name: string, ranges: [string, string][] }[],
+ *           calendars: { id: string, name: string, ranges: [string, string][] }[] | null, // null: the calendar file cannot be read
  *           add: (level: 'error' | 'warning', code: string, extra?: Partial<CheckIssue>) => void }} input
  */
 function checkFares({ routes, fares, faresProblem, stopPlaceOf, calendars, add }) {
@@ -522,7 +522,7 @@ function checkFares({ routes, fares, faresProblem, stopPlaceOf, calendars, add }
     checked.add(p.id);
     if (!fares?.categories.some((c) => c.id === p.baseCategoryId)) add('error', 'fare-no-base-price', { detail: p.name });
     // a calendar the product names that is gone or has no days: the export leaves the validity out. No calendar at all is by design.
-    if ((p.calendarIds ?? []).some((id) => { const cal = calendars.find((c) => c.id === id); return !cal || !calendarDays(cal).length; })) add('warning', 'fare-calendar-missing', { detail: p.name });
+    if (calendars && (p.calendarIds ?? []).some((id) => { const cal = calendars.find((c) => c.id === id); return !cal || !calendarDays(cal).length; })) add('warning', 'fare-calendar-missing', { detail: p.name });
     if (p.basis === 'zone' && (!(p.zones ?? []).length || !(p.zoneSteps ?? []).length || (p.zoneSteps ?? []).some((v) => v == null))) add('error', 'fare-zones-empty', { detail: p.name });
   }
   for (const { code, rs } of routes) {

@@ -207,6 +207,19 @@ describe('a first write that fails leaves no empty file behind (review 40 / A-14
     expect(await readText(fs, 'data/labels.json')).toBeNull();
     expect(data.children.size).toBe(0);
   });
+  it('a new file that could not even be opened for writing (a lock) is removed again (review of A)', async () => {
+    const root = new FakeDir();
+    const data = await root.getDirectoryHandle('data', { create: true });
+    const open = data.getFileHandle.bind(data);
+    data.getFileHandle = async (/** @type {string} */ name, /** @type {any} */ opts) => {
+      const f = await open(name, opts);
+      if (opts?.create && !f.patched) { f.patched = true; f.createWritable = async () => { throw new DOMException('locked', 'NoModificationAllowedError'); }; }
+      return f;
+    };
+    const fs = createHandleFs(root, { retryDelayMs: 0 });
+    await expect(writeText(fs, 'data/labels.json', '[]')).rejects.toThrow('locked');
+    expect(data.children.size).toBe(0);
+  });
   it('an existing file whose write fails is left as it was', async () => {
     const root = new FakeDir();
     const fs = createHandleFs(root, { retryDelayMs: 0 });

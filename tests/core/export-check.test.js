@@ -686,6 +686,8 @@ describe('the fares check (only with fares on)', () => {
     expect(only(check(withTak(), { fares: fares([withCal([])]), calendars: [days] }))).toEqual([]);
     expect(only(check(withTak(), { fares: fares([withCal(['k1'])]), calendars: [days] }))).toEqual([]);
     expect(only(check(withTak(), { fares: fares([withCal(['k1', 'gone'])]), calendars: [days] }))[0]).toMatchObject({ detail: expect.stringContaining('Enkel') });
+    // an unreadable calendar file is its own error: no second warning for every product (review of A)
+    expect(codes(only(check(withTak(), { fares: fares([withCal(['k1'])]), calendars: [], calendarsProblem: 'unreadable' })))).toEqual([]);
   });
   it('checks a started zone product that is not applied, and ignores an untouched one', () => {
     expect(codes(only(check(route(), { fares: fares([product({ id: 'z1', basis: 'zone', zones: [{ id: 'A:FareZone:1', name: 'A' }], zoneSteps: [] })]) })))).toEqual(['error:fare-zones-empty']);

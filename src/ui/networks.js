@@ -30,6 +30,9 @@ export function allNetworks() {
   return map;
 }
 
+/** The project that was told its networks file cannot be read. @type {unknown} */
+let toldUnreadable = null;
+
 /** The writes of the networks file run one after the other, so the last one wins. @type {Promise<unknown>} */
 let writingNetworks = Promise.resolve();
 
@@ -39,7 +42,11 @@ let writingNetworks = Promise.resolve();
  */
 function persistNetworks() {
   const fs = app.fs;
-  if (!fs || app.networksError) return;
+  if (!fs) return;
+  if (app.networksError) { // the file is left as it is; once per project the user is told the network stays on its lines only
+    if (toldUnreadable !== fs) { toldUnreadable = fs; showMessage(t('networksUnreadable')); }
+    return;
+  }
   const list = [...app.networks.values()];
   writingNetworks = writingNetworks.then(() => runAction(async () => {
     if (!list.length && (await fs.readBytes(NETWORKS_FILE)) === null) return;

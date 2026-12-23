@@ -50,6 +50,14 @@ describe('saving a line with letters the file cannot hold', () => {
     typeName('Čáhput');
     expect(await saveRoute()).toBe(true);
     expect(await readRoute(fs, '31')).toContain('?áhput');
+    // the project holds the text as the file does, so the export check does not call the file "changed on disk" (review of A)
+    expect(app.routes.find((r) => r.code === '31')?.text).toBe(await readRoute(fs, '31'));
+  });
+  it('Save all keeps the text of a parked line as the file holds it too', async () => {
+    const rs = structuredClone(app.routeState); rs.routeName = 'Oslo → Bergen';
+    app.routeState = null; app.activeRoute = null; app.dirty = false; app.drafts.set('31', rs);
+    expect(await saveRoutes(['31'])).toBe(true);
+    expect(app.routes.find((r) => r.code === '31')?.text).toBe(await readRoute(fs, '31'));
   });
   it('a letter and its accent typed as two characters is saved as the one letter, with no question', async () => {
     typeName('A\u030Asen');

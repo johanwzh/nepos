@@ -92,5 +92,9 @@ describe('networks that no line uses', () => {
     expect(app.networksError).toBe('unreadable');
     saveNetwork(N1); await settle();
     expect(await readText(fs, 'data/networks.json')).toBe('garbage');
+    expect(document.getElementById('msg-text')?.textContent).toContain('networks.json'); // and it says so, once (review of A)
+    /** @type {HTMLDialogElement} */ (document.getElementById('msg-dlg')).close(); document.getElementById('msg-text').textContent = '';
+    saveNetwork({ ...N1, name: 'Bybane 2' }); await settle();
+    expect(document.getElementById('msg-text')?.textContent).toBe('');
   });
 });
