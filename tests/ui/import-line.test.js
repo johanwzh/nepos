@@ -26,6 +26,7 @@ import { createProject } from '../../src/project/create.js';
 import { parseERN } from '../../src/core/ern/parse.js';
 import { decodeWin1252 } from '../../src/core/ern/win1252.js';
 import { buildZip } from '../../src/core/zip.js';
+import { openZip } from '../../src/core/import/index.js';
 import { branchesZip, DRAWING } from '../fixtures/import/branches.js';
 import { registerCompanies } from '../fixtures/orgs.js';
 
@@ -413,12 +414,14 @@ describe('the Line transformer', () => {
   });
 });
 
-const TEL = join(resolve(__dirname, '../../../..'), 'references', 'import-data-examples', 'rb_tel-aggregated-netex');
+// Read from the zip as Entur delivers it (the test used to look for an unpacked folder that is not there, so it never ran; review 79)
+const TEL = join(resolve(__dirname, '../../../..'), 'references', 'import-data-examples', 'rb_tel-aggregated-netex.zip');
 
 describe.skipIf(!existsSync(TEL))('the Line transformer on a real dataset', () => {
   it('stacks the busiest line\'s branches with the buttons: 503 outbound trips become 197 columns with Merge identical', async () => {
-    const names = readdirSync(TEL).filter((n) => n.startsWith('_') || n.includes('_M1_'));
-    await startBatch(buildZip(names.map((name) => ({ name, data: new Uint8Array(readFileSync(join(TEL, name))) }))));
+    const tel = openZip(new Uint8Array(readFileSync(TEL)));
+    const names = tel.names.filter((n) => n.startsWith('_') || n.includes('_M1_'));
+    await startBatch(buildZip(await Promise.all(names.map(async (name) => ({ name, data: await tel.read(name) })))));
     const b = /** @type {NonNullable<typeof imp.batch>} */ (imp.batch);
     b.newCals = [{ id: 'all', name: 'Hele perioden', ranges: [['20261104', '20270321']] }];
     b.savedCals = [];

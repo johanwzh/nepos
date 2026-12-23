@@ -15,17 +15,17 @@ import { tripFacts, readAll } from '../../fixtures/import/roundtrip.js';
 
 const ROOT = resolve(__dirname, '../../../../..');
 const DATA = join(ROOT, 'references', 'import-data-examples');
-const TEL = join(DATA, 'rb_tel-aggregated-netex');
 const zipAt = (/** @type {string} */ name) => join(DATA, name);
-/** @param {string} dir @returns {import('../../../src/core/import/zip.js').ImportSource} */
-const folder = (dir) => ({ names: readdirSync(dir), read: async (n) => new Uint8Array(readFileSync(join(dir, n))) });
+// The trial dataset is read from its zip, as Entur delivers it (the tests used to look for an unpacked folder that is not there, so they never ran; review 79)
+const TEL = zipAt('rb_tel-aggregated-netex.zip');
+const telSource = () => openZip(new Uint8Array(readFileSync(TEL)));
 
 /** @typedef {import('../../../src/core/calendars.js').Calendar} Calendar */
 const cal = (/** @type {string} */ id, /** @type {string} */ a, /** @type {string} */ b) => /** @type {Calendar} */ ({ id, name: id, ranges: [[a, b]] });
 
 describe.skipIf(!existsSync(TEL))('the trial dataset', () => {
   it('suggests its four calendars, leaves only 24.12 and 31.12, and every trip\'s days come out exact', async () => {
-    const src = folder(TEL);
+    const src = telSource();
     const list = await listLines(src);
     const shared = readShared(await Promise.all(list.shared.map(async (n) => textOf(await src.read(n)))));
     const four = [cal('a', '20261104', '20261213'), cal('b', '20261214', '20261223'), cal('c', '20261225', '20261230'), cal('d', '20270101', '20270321')];
@@ -76,7 +76,7 @@ describe.skipIf(!existsSync(TEL))('the trial dataset', () => {
 
 describe.skipIf(!existsSync(TEL))('the trial dataset\'s busiest line', () => {
   it('merges identical trips: 503 outbound trips into 197 columns, 492 inbound into 189', async () => {
-    const src = folder(TEL);
+    const src = telSource();
     const list = await listLines(src);
     const shared = readShared(await Promise.all(list.shared.map(async (n) => textOf(await src.read(n)))));
     const file = /** @type {string} */ (list.lines.find((l) => l.publicCode === 'M1')?.file);
