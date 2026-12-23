@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Alt+V swaps the timetable for the visual timetable (Marey chart, design 2026-10-27), and back.
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { loadAppMarkup } from './dom-setup.js';
 import { app } from '../../src/ui/state.js';
 import { initShell } from '../../src/ui/shell.js';
@@ -15,6 +15,10 @@ const col = (times) => ({ dayCode: 'D', note: '', dates: [], uid: crypto.randomU
 const altV = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', altKey: true, bubbles: true, cancelable: true }));
 
 let wired = false;
+// The chart opens on today once today is inside the calendar (marey-view.js), so the date is fixed here: before the calendar starts it opens
+// on its first day, Fri 1 January 2027. Without this the Friday test below failed from 2 January 2027 and stopped every deploy (review 76).
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 2) }); });
+afterEach(() => { vi.useRealTimers(); });
 beforeEach(() => {
   loadAppMarkup();
   initShell();
