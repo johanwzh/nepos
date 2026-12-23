@@ -114,3 +114,33 @@ describe('27: a line that runs on no day is left out of the export, with a messa
     for (const lang of ['en', 'no']) expect(/** @type {any} */ (STRINGS)[lang]['chk:route-never-runs']).toBeTruthy();
   });
 });
+
+describe('21: two line files with the same trips (a copied file, a sync conflict copy)', () => {
+  const text = ern({ rows: [0, 1], cols: [{ t: ['0700', '0710'] }] });
+  /** The same trips under another line number: only the line's own number, name and organisation ids differ. */
+  const copy = text.replace('#RUT;-1;50;Linje 50', '#RUT;-1;51;Linje 51');
+  it('the check says so with an error naming both lines, once', () => {
+    const x = run([text, copy]);
+    const found = x.issues.filter((i) => i.code === 'duplicate-trip-ids');
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ level: 'error', route: '51' });
+    expect(found[0].detail).toBe('50|1');
+  });
+  it('two different lines are fine (a line duplicated in the app gets new trip ids)', () => {
+    const other = ern({ rows: [0, 1], cols: [{ t: ['0700', '0710'] }], code: '52' }).replaceAll(/5f0c2e1a-1111-4aaa-8bbb-00000000000(\d)/g, '5f0c2e1a-1111-4aaa-8ddd-00000000000$1');
+    expect(run([text, other]).issues.map((i) => i.code)).not.toContain('duplicate-trip-ids');
+  });
+  it('the table sets count too: the same set id in two lines', () => {
+    const setId = '#TRA;Tur';
+    const withSet = (/** @type {string} */ t, /** @type {string} */ uid) => t.replace(setId, `${setId}\r\n#UID;${uid}`);
+    const a = withSet(text, '6a0c2e1a-2222-4aaa-8bbb-000000000001');
+    const b = withSet(ern({ rows: [0, 1], cols: [{ t: ['0800', '0810'] }], code: '53' }).replaceAll(/5f0c2e1a-1111-4aaa-8bbb-00000000000(\d)/g, '5f0c2e1a-1111-4aaa-8eee-00000000000$1'), '6a0c2e1a-2222-4aaa-8bbb-000000000001');
+    expect(run([a, b]).issues.filter((i) => i.code === 'duplicate-trip-ids')).toHaveLength(1);
+  });
+  it('the error has a text in both languages', async () => {
+    const { STRINGS } = await import('../../../src/i18n/strings.js');
+    const { CHECK_CODES } = await import('../../../src/core/export-check.js');
+    expect(CHECK_CODES).toContain('duplicate-trip-ids');
+    for (const lang of ['en', 'no']) expect(/** @type {any} */ (STRINGS)[lang]['chk:duplicate-trip-ids']('50|3')).toContain('50');
+  });
+});

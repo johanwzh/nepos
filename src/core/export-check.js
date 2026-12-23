@@ -34,7 +34,7 @@ export const CHECK_CODES = [
   'stop-unchecked', 'col-decreasing', 'cell-dates-also', 'cell-dates-short', 'cancel-not-running', 'route-no-trips',
   'route-changed-on-disk', 'org-alias-missing', 'no-submode', 'speed-over', 'speed-limit-high', 'dest-missing', 'vehicle-train-empty', 'vehicle-compound-empty', 'vehicle-ref-missing', 'dest-last-dropped', 'dest-via-text', 'dest-unserved', 'dest-not-on-route', 'vehicle-mode',
   'link-missing', 'link-imported', 'hub-lost', 'hub-stale', 'hub-missing-feeder', 'vehicle-limit', 'vehicle-limit-close', 'vehicle-route-check', 'tripno-overflow', 'tripno-parity', 'tripno-duplicate',
-  'network-authority-mismatch', 'network-code-duplicate', 'network-copies-differ', 'set-submode', 'set-operator', 'mode-refused', 'submode-refused', 'set-submode-refused', 'route-never-runs',
+  'network-authority-mismatch', 'network-code-duplicate', 'network-copies-differ', 'set-submode', 'set-operator', 'mode-refused', 'submode-refused', 'set-submode-refused', 'route-never-runs', 'duplicate-trip-ids',
   'fares-unreadable', 'fare-price-missing', 'fare-not-accepted', 'fare-product-missing', 'fare-zones-empty', 'fare-no-base-price', 'fare-calendar-missing', 'ix-wait-long',
 ];
 
@@ -94,11 +94,23 @@ export function checkForExport({ routes, orgs, register, orgMode, codespace, org
   /** @type {Map<string, import('./networks.js').Network>} the custom networks the exported lines carry */
   const networksUsed = new Map();
   for (const code of changedOnDisk) add('warning', 'route-changed-on-disk', { route: code });
+  /** @type {Map<string, string>} trip and table-set ID → the first line that holds it (a copied line file, a sync conflict copy; review 21) */
+  const idOwner = new Map();
   for (const { code, rs, status, problem } of routes) {
     if (status === 'damaged' || !rs) { add('error', 'route-damaged', { route: code, detail: problem || undefined }); damaged++; continue; }
     // The route code becomes part of NeTEx IDs and the line file name.
     if (!ROUTE_CODE_PATTERN.test(code)) add('error', 'route-code', { route: code });
     // A block's trips are checked as the export writes them, their problems shown on the parent column
+    // the same trip or table-set ID in two lines is delivered twice under two lines: Antu refuses it (NETEX_ID_1). Which file is the copy is for the user to say
+    /** @type {Map<string, number>} the lines this one shares IDs with, and how many */
+    const shared = new Map();
+    for (const id of [...(rs.tableSets ?? []).map((/** @type {any} */ s) => s.uid), ...Object.values(rs.grids ?? {}).flatMap((/** @type {any} */ g) => (g.cols ?? []).map((/** @type {any} */ c) => c.uid))]) {
+      if (!id) continue;
+      const first = idOwner.get(id);
+      if (first == null) idOwner.set(id, code);
+      else if (first !== code) shared.set(first, (shared.get(first) ?? 0) + 1);
+    }
+    for (const [other, n] of shared) add('error', 'duplicate-trip-ids', { route: code, detail: `${other}|${n}` });
     const ex = expandRoute(rs); // once per line: the links and vehicle limits read the same expansion (backlog 96)
     const { trips: routeTrips, running } = checkRoute(code, ex, { orgs: register ?? orgs, copy: orgMode === 'codespace' ? orgs : null, brandings, calendars, quayInfo, add, localIds, usedOrgIds, speedLimits, modesUsed });
     if (!routeTrips) add('warning', 'route-no-trips', { route: code });
