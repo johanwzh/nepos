@@ -340,3 +340,52 @@ describe('stop picking review fixes', () => {
     expect(nameCell(3).title).toContain('F6');
   });
 });
+
+describe('when NSR fails (review 36)', () => {
+  it('F-1: the stop card does not ask again at once for as long as the lookup fails; it asks again later, or for another row', async () => {
+    vi.useFakeTimers();
+    try {
+      let calls = 0;
+      setStopCardServices({ getStopPlace: async () => { calls++; throw new Error('NSR answered 503'); } });
+      pickRow(0);
+      await vi.advanceTimersByTimeAsync(300);
+      expect(calls).toBe(1);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(calls).toBe(1); // not before a minute has passed
+      await vi.advanceTimersByTimeAsync(40_000);
+      pickRow(3);
+      pickRow(0); // a new selection after the pause asks once more
+      await vi.advanceTimersByTimeAsync(300);
+      expect(calls).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('F-8: one failed answer for the Quays in view is asked again at the next move, not remembered as "no platforms"', async () => {
+    vi.useFakeTimers();
+    try {
+      /** @type {() => void} */
+      let changed = () => {};
+      let calls = 0;
+      let zoom = 16;
+      // a stop place no other test has fetched: the picker's Quay cache lives as long as the page
+      const OWN_PLACE = { ...BIG_PLACE, id: 'NSR:StopPlace:77' };
+      setPickerServices({ nearby: async () => [hit(OWN_PLACE)], getStopPlaces: async () => { if (++calls === 1) throw new Error('NSR down'); return [OWN_PLACE]; } });
+      let lat = 59.93;
+      setPickerMap({ show: (m) => { lastModel = m; }, onPick: () => {}, view: () => ({ lat, lon: 10.7, radiusKm: 0.1, zoom }), onViewChange: (fn) => { changed = fn; }, zoomTo: () => {} });
+      pickRow(3);
+      changed();
+      await vi.advanceTimersByTimeAsync(600);
+      expect(calls).toBe(1);
+      expect(lastModel.browseQuays).toEqual([]);
+      lat = 59.931; // the next move
+      changed();
+      await vi.advanceTimersByTimeAsync(600);
+      expect(calls).toBe(2);
+      expect(lastModel.browseQuays.map((/** @type {any} */ p) => p.id)).toEqual([OWN_PLACE.id]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

@@ -247,3 +247,48 @@ describe('dwell stops', () => {
     expect(grid.stops[1].isDwellArr).toBe(false);
   });
 });
+
+describe('when NSR fails (review 35)', () => {
+  const IDS = ['NSR:Quay:7203', 'NSR:Quay:563'];
+
+  it('a batch that failed keeps the ones answered before it (no "everything forgotten")', async () => {
+    const { loadQuays, clearQuays } = await import('../../src/ui/quays.js');
+    clearQuays();
+    setQuayLookup(async () => { throw Object.assign(new Error('NSR answered 503'), { partial: answer(['NSR:Quay:7203']) }); });
+    await loadQuays(IDS);
+    expect(quayInfo.get('NSR:Quay:7203')?.stopPlaceName).toBe('Jernbanetorget');
+    expect(quayInfo.has('NSR:Quay:563')).toBe(false); // not answered: still "not looked up", so it is asked for again
+    setQuayLookup(fakeLookup);
+    await loadQuays(IDS);
+    expect(quayInfo.get('NSR:Quay:563')?.mode).toBe('rail');
+  });
+
+  it('opening the Export page while NSR is down keeps what NSR said before, and a later refresh replaces it', async () => {
+    const { refreshProjectQuays, clearQuays } = await import('../../src/ui/quays.js');
+    clearQuays();
+    app.routes = /** @type {any} */ ([{ code: '50', text: ROUTE }]);
+    setQuayLookup(fakeLookup);
+    await refreshProjectQuays();
+    expect(quayInfo.size).toBeGreaterThan(0);
+    const before = quayInfo.get('NSR:Quay:7203');
+    setQuayLookup(async () => { throw new Error('NSR answered 503'); });
+    await refreshProjectQuays();
+    expect(quayInfo.get('NSR:Quay:7203')).toBe(before);
+    // NSR is back with a moved Quay: the refresh asks for it although the store has an answer
+    setQuayLookup(async (ids) => new Map(ids.map((id) => [id, id === 'NSR:Quay:7203' ? { ...KNOWN['NSR:Quay:7203'], lat: 59.99 } : /** @type {any} */ (KNOWN)[id] ?? null])));
+    await refreshProjectQuays();
+    expect(quayInfo.get('NSR:Quay:7203')?.lat).toBe(59.99);
+  });
+
+  it('opening another project still empties the store', async () => {
+    const { loadProjectQuays } = await import('../../src/ui/quays.js');
+    app.routes = /** @type {any} */ ([{ code: '50', text: ROUTE }]);
+    setQuayLookup(fakeLookup);
+    await loadProjectQuays();
+    expect(quayInfo.has('NSR:Quay:7203')).toBe(true);
+    app.routes = /** @type {any} */ ([]);
+    setQuayLookup(async () => { throw new Error('down'); });
+    await loadProjectQuays();
+    expect(quayInfo.size).toBe(0);
+  });
+});

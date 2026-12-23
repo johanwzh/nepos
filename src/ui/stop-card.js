@@ -18,6 +18,7 @@ let services = { getStopPlace };
 export function setStopCardServices(s) {
   services = { ...services, ...s };
   details.clear();
+  failed.clear();
 }
 
 /** @type {Map<string, StopPlace | null | 'loading'>} stop places with their details, this session */
@@ -26,12 +27,19 @@ const details = new Map();
 /** @param {string} s */
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+/** @type {Map<string, number>} the stop places NSR did not answer for, and when (asked again after RETRY_MS, not at once: review 36) */
+const failed = new Map();
+const RETRY_MS = 60_000;
+
 /** @param {string} placeId */
 function load(placeId) {
   if (details.has(placeId)) return;
+  const at = failed.get(placeId);
+  if (at != null && Date.now() - at < RETRY_MS) return;
+  failed.delete(placeId);
   details.set(placeId, 'loading');
   services.getStopPlace(placeId, { baseUrl: app.settings.stopPlacesUrl, clientName: app.settings.clientName || 'nepos-online' })
-    .then((p) => { details.set(placeId, p); }, () => { details.delete(placeId); })
+    .then((p) => { details.set(placeId, p); }, () => { details.delete(placeId); failed.set(placeId, Date.now()); })
     .then(render);
 }
 

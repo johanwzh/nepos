@@ -57,6 +57,42 @@ describe('lookupQuays', () => {
   });
 });
 
+describe('lookupQuays when NSR fails (review 35)', () => {
+  const ids = Array.from({ length: 120 }, (_, i) => `NSR:Quay:${1000 + i}`);
+  /** A fetch where the nth call (1-based) fails 'times' times. */
+  const flaky = (/** @type {number} */ nth, /** @type {number} */ times, /** @type {any} */ body = []) => {
+    let calls = 0, failed = 0;
+    return { calls: () => calls, fn: async () => { calls++; if (calls >= nth && failed < times) { failed++; return { ok: false, status: 503, json: async () => ({}) }; } return { ok: true, status: 200, json: async () => body }; } };
+  };
+  it('the batches that were answered come with the error, and the failed batch is absent (not "unknown to NSR")', async () => {
+    const { fn } = flaky(3, 9);
+    const err = await lookupQuays(ids, { ...opts, fetch: fn, retryMs: 0 }).then(() => null, (e) => e);
+    expect(err.message).toContain('503');
+    expect(err.partial.size).toBe(100);
+    expect(err.partial.has('NSR:Quay:1100')).toBe(false);
+    expect(err.partial.get('NSR:Quay:1000')).toBe(null);
+  });
+  it('a failed batch is asked again once, after a pause: one hiccup is no failure', async () => {
+    const { fn, calls } = flaky(3, 1);
+    const result = await lookupQuays(ids, { ...opts, fetch: fn, retryMs: 0 });
+    expect(result.size).toBe(120);
+    expect(calls()).toBe(4);
+  });
+  it('an answer that is not a list is an error, not "NSR knows none of these"', async () => {
+    const { fn } = fakeFetch({ errors: ['oops'] });
+    const err = await lookupQuays(['NSR:Quay:7203'], { ...opts, fetch: fn, retryMs: 0 }).then(() => null, (e) => e);
+    expect(err?.message).toBeTruthy();
+    expect(err.partial.size).toBe(0);
+  });
+  it('a fetch that throws (no network) is an error with what was answered before', async () => {
+    let n = 0;
+    const fn = async () => { if (++n > 1) throw new TypeError('Failed to fetch'); return { ok: true, status: 200, json: async () => [] }; };
+    const err = await lookupQuays(ids, { ...opts, fetch: fn, retryMs: 0 }).then(() => null, (e) => e);
+    expect(err.message).toContain('Failed to fetch');
+    expect(err.partial.size).toBe(50);
+  });
+});
+
 describe('getStopPlace', () => {
   const place = JSON.parse(readFileSync('tests/fixtures/nsr/stop-place-4000.json', 'utf8'));
 

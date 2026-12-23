@@ -12,7 +12,7 @@ import { buildDelivery } from '../core/netex/export.js';
 import { writeExport } from '../project/export.js';
 import { listRoutes, readRoute } from '../project/routes.js';
 import { checkRouteFile } from '../core/integrity/check.js';
-import { quayInfo, loadProjectQuays } from './quays.js';
+import { quayInfo, refreshProjectQuays } from './quays.js';
 import { stopPlaceOf } from './fare-drafts.js';
 import { groupIssues } from '../core/issue-groups.js';
 import { recordExports, writeExports } from '../project/exports-store.js';
@@ -75,7 +75,7 @@ async function runCheck() {
   const changedOnDisk = fresh.filter((r) => app.routes.some((old) => old.code === r.code && old.text !== r.text)).map((r) => r.code);
   app.routes = /** @type {any} */ (fresh);
 
-  await loadProjectQuays();
+  await refreshProjectQuays();
   if (app.fs !== fs) return null;
 
   const routes = fresh.map((r) => ({
@@ -248,7 +248,7 @@ function onPageEnter() {
   if (!fs) return;
   void (async () => {
     await refreshExternal();
-    await loadProjectQuays().catch(() => {});
+    await refreshProjectQuays().catch(() => {});
     if (app.fs !== fs || currentPage() !== 'export') return;
     renderResults();
     await checkDatasets();

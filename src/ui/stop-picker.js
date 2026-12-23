@@ -88,8 +88,11 @@ async function browse() {
   if (v.zoom >= QUAYS_ZOOM) {
     const missing = hits.map((h) => h.id).filter((id) => !quayCache.has(id));
     if (missing.length) {
-      try { for (const p of await services.getStopPlaces(missing, pickerOpts('nsr'))) quayCache.set(p.id, p); } catch { /* shown without Quays */ }
-      for (const id of missing) if (!quayCache.has(id)) quayCache.set(id, null);
+      // a failed answer is not remembered as "no platforms": the next move asks again (review 36)
+      try {
+        for (const p of await services.getStopPlaces(missing, pickerOpts('nsr'))) quayCache.set(p.id, p);
+        for (const id of missing) if (!quayCache.has(id)) quayCache.set(id, null);
+      } catch { /* shown without Quays */ }
     }
     if (my !== browseSeq) return;
     state.browseQuays = /** @type {StopPlace[]} */ (hits.map((h) => quayCache.get(h.id)).filter(Boolean));

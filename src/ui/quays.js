@@ -33,30 +33,39 @@ export function clearQuays() {
 }
 
 /**
- * Look up the NSR Quays not looked up yet.
- * @param {string[]} ids
+ * Look up the NSR Quays not looked up yet (all of them with `refresh`, which replaces answers already held). What NSR answered
+ * is kept when a later batch fails: the lookup's error carries it as `partial`, and what was known before stays (review 35).
+ * @param {string[]} ids @param {{ refresh?: boolean }} [opts]
  */
-export async function loadQuays(ids) {
-  const todo = [...new Set(ids)].filter((id) => NSR_QUAY_PATTERN.test(id) && !quayInfo.has(id));
+export async function loadQuays(ids, { refresh = false } = {}) {
+  const todo = [...new Set(ids)].filter((id) => NSR_QUAY_PATTERN.test(id) && (refresh || !quayInfo.has(id)));
   if (!todo.length) return;
   const gen = generation;
-  try {
-    const found = await lookup(todo, {
-      baseUrl: app.settings.stopPlacesUrl,
-      clientName: app.settings.clientName || 'nepos-online',
-    });
-    if (gen !== generation) return;
+  const keep = (/** @type {Map<string, any> | undefined} */ found) => {
+    if (gen !== generation || !found?.size) return;
     for (const [id, info] of found) quayInfo.set(id, info);
     for (const fn of listeners) fn();
+  };
+  try {
+    keep(await lookup(todo, {
+      baseUrl: app.settings.stopPlacesUrl,
+      clientName: app.settings.clientName || 'nepos-online',
+    }));
   } catch (e) {
+    keep(/** @type {any} */ (e)?.partial);
     console.warn('NSR lookup failed', e);
   }
 }
 
-/** Look up every Quay the open project uses. */
+/** Another project was opened: forget the old answers and look up every Quay the project uses. */
 export function loadProjectQuays() {
   clearQuays();
   return loadQuays(app.routes.flatMap((r) => quayIdsInErn(r.text)));
+}
+
+/** The same project, read again (the Export page): ask for every Quay, keep the old answers until new ones come. */
+export function refreshProjectQuays() {
+  return loadQuays(app.routes.flatMap((r) => quayIdsInErn(r.text)), { refresh: true });
 }
 
 /**

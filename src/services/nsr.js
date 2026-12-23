@@ -13,23 +13,43 @@ const BATCH = 50;
 
 /**
  * @param {string[]} ids NSR Quay IDs; anything else is skipped
- * @param {{ baseUrl: string, clientName: string, fetch?: (url: string, init?: any) => Promise<any> }} opts
- * @returns {Promise<Map<string, QuayInfo | null>>} every requested Quay; null when NSR does not know it
+ * @param {{ baseUrl: string, clientName: string, fetch?: (url: string, init?: any) => Promise<any>, retryMs?: number }} opts
+ *   retryMs: the pause before a failed batch is asked once more (default 1500)
+ * @returns {Promise<Map<string, QuayInfo | null>>} every requested Quay; null when NSR does not know it. When a batch fails
+ *   (also after its second try) the others are still asked, and the error that is thrown carries `partial`: a Map of what was
+ *   answered (a failed batch's Quays are not in it: they were not looked up)
  */
-export async function lookupQuays(ids, { baseUrl, clientName, fetch: doFetch = (url, init) => fetch(url, init) }) {
+export async function lookupQuays(ids, { baseUrl, clientName, fetch: doFetch = (url, init) => fetch(url, init), retryMs = 1500 }) {
   const wanted = [...new Set(ids)].filter((id) => NSR_QUAY_PATTERN.test(id));
   /** @type {Map<string, QuayInfo | null>} */
   const result = new Map(wanted.map((id) => [id, null]));
   const base = baseUrl.replace(/\/$/, '');
+  /** @type {Error | null} */
+  let failure = null;
   for (let i = 0; i < wanted.length; i += BATCH) {
     const batch = wanted.slice(i, i + BATCH);
-    // A stop place holds one or more of the Quays, so `count` = batch size never cuts the answer short.
-    const res = await doFetch(`${base}/stop-places?count=${batch.length}&quayIds=${batch.join(',')}`, {
-      headers: { 'ET-Client-Name': clientName, Accept: 'application/json' },
-    });
-    if (!res.ok) throw new Error(`NSR answered ${res.status}`);
-    const places = await res.json();
-    for (const place of Array.isArray(places) ? places : []) {
+    let places;
+    /** @type {Error | null} */
+    let lastError = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        // A stop place holds one or more of the Quays, so `count` = batch size never cuts the answer short.
+        const res = await doFetch(`${base}/stop-places?count=${batch.length}&quayIds=${batch.join(',')}`, {
+          headers: { 'ET-Client-Name': clientName, Accept: 'application/json' },
+        });
+        if (!res.ok) throw new Error(`NSR answered ${res.status}`);
+        const body = await res.json();
+        // an answer that is not a list is not "NSR knows none of these"
+        if (!Array.isArray(body)) throw new Error('NSR gave an answer Nepos could not read');
+        places = body;
+        break;
+      } catch (e) {
+        lastError = /** @type {Error} */ (e);
+        if (attempt === 0 && retryMs > 0) await new Promise((r) => setTimeout(r, retryMs));
+      }
+    }
+    if (!places) { failure = lastError; for (const id of batch) result.delete(id); continue; }
+    for (const place of places) {
       for (const quay of place.quays?.quayRefOrQuay ?? []) {
         if (!result.has(quay.id)) continue;
         const loc = quay.centroid?.location;
@@ -48,6 +68,7 @@ export async function lookupQuays(ids, { baseUrl, clientName, fetch: doFetch = (
       }
     }
   }
+  if (failure) throw Object.assign(failure, { partial: result });
   return result;
 }
 
