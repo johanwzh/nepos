@@ -74,7 +74,6 @@ export function createRoutingSession({ code, rs, setId, calendars, lineLinks, qu
   }
   /** @type {import('./tile-source.js').Manifest | null} */
   let manifest = null;
-  let newer = false;
   const loaded = new Set();
   const loadTile = (/** @type {string} */ key) => { loaded.add(key); return tiles.loadTile(key); };
   /** What Route passes for a pattern: its group's sizes, and on roads its U-turn length (backlog 107). @param {Pattern} p */
@@ -108,9 +107,9 @@ export function createRoutingSession({ code, rs, setId, calendars, lineLinks, qu
       const k = p.keys[i];
       if (k) for (const [lon, lat] of viaOf(proposals.get(p.id), k, used[i])) points.push({ lon, lat });
     });
-    // The newest published build: Route on an orange "newer map data" pattern compares with that (final review 1)
+    // The newest published build: Route on an orange "newer map data" pattern compares with that (final review 1); the planner is not told separately
     const opened = await tiles.open(points, { latest: true, onProgress });
-    manifest = opened.manifest; newer = opened.newer;
+    manifest = opened.manifest;
   }
 
   /**
@@ -348,7 +347,6 @@ export function createRoutingSession({ code, rs, setId, calendars, lineLinks, qu
     /** @returns {string[]} the patterns with a proposal not accepted */
     pending: () => [...proposals.keys()],
 
-    newerMap: () => newer,
 
     /** The links file as accepted and kept so far in this session. */
     file: () => file,
@@ -391,7 +389,7 @@ export function createRoutingSession({ code, rs, setId, calendars, lineLinks, qu
             const coords = /** @type {[number, number][]} */ (decodePolyline(link.polyline, link.precision ?? 6));
             const points = coords.filter((_, i) => i % 20 === 0 || i === coords.length - 1).map(([lon, lat]) => ({ lon, lat }));
             const opened = await tiles.open(points, { latest: true, onProgress });
-            manifest = opened.manifest; newer = opened.newer;
+            manifest = opened.manifest;
             const missing = tilesForChain(manifest, points, 1).filter((k) => !router.has(k));
             if (missing.length) await router.addTiles(await Promise.all(missing.map(async (k) => ({ key: k, buf: await loadTile(k) }))));
             const placed = await /** @type {any} */ (router).place(coords);

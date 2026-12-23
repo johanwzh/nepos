@@ -67,8 +67,7 @@ describe('tile source', () => {
   it('first open downloads the area and caches it with the manifest', async () => {
     const fs = createMemoryFs(), b = v1(), { s, fetch } = server(b);
     const src = createTileSource({ fs, baseUrl: BASE, fetch });
-    const { manifest, newer } = await src.open(POINTS);
-    expect(newer).toBe(false);
+    const { manifest } = await src.open(POINTS);
     expect(manifest.built).toBe('2026-10-01T00:00:00Z');
     expect(tileCalls(s.calls).sort()).toEqual(['40_472.bin.gz', '41_472.bin.gz']);
     await src.saved();
@@ -83,20 +82,19 @@ describe('tile source', () => {
     await prime(fs, fetch, POINTS);
     s.calls.length = 0;
     const src = createTileSource({ fs, baseUrl: BASE, fetch });
-    expect((await src.open(POINTS)).newer).toBe(false);
+    await src.open(POINTS);
     expect(new Uint8Array(await src.loadTile('41_472'))).toEqual(b.raw['41_472']);
     expect(tileCalls(s.calls)).toEqual([]);
     expect(src.stats().downloaded).toBe(0);
   });
 
-  it('a newer published build with every needed tile cached: keeps the cached build, says newer', async () => {
+  it('a newer published build with every needed tile cached: keeps the cached build', async () => {
     const fs = createMemoryFs(), { s, fetch } = server(v1());
     await prime(fs, fetch, POINTS);
     s.b = build('2026-11-01T00:00:00Z', { '40_472': tile(10.1, 59.05, 1), '41_472': tile(10.3, 59.05, 1), '50_480': tile(12.6, 60.01) });
     s.calls.length = 0;
     const src = createTileSource({ fs, baseUrl: BASE, fetch });
-    const { manifest, newer } = await src.open(POINTS);
-    expect(newer).toBe(true);
+    const { manifest } = await src.open(POINTS);
     expect(manifest.built).toBe('2026-10-01T00:00:00Z');
     expect(tileCalls(s.calls)).toEqual([]);
   });
@@ -109,9 +107,8 @@ describe('tile source', () => {
     s.b = v2;
     s.calls.length = 0;
     const src = createTileSource({ fs, baseUrl: BASE, fetch });
-    const { manifest, newer } = await src.open([...POINTS, { lon: 10.6, lat: 59.05 }]);
+    const { manifest } = await src.open([...POINTS, { lon: 10.6, lat: 59.05 }]);
     await src.saved();
-    expect(newer).toBe(false);
     expect(manifest.built).toBe('2026-11-01T00:00:00Z');
     expect(tileCalls(s.calls).sort()).toEqual(['40_472.bin.gz', '42_472.bin.gz']); // 41_472 did not change
     expect(JSON.parse(/** @type {string} */ (await readText(fs, `${DIR}/manifest.json`))).built).toBe('2026-11-01T00:00:00Z');
@@ -124,7 +121,7 @@ describe('tile source', () => {
     await prime(fs, fetch, POINTS);
     s.offline = true;
     const src = createTileSource({ fs, baseUrl: BASE, fetch });
-    expect(await src.open(POINTS)).toMatchObject({ newer: false, manifest: { built: '2026-10-01T00:00:00Z' } });
+    expect(await src.open(POINTS)).toMatchObject({ manifest: { built: '2026-10-01T00:00:00Z' } });
     expect(new Uint8Array(await src.loadTile('40_472'))).toEqual(b.raw['40_472']);
   });
 
@@ -208,7 +205,7 @@ describe('tile source', () => {
     await prime(fs, fetch, POINTS);
     s.b = build('2026-11-01T00:00:00Z', { '40_472': tile(10.1, 59.05, 1), '41_472': tile(10.3, 59.05, 1) });
     const r = await createTileSource({ fs, baseUrl: BASE, fetch }).open(POINTS, { latest: true });
-    expect([r.manifest.built, r.newer]).toEqual(['2026-11-01T00:00:00Z', false]);
+    expect(r.manifest.built).toBe('2026-11-01T00:00:00Z');
   });
 
   it('reports the tiles it downloads as they come (user 2026-10-31: a progress bar while map data loads)', async () => {

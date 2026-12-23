@@ -22,7 +22,7 @@ export function serializeERN(rs, routeCode, { delivery = {}, orgs = [] } = {}) {
     const d   = delivery || {};
     const nl  = '\r\n';
     // Semicolons are not allowed in fields, and a line break would end the record: both are replaced
-    const esc = s => (s||'').replace(/;/g, ',').replace(/\s*[\r\n]+\s*/g, ' ');
+    const esc = s => (s||'').replace(/;/g, ',').replace(/\s*[\r\n]+\s*/g, ' '); // the same rules as cleanField (validate.js), which the inputs use
     const lines = [];
 
     lines.push(`#LEV;${esc(d.name)};${esc(d.codespace)}`);

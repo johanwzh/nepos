@@ -449,7 +449,7 @@ function info() {
     const keys = new Set(all.flatMap((x) => x.legs.map((/** @type {any} */ l) => l.key).filter(Boolean)));
     const m = [...keys].reduce((sum, k) => { const l = session?.file().links[/** @type {string} */ (k)]; return sum + (isLink(l) ? /** @type {any} */ (l).distanceM : 0); }, 0);
     return `<div class="rv-head">${esc(t('rtTitle'))}</div><div>${esc(t('rvSetSummary', all.length, n('green'), n('orange'), n('red')))}</div>`
-      + `<div>${esc(t('rvLegsKm', keys.size, km(m)))}</div>${session?.newerMap() ? `<div class="rv-note">${esc(t('rtNewer'))}</div>` : ''}`
+      + `<div>${esc(t('rvLegsKm', keys.size, km(m)))}</div>`
       + (unused() ? `<div class="rv-unused-note">${esc(t('rvUnused', unused()))} <button type="button" class="pop-btn rv-unused"${busy ? ' disabled' : ''}>${esc(t('rvRemoveUnused'))}</button></div>` : '');
   }
   const p = st.pattern;

@@ -1,7 +1,7 @@
 // Where a routing session gets its road tiles (spec §9): the published build (manifest + gzip tiles) and the project's
 // cache in cache/routing/road/ (<key>.bin.gz + manifest.json; deletable at any time). One build per session, chosen
 // on the first open: the cached build when it already holds every tile the stops need (a newer published build is then
-// only a notice), else the published build, downloading that area only. Each later open (a later Route) fetches only
+// not used: Routing asks for the latest, so this is only for a caller that does not), else the published build, downloading that area only. Each later open (a later Route) fetches only
 // the tiles its points add. The cache holds one build: when it moves to a newer one, tiles that changed are dropped.
 // Offline works when the tiles are cached.
 // Speed (user 2026-10-31: 115 tiles written one by one into a OneDrive folder, then read back, took minutes): downloaded
@@ -17,7 +17,7 @@ import { timeLimit } from '../services/http.js';
 /**
  * @typedef {{ format: string, set: string, built: string, dataDate: string, tileLon: number, tileLat: number,
  *   tiles: Record<string, { size: number, hash: string }> }} Manifest
- * @typedef {{ open: (points: { lon: number, lat: number }[], opts?: { latest?: boolean, onProgress?: (done: number, total: number) => void }) => Promise<{ manifest: Manifest, newer: boolean }>,
+ * @typedef {{ open: (points: { lon: number, lat: number }[], opts?: { latest?: boolean, onProgress?: (done: number, total: number) => void }) => Promise<{ manifest: Manifest }>,
  *   loadTile: (key: string) => Promise<ArrayBuffer>, stats: () => { downloaded: number, bytes: number, cached: number },
  *   published: () => Promise<Manifest | null>, saved: () => Promise<void> }} TileSource
  *   open: the first call chooses the build, later calls fetch the tiles their points add; onProgress: tiles downloaded
@@ -71,7 +71,6 @@ export function createTileSource({ fs, baseUrl, set = 'road', fetch = globalThis
   const tilePath = (/** @type {string} */ key) => `${DIR}/${key}.bin.gz`;
   /** @type {Manifest | null} */
   let session = null;
-  let newer = false;
   const counts = { downloaded: 0, bytes: 0, cached: 0 };
   /** Whether a tile of this session's build may be in the cache (its file is there and the build's hash matches). */
   let onDisk = (/** @type {string} */ _k) => false;
@@ -152,7 +151,7 @@ export function createTileSource({ fs, baseUrl, set = 'road', fetch = globalThis
       if (session) {
         const s = session;
         await fetchAll(tilesForChain(s, points, 1).filter((k) => !inMemory(k) && !onDisk(k)), onProgress);
-        return { manifest: s, newer };
+        return { manifest: s };
       }
       const cached = await readCachedManifest();
       const files = new Set((await fs.list(DIR)).filter((e) => e.kind === 'file').map((e) => e.name));
@@ -165,14 +164,13 @@ export function createTileSource({ fs, baseUrl, set = 'road', fetch = globalThis
         if (!cached || !tilesForChain(cached, points, 1).every((k) => inCache(cached, k) || pageTiles.has(`${set}|${cached.built}|${k}`))) throw new Error(missing ? 'routing-no-set' : 'routing-offline');
         session = cached;
         onDisk = (k) => inCache(cached, k);
-        return { manifest: cached, newer };
+        return { manifest: cached };
       }
       const pub = published;
       if (cached && (!latest || cached.built === pub.built) && tilesForChain(pub, points, 1).every((k) => inCache(cached, k))) {
         session = cached;
         onDisk = (k) => inCache(cached, k);
-        newer = pub.built > cached.built;
-        return { manifest: cached, newer };
+        return { manifest: cached };
       }
       // The published build: fetch the needed tiles neither this page nor the cache holds, then move the cache to it
       const same = (/** @type {string} */ k) => !!cached && inCache(cached, k) && cached.tiles[k].hash === pub.tiles[k]?.hash;
@@ -184,7 +182,7 @@ export function createTileSource({ fs, baseUrl, set = 'road', fetch = globalThis
       } catch (e) { session = null; throw e; }
       // tiles of another build leave the cache (before the new manifest is written, after the downloads above)
       save(async () => { for (const name of stale) if (!inMemory(name.replace(/\.bin\.gz$/, ''))) await fs.remove(`${DIR}/${name}`); });
-      return { manifest: pub, newer };
+      return { manifest: pub };
     },
 
     async loadTile(key) {

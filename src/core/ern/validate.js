@@ -3,6 +3,15 @@
 
 import { isAllowedDayCode } from '../day-codes.js';
 
+/**
+ * Free text as an ERN field can hold it: a semicolon would split the field and a line break would end the record, so
+ * the file writer replaces them. Inputs run the text through this too, so the planner sees what the file will hold
+ * (review 71). @param {string | null | undefined} s
+ */
+export function cleanField(s) {
+  return (s ?? '').replace(/;/g, ',').replace(/\s*[\r\n]+\s*/g, ' ').trim();
+}
+
 /** @param {string} code */
 export function isValidDayCode(code) {
   // Empty is allowed in a file (a column not yet filled in); otherwise the forms Nepos can turn

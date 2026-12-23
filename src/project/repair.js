@@ -45,11 +45,18 @@ export async function repairFileNames(fs, problems, { now = new Date() } = {}) {
     const bytes = await fs.readBytes(from);
     if (bytes === null) continue;
     await fs.writeBytes(await uniqueBackupPath(fs, `${BACKUPS_DIR}/${fileName}.${backupStamp(now)}`, ''), bytes);
-    const tmp = `${to}.repair-tmp`;
-    await fs.writeBytes(tmp, bytes);
-    await fs.remove(from);
-    await fs.writeBytes(to, bytes);
-    await fs.remove(tmp);
+    if (caseOnly) {
+      // one file under two spellings on a case-insensitive system: writing the new name first would overwrite the old
+      // one, so the original goes first and the copy waits in a temporary file until the new name is written
+      const tmp = `${to}.repair-tmp`;
+      await fs.writeBytes(tmp, bytes);
+      await fs.remove(from);
+      await fs.writeBytes(to, bytes);
+      await fs.remove(tmp);
+    } else {
+      await fs.writeBytes(to, bytes); // a failure here leaves the original where it was (review 71)
+      await fs.remove(from);
+    }
     await renameLineLinks(fs, fileName.replace(/\.txt$/i, ''), rename.replace(/\.txt$/i, '')); // the links file follows (2.6)
     done.push({ from: fileName, to: rename });
   }

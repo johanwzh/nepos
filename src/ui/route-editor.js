@@ -2,6 +2,7 @@
 // dates), the comment bar, the footer (direction, organisations, save, delete), saving, new and
 // delete. Ported from Nepos 1.5.7 (that file is not in this repository)
 // with the Nepos 2 project layer, read-only damaged routes and a guard for unsaved changes.
+import { cleanField } from '../core/ern/validate.js';
 import { justCreatedLines } from './line-rows.js';
 import { unsavedState, itemChipHtml } from './components.js';
 import { editingLine, renderEditorContent, onLineShownAgain } from './editor-host.js';
@@ -360,12 +361,12 @@ function renderHeader() {
   fitSelect($('rh-branding'));
   $('rh-chips').addEventListener('click', (/** @type {Event} */ e) => { chipClick(e, () => { renderChips(); refreshAll(); }); });
   if (ro) return;
-  $('rh-name').addEventListener('change', () => { rs.routeName = $('rh-name').value.trim(); $('rh-name').classList.toggle('missing', !rs.routeName && savedNameless.has(String(app.activeRoute))); markDirty(); });
+  $('rh-name').addEventListener('change', () => { rs.routeName = cleanField($('rh-name').value); $('rh-name').value = rs.routeName; $('rh-name').classList.toggle('missing', !rs.routeName && savedNameless.has(String(app.activeRoute))); markDirty(); });
   $('rh-name').addEventListener('contextmenu', (/** @type {MouseEvent} */ e) => {
     e.preventDefault();
     nameMenu(e, () => { rs.routeName = nameFromStops(); $('rh-name').value = rs.routeName; $('rh-name').classList.remove('missing'); markDirty(); });
   });
-  $('rh-public').addEventListener('change', () => { rs.publicCode = $('rh-public').value.trim(); markDirty(); });
+  $('rh-public').addEventListener('change', () => { rs.publicCode = cleanField($('rh-public').value); $('rh-public').value = rs.publicCode; markDirty(); });
   $('rh-private').addEventListener('change', () => { rs.privateCode = $('rh-private').value.trim(); markDirty(); });
   $('rh-branding').addEventListener('change', () => { rs.brandingId = $('rh-branding').value; markDirty(); renderHeader(); });
   $('rh-network').addEventListener('change', () => {

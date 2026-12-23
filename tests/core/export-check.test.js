@@ -386,6 +386,14 @@ describe('small wave 2: a change on the last stop', () => {
     grid0(rs).cols[0].dests[1] = { text: 'X', vias: [] };
     expect(codes(check(rs))).toContain('warning:dest-last-dropped');
   });
+
+  it('says it too when a shortened trip ends on the stop that carries the change (review 71, A-16)', () => {
+    const rs = three();
+    const col = grid0(rs).cols[0];
+    col.dests[1] = { text: 'X', vias: [] };
+    col.cells[2] = { time: '', dayOffset: 0, suffix: '', interchange: null }; // the trip stops running at the second stop
+    expect(codes(check(rs))).toContain('warning:dest-last-dropped');
+  });
 });
 
 describe('a missing submode (user 2026-10-19)', () => {

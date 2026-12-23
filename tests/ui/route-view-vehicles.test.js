@@ -95,7 +95,6 @@ function fakeSession() {
     keep: vi.fn(() => file),
     discard: vi.fn((/** @type {string} */ id) => { proposals.delete(id); }),
     pending: () => [...proposals.keys()],
-    newerMap: () => false,
     updateAll: vi.fn(async () => file),
     file: () => file,
     removeUnused: vi.fn(() => file),

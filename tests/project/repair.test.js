@@ -52,6 +52,14 @@ describe('repairFileNames', () => {
     expect(await readText(fs, 'data/routes/10.TXT')).toBe('other');
   });
 
+  it('a new file that cannot be written leaves the original in place (review 71, A-16)', async () => {
+    const mem = createMemoryFs({ 'data/routes/Ø-ekspress.txt': 'route' });
+    const problems = await findFileNameProblems(mem);
+    const fs = { ...mem, writeBytes: async (/** @type {string} */ p, /** @type {Uint8Array} */ b) => { if (p === 'data/routes/O-ekspress.txt') throw new Error('disk full'); return mem.writeBytes(p, b); } };
+    await expect(repairFileNames(/** @type {any} */ (fs), problems, { now })).rejects.toThrow('disk full');
+    expect(await readText(mem, 'data/routes/Ø-ekspress.txt')).toBe('route');
+  });
+
   it('skips a rename whose target appeared after the check', async () => {
     const fs = createMemoryFs({ 'data/routes/40.TXT': 'b' });
     const problems = await findFileNameProblems(fs);

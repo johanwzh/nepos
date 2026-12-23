@@ -263,6 +263,16 @@ describe('review fixes in the grid', () => {
     expect(grid.cols[0].dest).toEqual(d('Y'));
   });
 
+  it('a semicolon in a destination text becomes a comma at once (review 71, A-16)', () => {
+    openCols();
+    down(destCell(0, 0));
+    press('a');
+    const input = /** @type {HTMLInputElement} */ (document.querySelector('.dest-box .de-text'));
+    input.value = 'Alfa; Beta';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(grid.cols[0].dest.text).toBe('Alfa, Beta');
+  });
+
   it('forgets the undo step when another grid is loaded', () => {
     openCols();
     down(destCell(0, 0));

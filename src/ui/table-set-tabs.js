@@ -2,6 +2,7 @@
 // table set (#TRA). Click switches; right-click opens a menu (new, duplicate, edit, delete); double-click
 // or Edit opens a dialog with the name and the direction (user 2026-10-19); "+" adds one (stops copied in
 // the same or reversed order); "×" on the active tab deletes it. A tab reads "<name> [<direction>]".
+import { cleanField } from '../core/ern/validate.js';
 import { app } from './state.js';
 import { $, onRefresh, markDirty, showMessage } from './shell.js';
 import { t } from '../i18n/strings.js';
@@ -225,7 +226,7 @@ function applyEditDialog() {
   if (!set) { dlg.close(); return; }
   const name = /** @type {HTMLInputElement} */ ($('tse-name'));
   if (!name.value.trim()) { name.classList.add('invalid'); return; }
-  set.name = name.value.trim();
+  set.name = cleanField(name.value);
   set.direction = /** @type {HTMLSelectElement} */ ($('tse-dir')).value;
   set.submode = own.submode;
   set.operator = own.operator;

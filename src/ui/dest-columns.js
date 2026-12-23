@@ -2,6 +2,7 @@
 // shown and hidden like the map (Alt+D, remembered per user). Each destination is a small label where
 // it starts and a line in its colour down to where the next one starts; vias make the line double.
 // Also the small box for editing one destination.
+import { cleanField } from '../core/ern/validate.js';
 import { t } from '../i18n/strings.js';
 import { destSegments, destLabel, servedRows } from '../core/destinations.js';
 import { openFloatBox } from './float-box.js';
@@ -118,8 +119,8 @@ export function openDestEditor({ x, y, dest, initial, suggestions, onApply }) {
   let shown = [];
 
   const result = () => {
-    const text = input.value.trim();
-    return text ? { text, vias: vias.map((v) => v.trim()).filter(Boolean) } : null;
+    const text = cleanField(input.value);
+    return text ? { text, vias: vias.map(cleanField).filter(Boolean) } : null;
   };
   const renderVias = () => {
     viasEl.innerHTML = '';

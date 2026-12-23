@@ -84,17 +84,35 @@ function change(fn) {
   return run;
 }
 
+/**
+ * Whether two handles are the same folder. Two folders can share a name ("Rutedata" in two places), so the browser's own
+ * comparison is used; handles that cannot be compared (no `isSameEntry`) go by name. @param {any} a @param {any} b
+ */
+async function sameFolder(a, b) {
+  if (a === b) return true;
+  try {
+    if (typeof a?.isSameEntry === 'function') return !!(await a.isSameEntry(b));
+  } catch { /* fall back to the name */ }
+  return a?.name === b?.name && typeof b?.isSameEntry !== 'function';
+}
+
+/** The list without this folder. @param {{ name: string, handle: any }[]} list @param {any} handle */
+async function without(list, handle) {
+  const keep = await Promise.all(list.map(async (f) => !(await sameFolder(f.handle, handle))));
+  return list.filter((_, i) => keep[i]);
+}
+
 /** @param {any} handle */
 export function rememberFolder(handle) {
   return change(async () => {
-    const list = (await loadRecentFolders()).filter((f) => f.name !== handle.name);
+    const list = await without(await loadRecentFolders(), handle);
     await save([{ name: handle.name, handle }, ...list]);
   });
 }
 
 /** Take one folder off the list (it was moved, deleted, or access is refused). @param {any} handle */
 export function forgetFolder(handle) {
-  return change(async () => save((await loadRecentFolders()).filter((f) => f.handle !== handle && f.name !== handle.name)));
+  return change(async () => save(await without(await loadRecentFolders(), handle)));
 }
 
 export function clearRecentFolders() {

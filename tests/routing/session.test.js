@@ -15,7 +15,7 @@ const cases = JSON.parse(readFileSync(new URL('../fixtures/routing/cases.json', 
 /** A tile source over the fixture folder. */
 function fixtureTiles(published = manifest) {
   return {
-    open: vi.fn(async () => ({ manifest, newer: false })),
+    open: vi.fn(async () => ({ manifest })),
     loadTile: vi.fn(async (/** @type {string} */ key) => { const b = gunzipSync(readFileSync(new URL(`${key}.bin.gz`, FIX))); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); }),
     stats: () => ({ downloaded: 0, bytes: 0, cached: 0 }),
     published: vi.fn(async () => published),
@@ -366,15 +366,6 @@ describe('routing session: failures stay contained', () => {
       .toEqual(AMFI.map((n) => { const q = /** @type {any} */ (QUAYS.get(`NSR:Quay:${n}`)); return [q.lon, q.lat]; }));
     await s.route(pid(SARPSBORG));
     expect(s.tiles.open).toHaveBeenCalledTimes(2);
-  });
-
-  it('says when newer map data exists than the build it routes on', async () => {
-    const tiles = fixtureTiles();
-    tiles.open.mockResolvedValue({ manifest, newer: true });
-    const s = session([SARPSBORG], EMPTY, { tiles });
-    await s.open();
-    await s.route(pid(SARPSBORG));
-    expect(s.newerMap()).toBe(true);
   });
 
   it('accept keeps the links, snaps and patterns of other table sets', async () => {

@@ -94,7 +94,7 @@ describe('a routing session on a tram line', () => {
   const KEY = `${Math.floor(LON / 0.25)}_${Math.floor(LAT / 0.125)}`;
   const buf = tileOf({ nodes: [P(-100, 0), P(900, 0)], attrs: [{ cls: 0 }], names: ['', 'Trikken'], edges: [{ from: 0, to: 1, name: 1 }] });
   const manifest = { format: 'NPT2', set: 'tram', built: '2026-11-01T00:00:00Z', dataDate: '2026-11-01T00:00:00Z', tileLon: 0.25, tileLat: 0.125, tiles: { [KEY]: { size: 1, hash: 'h' } } };
-  const tiles = { open: vi.fn(async () => ({ manifest, newer: false })), loadTile: vi.fn(async () => buf.slice(0)), stats: () => ({ downloaded: 0, bytes: 0, cached: 0 }),
+  const tiles = { open: vi.fn(async () => ({ manifest })), loadTile: vi.fn(async () => buf.slice(0)), stats: () => ({ downloaded: 0, bytes: 0, cached: 0 }),
     published: vi.fn(async () => manifest), saved: async () => {} };
   const stops = ['901', '902'].map((n) => ({ name: n, stopId: `NSR:Quay:${n}`, isDwellArr: false }));
   const rs = { mode: 'tram', submode: 'cityTram', tableSets: [{ id: 0, name: 'T' }], periods: [{ id: 0, setId: 0, calendarIds: ['c'] }],

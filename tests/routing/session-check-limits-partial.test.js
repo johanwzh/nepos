@@ -24,7 +24,7 @@ describe('checkLimits with one link that fails', () => {
       .mockRejectedValueOnce(new Error('tile broken'))
       .mockResolvedValue({ limits: H37, matched: true });
     const router = { has: () => true, addTiles: vi.fn(async () => []), route: vi.fn(), place };
-    const tiles = { open: vi.fn(async () => ({ manifest: MANIFEST, newer: false })), loadTile: vi.fn(async () => new ArrayBuffer(0)),
+    const tiles = { open: vi.fn(async () => ({ manifest: MANIFEST })), loadTile: vi.fn(async () => new ArrayBuffer(0)),
       stats: () => ({ downloaded: 0, bytes: 0, cached: 0 }), published: vi.fn(async () => MANIFEST), saved: async () => {} };
     const s = createRoutingSession({ code: 'L1', rs: line(), setId: 0, calendars: CAL, quayInfo: QUAYS, vehicles: VEHICLES,
       lineLinks: { version: 1, line: 'L1', links: { [P12]: saved(seg(11.0, 11.01)), [P23]: saved(seg(11.01, 11.02)) }, snaps: {} },

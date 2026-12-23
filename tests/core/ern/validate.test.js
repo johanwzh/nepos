@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest';
-import { isValidDayCode, isValidCellTime, isValidDate } from '../../../src/core/ern/validate.js';
+import { isValidDayCode, isValidCellTime, isValidDate, cleanField } from '../../../src/core/ern/validate.js';
+
+describe('cleanField (review 71, A-16)', () => {
+  it('replaces the separator and line breaks, as the file writer does, and trims', () => {
+    expect(cleanField('  Florø; Eikefjord ')).toBe('Florø, Eikefjord');
+    expect(cleanField('a\r\nb')).toBe('a b');
+    expect(cleanField('plain')).toBe('plain');
+    expect(cleanField(undefined)).toBe('');
+  });
+});
 
 describe('ERN value rules', () => {
   it('accepts the day codes the 1.5.7 grid accepted', () => {

@@ -133,6 +133,14 @@ describe('table-set tab safety', () => {
     expect(app.routeState.tableSets).toHaveLength(3);
   });
 
+  it('a semicolon in a table set name becomes a comma at once, as the file will hold it (review 71, A-16)', () => {
+    tabs()[0].querySelector('.ts-name')?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    /** @type {HTMLInputElement} */ (document.getElementById('tse-name')).value = 'Nord; sør';
+    /** @type {HTMLElement} */ (document.getElementById('tse-ok')).click();
+    expect(tabs()[0].querySelector('.ts-name')?.textContent).toBe('Nord, sør');
+    expect(app.routeState.tableSets[0].name).toBe('Nord, sør');
+  });
+
   it('shows a new name at once after renaming', () => {
     app.dirty = true; // a rename while there are other unsaved edits must still show
     tabs()[0].querySelector('.ts-name')?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));

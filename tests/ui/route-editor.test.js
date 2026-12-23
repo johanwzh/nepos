@@ -298,6 +298,19 @@ describe('the line name (user test 2026-10-16)', () => {
     expect(name().classList.contains('missing')).toBe(false);
   });
 
+  it('shows at once what the file will hold when the name has a semicolon (review 71, A-16)', async () => {
+    await selectRoute('20');
+    name().value = 'Florø; Eikefjord';
+    name().dispatchEvent(new Event('change'));
+    expect(name().value).toBe('Florø, Eikefjord');
+    expect(app.routeState.routeName).toBe('Florø, Eikefjord');
+    const pub = /** @type {HTMLInputElement} */ (document.getElementById('rh-public'));
+    pub.value = '2;0';
+    pub.dispatchEvent(new Event('change'));
+    expect(pub.value).toBe('2,0');
+    expect(app.routeState.publicCode).toBe('2,0');
+  });
+
   it('offers, on right-click, a name made from the bold stops', async () => {
     await selectRoute('20');
     grid.stops.forEach((s) => { s.bold = false; });

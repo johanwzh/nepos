@@ -40,7 +40,7 @@ function router(coords = SHORT, legExtra = {}) {
 const MANIFEST = { format: '2', set: 'road', built: '2026-11-01T00:00:00Z', dataDate: '', tileLon: 0.25, tileLat: 0.125, tiles: {} };
 function tiles({ offline = false } = {}) {
   return {
-    open: vi.fn(async () => { if (offline) throw new Error('routing-offline'); return { manifest: MANIFEST, newer: false }; }),
+    open: vi.fn(async () => { if (offline) throw new Error('routing-offline'); return { manifest: MANIFEST }; }),
     loadTile: vi.fn(async () => new ArrayBuffer(0)),
     stats: () => ({ downloaded: 0, bytes: 0, cached: 0 }),
     published: vi.fn(async () => (offline ? null : MANIFEST)),
