@@ -143,7 +143,7 @@ export function loadGrid(data, { readOnly = false } = {}) {
   grid.stops = JSON.parse(JSON.stringify(data.stops));
   grid.cols = withBlocks(JSON.parse(JSON.stringify(data.cols)));
   for (const col of grid.cols) for (const c of col.cells ?? []) normalizeCell(c);
-  clearEndMarks(); // before the baseline: tidying an old file is not a change of the user's
+  stripEndMarks(grid.cols); // before the baseline: tidying an old file is not a change of the user's (no column is being worked in yet)
   grid.tripRow = !!(/** @type {any} */ (data).tripRow);
   grid.labelRow = !!(/** @type {any} */ (data).labelRow);
   grid.vehicleRow = !!(/** @type {any} */ (data).vehicleRow);
@@ -175,7 +175,9 @@ export function commitPending() {
 
 /** A copy of the grid's data, for storing in the route state. */
 export function gridData() {
-  return { stops: JSON.parse(JSON.stringify(grid.stops)), cols: withoutBlocks(JSON.parse(JSON.stringify(grid.cols))), tripRow: grid.tripRow, labelRow: grid.labelRow, vehicleRow: grid.vehicleRow };
+  const cols = withoutBlocks(JSON.parse(JSON.stringify(grid.cols)));
+  stripEndMarks(cols); // what is saved is finished: no a or p on a trip's first or last time
+  return { stops: JSON.parse(JSON.stringify(grid.stops)), cols, tripRow: grid.tripRow, labelRow: grid.labelRow, vehicleRow: grid.vehicleRow };
 }
 
 /** The grid now matches what is saved. */
@@ -315,12 +317,38 @@ const JOG_REST = 400;
  * the ends (a deleted first time, a paste, a file from before). Run before every drawing and when a table opens.
  */
 function clearEndMarks() {
-  for (const col of grid.cols) {
-    if (col.virt) continue;
+  stripEndMarks(grid.cols, workingColumns());
+}
+
+/**
+ * The rule, applied to columns. The columns the selection is in are left alone: the trip is not finished while you work in it
+ * (a deleted last time is about to be typed again, a trip is typed from the top: its time so far is "the last one", review 9).
+ * Applied when the selection leaves, when a table opens and to what is saved (gridData).
+ * @param {any[]} cols @param {Set<number>} [keep] indexes of the columns being worked in
+ * @returns {number[]} the columns that lost an a or p
+ */
+function stripEndMarks(cols, keep) {
+  /** @type {number[]} */
+  const changed = [];
+  cols.forEach((col, ci) => {
+    if (col.virt || keep?.has(ci)) return;
     const cells = col.cells ?? [];
     const timed = cells.map((/** @type {any} */ c, /** @type {number} */ i) => (c?.time && c.time !== '|' ? i : -1)).filter((/** @type {number} */ i) => i >= 0);
-    for (const i of [timed[0], timed[timed.length - 1]]) if (i != null && cells[i].suffix) cells[i].suffix = '';
-  }
+    let any = false;
+    for (const i of [timed[0], timed[timed.length - 1]]) if (i != null && cells[i].suffix) { cells[i].suffix = ''; any = true; }
+    if (any) changed.push(ci);
+  });
+  return changed;
+}
+
+/** The columns of the times selected now, while plain times are selected (a day code, a stop name or a tool: none). @returns {Set<number> | undefined} */
+function workingColumns() {
+  if (!timeMode()) return undefined;
+  const { c1, c2 } = rect();
+  /** @type {Set<number>} */
+  const out = new Set();
+  for (let c = c1; c <= c2; c++) out.add(c);
+  return out;
 }
 
 function syncBlocks() {
@@ -969,6 +997,9 @@ function update() {
   }
   // The selected time's interchange partners, before and after: a commit can change them without a move (review)
   if (moved || changed) for (const k of [...was.linked, ...linked]) cells.add(k.slice(0, k.indexOf(':')));
+  // Leaving a column finishes its trip: the ends lose their a and p (review 9)
+  const finished = moved ? stripEndMarks(grid.cols, workingColumns()) : [];
+  for (const ci of finished) for (let r = 0; r < grid.stops.length; r++) cells.add(`${r},${ci}`);
   for (const ci of pendingCols) {
     const uid = grid.cols[ci]?.uid;
     grid.cols.forEach((c, i) => { if (i === ci || (uid && c.of === uid)) for (let r = 0; r < grid.stops.length; r++) cells.add(`${r},${i}`); });
@@ -985,7 +1016,7 @@ function update() {
   notifySelection(`${inDC}|${ancR},${ancC}|${endR},${endC}`);
   reportTripFacts();
   updateFnPreview({ type: 'cell', ri: ancR, ci: ancC }, marks);
-  if (changed && (differs || snapshot() !== baseline)) { differs = true; onChange(); }
+  if ((changed || finished.length) && (differs || snapshot() !== baseline)) { differs = true; onChange(); }
   for (const fn of renderListeners) fn();
 }
 
@@ -1782,7 +1813,6 @@ function commitEdit(draw = true) {
       // A new time keeps the cell's note and dates
       if (prev && p.time !== '|') keepMarks(prev, p);
       grid.cols[ancC].cells[ancR] = p;
-      if (p.suffix && isTripEnd(ancR, ancC)) p.suffix = ''; // a and p only on the stops in between
     }
   }
   editBuf = '';

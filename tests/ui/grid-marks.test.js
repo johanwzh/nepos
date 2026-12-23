@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { loadAppMarkup } from './dom-setup.js';
 import { app } from '../../src/ui/state.js';
 import { initShell } from '../../src/ui/shell.js';
-import { grid, initGrid, loadGrid, selectCell, selectStopCell, gridData, render } from '../../src/ui/grid.js';
+import { grid, initGrid, loadGrid, selectCell, selectDayCode, selectStopCell, gridData, render } from '../../src/ui/grid.js';
 import { initFootnoteEditor } from '../../src/ui/footnote-editor.js';
 import { newRouteState } from '../../src/ui/route-state.js';
 
@@ -187,6 +187,7 @@ describe('a/p and x on a time', () => {
     selectCell(2, 0);
     for (const k of ['0', '7', '2', '5', 'a']) press(k);
     press('Enter');
+    selectDayCode(0); // the trip is finished when you leave its times (review 9: the rule is applied then, not at once)
     expect(grid.cols[0].cells[2]).toMatchObject({ time: '0725', suffix: '' });
   });
 
@@ -195,6 +196,7 @@ describe('a/p and x on a time', () => {
     expect(grid.cols[0].cells.map((c) => c.suffix)).toEqual(['', 'p', 'a', '']); // tidied on open: a on the last stop
     selectCell(0, 0);
     press('Delete'); // the trip now starts at B
+    selectDayCode(0); // finished: the rule is applied when you leave the times (review 9)
     expect(grid.cols[0].cells[1].suffix).toBe('');
     expect(grid.cols[0].cells[2].suffix).toBe('a');
   });
