@@ -10,11 +10,12 @@ import { unsavedCalendarCount, saveAllCalendars, discardAllCalendars } from './c
 import { unsavedFareCount, saveAllFares, discardAllFares } from './fare-drafts.js';
 import { unsavedResourceCount, saveAllResources, discardAllResources } from './resources-page.js';
 import { unsavedNetworkCount, saveNetworkDrafts, discardNetworkDrafts } from './networks.js';
+import { fareViewDirty, applyFareViewEdits, discardFareViewEdits } from './fare-view.js';
 import { saveAllRoutes, discardLineChanges, storeGrid, commitFocusedField } from './route-editor.js';
 
 /** How many things are unsaved, of every kind (the open line and parked lines count one each). */
 export function unsavedTotal() {
-  return unsavedCodes().length + unsavedCalendarCount() + unsavedFareCount() + unsavedResourceCount() + unsavedNetworkCount();
+  return unsavedCodes().length + unsavedCalendarCount() + unsavedFareCount() + unsavedResourceCount() + unsavedNetworkCount() + (fareViewDirty() ? 1 : 0);
 }
 
 /**
@@ -28,6 +29,7 @@ export async function saveEverything(trigger = null) {
   let ok = saveNetworkDrafts();
   if (!(await saveAllRoutes(trigger))) ok = false;
   if ((await saveAllCalendars()) === false) ok = false;
+  applyFareViewEdits(); // prices typed in the timetable's Fares view and not applied: they become a fare edit, which is saved next
   if ((await saveAllFares()) === false) ok = false;
   if ((await saveAllResources()) === false) ok = false;
   refreshAll();
@@ -43,6 +45,7 @@ export function discardEverything() {
   discardNetworkDrafts();
   discardAllCalendars();
   discardAllFares();
+  discardFareViewEdits();
   discardAllResources();
   discardLineChanges();
 }

@@ -7,7 +7,9 @@ import { initShell } from '../../src/ui/shell.js';
 import { initGrid, loadGrid, render } from '../../src/ui/grid.js';
 import { initFootnoteEditor } from '../../src/ui/footnote-editor.js';
 import { newRouteState } from '../../src/ui/route-state.js';
-import { initFareView, toggleFareView, fareViewOn } from '../../src/ui/fare-view.js';
+import { initFareView, toggleFareView, fareViewOn, fareViewDirty } from '../../src/ui/fare-view.js';
+import { unsavedTotal, saveEverything, discardEverything } from '../../src/ui/unsaved.js';
+import { currentProduct } from '../../src/ui/fare-drafts.js';
 import { createMemoryFs, readText } from '../../src/project/fs.js';
 import { newProduct, defaultCategories, setPrice } from '../../src/core/fares.js';
 import { serializeERN } from '../../src/core/ern/serialize.js';
@@ -108,6 +110,53 @@ describe('the fares view', () => {
     app.routeState.tableSets[0].uid = null;
     toggleFareView();
     expect(view().textContent).toContain('Lagre linjen');
+  });
+});
+
+describe('prices typed here and not applied yet count as unsaved (review 14)', () => {
+  const stage = () => { app.dirty = false; const p = newProduct('Enkel', cats); give(p); toggleFareView(); return p; };
+  it('typing a price counts it as unsaved and turns Discard on', () => {
+    stage();
+    expect(unsavedTotal()).toBe(0); expect(/** @type {HTMLButtonElement} */ (qa('.fv-discard')[0]).disabled).toBe(true);
+    typeIn(/** @type {HTMLInputElement} */ (qa('.fm-in')[0]), '15');
+    expect(fareViewDirty()).toBe(true); expect(unsavedTotal()).toBe(1);
+    expect(/** @type {HTMLButtonElement} */ (qa('.fv-discard')[0]).disabled).toBe(false);
+  });
+  it('Save all writes them, and the product is still a product with all its other edits', async () => {
+    const p = stage();
+    typeIn(/** @type {HTMLInputElement} */ (qa('.fm-in')[0]), '15');
+    expect(await saveEverything()).toBe(true);
+    const f = JSON.parse(/** @type {string} */ (await readText(fs, 'data/fares.json')));
+    expect(Object.values(f.products[0].prices)).toEqual([15]);
+    expect(f.products[0].name).toBe(p.name);
+    expect(unsavedTotal()).toBe(0); expect(fareViewDirty()).toBe(false);
+  });
+  it('Discard all throws them away', () => {
+    stage(); typeIn(/** @type {HTMLInputElement} */ (qa('.fm-in')[0]), '15');
+    discardEverything();
+    expect(fareViewDirty()).toBe(false); expect(unsavedTotal()).toBe(0); expect(currentProduct(app.fares.products[0].id)?.prices).toEqual({});
+  });
+  it('Apply puts only the prices into the product: a name changed on the Fares page meanwhile stays', async () => {
+    const p = stage();
+    typeIn(/** @type {HTMLInputElement} */ (qa('.fm-in')[0]), '15');
+    app.fareDrafts.set('p:' + p.id, { kind: 'product', value: { ...p, name: 'Omdøpt' } });
+    qa('.fv-apply')[0].click(); await flush(); await flush();
+    const f = JSON.parse(/** @type {string} */ (await readText(fs, 'data/fares.json')));
+    expect(f.products[0].name).toBe('Omdøpt'); expect(Object.values(f.products[0].prices)).toEqual([15]);
+  });
+  it('another project does not inherit them', () => {
+    stage(); typeIn(/** @type {HTMLInputElement} */ (qa('.fm-in')[0]), '15');
+    app.fs = createMemoryFs(); // a project closed and another opened
+    expect(fareViewDirty()).toBe(false); expect(unsavedTotal()).toBe(0);
+  });
+  it('moving to another table set keeps the typed prices as an unsaved edit of the product, not lost', () => {
+    const p = stage();
+    typeIn(/** @type {HTMLInputElement} */ (qa('.fm-in')[0]), '15');
+    app.routeState.tableSets.push({ id: 99, name: 'Tilbake', uid: 'u2', fareIds: [p.id] });
+    app.routeState.activeSet = 99; // as switching the table does; the matrix key differs
+    render();
+    expect(fareViewDirty()).toBe(false);
+    expect(Object.values(currentProduct(p.id)?.prices ?? {})).toEqual([15]);
   });
 });
 

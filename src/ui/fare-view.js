@@ -17,7 +17,7 @@ import { quayInfo } from './quays.js';
 
 /** @typedef {import('../core/fares.js').FareProduct} FareProduct */
 
-const state = { on: false, chip: /** @type {string | null} */ (null), edits: /** @type {FareProduct | null} */ (null), all: false, fill: '', pop: false };
+const state = { on: false, chip: /** @type {string | null} */ (null), edits: /** @type {FareProduct | null} */ (null), all: false, fill: '', pop: false, fs: /** @type {unknown} */ (null) };
 let wired = false;
 /** Which product and table the held edits belong to (`${product id}|${table key}`), so they never reach another table. */
 let editsKey = '';
@@ -27,11 +27,45 @@ const el = (tag, cls, text = '') => { const e = document.createElement(tag); e.c
 
 export const fareViewOn = () => state.on;
 
-/** Whether the view holds matrix edits that were not applied. */
-export const fareViewDirty = () => state.on && state.edits != null;
+/** Edits typed in another project (a project closed and another opened) are not these: they go. */
+function forgetOtherProject() {
+  if (state.edits && state.fs !== app.fs) state.edits = null;
+}
+
+/** Whether the view holds matrix edits that were not applied: they count as unsaved (review 14). */
+export function fareViewDirty() {
+  forgetOtherProject();
+  return state.edits != null;
+}
+
+/** Put the typed prices (and the mirror choice) into the product as an unsaved edit, without accepting the matrix (that is Apply). */
+export function applyFareViewEdits() {
+  forgetOtherProject();
+  const held = state.edits;
+  state.edits = null;
+  if (!held) return;
+  const base = currentProduct(held.id);
+  if (base) setProductDraft({ ...base, prices: held.prices, mirror: held.mirror });
+}
+
+/** Throw away the typed prices (Discard all). */
+export function discardFareViewEdits() {
+  state.edits = null;
+  if (state.on) draw();
+}
+
+/** Hold the edited product, and where it belongs. @param {FareProduct} n @param {string} key */
+function hold(n, key) {
+  state.edits = n;
+  state.fs = app.fs;
+  editsKey = key;
+  const discard = /** @type {HTMLButtonElement | null} */ (document.querySelector('#fare-view .fv-discard'));
+  if (discard) discard.disabled = false;
+}
 
 /** Show or hide the view; leaving with unapplied matrix edits asks first. */
 export function toggleFareView() {
+  forgetOtherProject();
   if (state.on && state.edits && !confirm(t('fareLeaveUnapplied'))) return;
   state.on = !state.on;
   state.edits = null;
@@ -142,6 +176,7 @@ function draw() {
   const host = document.getElementById('fare-view');
   if (!host || !state.on) return;
   host.innerHTML = '';
+  forgetOtherProject();
   const { rs, set } = open();
   if (!rs || !set) return;
   if (!set.uid) { host.appendChild(el('p', 'fr-note', t('fareSaveLineFirst'))); return; }
@@ -153,7 +188,7 @@ function draw() {
   const m = state.chip && saved ? matrixFor(state.chip) : null;
   if (!saved || !m || !state.chip) return;
   const chipId = state.chip;
-  if (state.edits && editsKey !== `${chipId}|${m.key}`) state.edits = null;
+  if (state.edits && editsKey !== `${chipId}|${m.key}`) applyFareViewEdits(); // another table: the typed prices stay as an unsaved edit of the product
   if (saved.basis === 'zone') {
     // A zone product has no matrix: its prices are on the Fares tab
     const note = el('div', 'fv-zone-note');
@@ -172,8 +207,7 @@ function draw() {
   renderMatrix(mhost, { product, stops: m.stops, mateStops: m.mateStops, mirror, editable: !ro, onPrice: (from, to, value, mp) => {
     let n = setPrice(state.edits ?? saved, from, to, value);
     if (mp) n = setPrice(n, mp.from, mp.to, value);
-    state.edits = n;
-    editsKey = `${chipId}|${m.key}`;
+    hold(n, `${chipId}|${m.key}`);
     return n;
   } });
   host.appendChild(wrap);
@@ -183,7 +217,7 @@ function draw() {
     const lab = el('label', 'fr-check');
     const cb = /** @type {HTMLInputElement} */ (el('input', ''));
     cb.type = 'checkbox'; cb.checked = mirror; cb.id = 'fare-mirror';
-    cb.addEventListener('change', () => { state.edits = { ...(state.edits ?? saved), mirror: { ...(state.edits ?? saved).mirror, [m.code]: cb.checked } }; editsKey = `${chipId}|${m.key}`; draw(); });
+    cb.addEventListener('change', () => { hold({ ...(state.edits ?? saved), mirror: { ...(state.edits ?? saved).mirror, [m.code]: cb.checked } }, `${chipId}|${m.key}`); draw(); });
     lab.append(cb, document.createTextNode(` ${t('fareMirror')}`));
     tools.appendChild(lab);
   }
@@ -195,8 +229,7 @@ function draw() {
   fillBtn.addEventListener('click', () => {
     const v = Number(state.fill.trim().replace(',', '.'));
     if (state.fill.trim() === '' || !Number.isFinite(v) || v < 0) return;
-    state.edits = fillEmpty(state.edits ?? saved, requiredCells(m.stops, m.mateStops), v);
-    editsKey = `${chipId}|${m.key}`;
+    hold(fillEmpty(state.edits ?? saved, requiredCells(m.stops, m.mateStops), v), `${chipId}|${m.key}`);
     draw();
   });
   tools.append(el('span', 'fr-label', t('fareFillEmpty')), fill, fillBtn);
@@ -211,8 +244,10 @@ function draw() {
 
 /** Write the held edits into the product, accept the matrix for these stops and save the fares. @param {string} productId @param {NonNullable<ReturnType<typeof matrixFor>>} m */
 async function applyEdits(productId, m) {
-  const base = state.edits ?? currentProduct(productId);
-  if (!base) return;
+  const current = currentProduct(productId);
+  if (!current) return;
+  // only the typed prices and the mirror choice go into the product: it may have been changed on the Fares page meanwhile
+  const base = state.edits ? { ...current, prices: state.edits.prices, mirror: state.edits.mirror } : current;
   const confirmed = { ...base.confirmed, [m.key]: signature(m.stops) };
   if (m.mate) confirmed[`${m.code}|${m.mate.uid}`] = signature(matrixStops(m.rs, m.mate));
   setProductDraft({ ...base, confirmed });
