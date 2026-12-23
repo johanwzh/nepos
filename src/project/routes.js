@@ -1,5 +1,5 @@
 import { ROUTES_DIR, BACKUPS_DIR, backupStamp, uniqueBackupPath, pruneBackups } from './layout.js';
-import { encodeWin1252, decodeWin1252 } from '../core/ern/win1252.js';
+import { encodeWin1252, decodeWin1252, fileText } from '../core/ern/win1252.js';
 import { compareRouteCodes } from '../core/route-codes.js';
 import { deleteLineLinks } from './links-store.js';
 
@@ -43,7 +43,7 @@ function sameBytes(a, b) {
 export async function writeRoute(fs, code, text, { now = new Date(), backup = true } = {}) {
   const path = `${ROUTES_DIR}/${code}.txt`;
   const existing = await fs.readBytes(path);
-  const bytes = encodeWin1252(text);
+  const bytes = encodeWin1252(fileText(text)); // a letter in two parts is saved as the one letter
   if (existing !== null && sameBytes(existing, bytes)) return; // nothing changed: no backup (it would push out the older versions) and no write
   if (backup && existing !== null && existing.length > 0) {
     await fs.writeBytes(await uniqueBackupPath(fs, `${BACKUPS_DIR}/${code}.${backupStamp(now)}`, '.txt'), existing);

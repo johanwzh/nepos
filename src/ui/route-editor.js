@@ -13,6 +13,9 @@ import { newRouteState, fillMissingPeriod, gridKey, periodsOf } from './route-st
 import { parseERN } from '../core/ern/parse.js';
 import { serializeERN } from '../core/ern/serialize.js';
 import { changesWithoutStart } from '../core/destinations.js';
+import { fileText } from '../core/ern/win1252.js';
+import { confirmLostLetters } from './lost-letters.js';
+import { lineLabel } from './line-info.js';
 import { checkRouteFile } from '../core/integrity/check.js';
 import { orgNameList, findRole, addToCopy } from '../core/orgs.js';
 import { createOrgPicker } from './org-picker.js';
@@ -92,6 +95,8 @@ export function periodLabel(per) {
 }
 
 let saving = false;
+/** The last save was cancelled by the user (letters the file cannot hold), which is not a failure to report. */
+let declined = false;
 
 /**
  * Save the open route (backup first). Returns false when nothing was saved.
@@ -150,6 +155,8 @@ export async function saveRoute(trigger = null) {
     showMessage(t('saveWouldDamage', issues.filter((i) => i.severity === 'damaged').map(issueMessage).join('\n')));
     return false;
   }
+  declined = !confirmLostLetters([{ label: lineLabel(code), text }]); // letters the file cannot hold: the user decides
+  if (declined) return false;
   saving = true; // one save at a time (Ctrl+S held down, or Ctrl+S during a button save)
   const ok = await runAction(() => writeRoute(fs, code, text), trigger).finally(() => { saving = false; });
   if (!ok) return false;
@@ -187,7 +194,7 @@ function changesWithoutStartText(rs) {
 /** The open route as ERN text, including the grid on screen. */
 function currentText() {
   saveGridToState();
-  return serializeERN(app.routeState, /** @type {string} */ (app.activeRoute), { delivery: { name: app.meta.name, codespace: app.meta.codespace }, orgs: orgNameList(app.orgs) });
+  return fileText(serializeERN(app.routeState, /** @type {string} */ (app.activeRoute), { delivery: { name: app.meta.name, codespace: app.meta.codespace }, orgs: orgNameList(app.orgs) }));
 }
 
 /**
@@ -210,9 +217,13 @@ export async function saveRoutes(codes, trigger = null) {
   const fs = app.fs, meta = app.meta;
   /** @type {string[]} */ const failed = [];
   /** @type {string[]} */ const why = [];
-  if (app.routeState && app.dirty && codes.includes(/** @type {string} */ (app.activeRoute)) && !(await saveRoute(trigger))) failed.push(/** @type {string} */ (app.activeRoute));
-  for (const [code, rs] of [...app.drafts].filter(([c]) => codes.includes(c))) {
-    const text = serializeERN(rs, code, { delivery: { name: meta.name, codespace: meta.codespace }, orgs: orgNameList(app.orgs) });
+  let cancelled = false;
+  declined = false;
+  if (app.routeState && app.dirty && codes.includes(/** @type {string} */ (app.activeRoute)) && !(await saveRoute(trigger))) { if (declined) cancelled = true; else failed.push(/** @type {string} */ (app.activeRoute)); }
+  const parked = [...app.drafts].filter(([c]) => codes.includes(c)).map(([code, rs]) => ({ code, rs, text: fileText(serializeERN(rs, code, { delivery: { name: meta.name, codespace: meta.codespace }, orgs: orgNameList(app.orgs) })) }));
+  // letters the file cannot hold in the parked lines: one question for all of them
+  if (parked.length && !confirmLostLetters(parked.map((p) => ({ label: lineLabel(p.code), text: p.text })))) { cancelled = true; parked.length = 0; }
+  for (const { code, rs, text } of parked) {
     const { status, issues } = checkRouteFile(text);
     if (status === 'damaged') { failed.push(code); const noStart = changesWithoutStartText(rs); if (noStart) why.push(`${code}:\n${noStart}`); continue; }
     try {
@@ -226,7 +237,7 @@ export async function saveRoutes(codes, trigger = null) {
   await pruneProjectCopy();
   if (failed.length) showMessage([t('saveAllFailed', failed.join(', ')), ...(why.length ? [t('saveChangeNoStart', why.join('\n'))] : [])].join('\n\n'));
   refreshAll();
-  return !failed.length;
+  return !failed.length && !cancelled;
 }
 
 /** Throw away every unsaved change, after asking (the shared list: lines, calendars, fares, resources and networks). */

@@ -9,6 +9,7 @@ import { matchOrg, attachIncoming, lineNetwork, matchNetwork } from './orgs.js';
 import { lookup } from './read.js';
 import { addToCopy, orgNameList } from '../orgs.js';
 import { serializeERN } from '../ern/serialize.js';
+import { fileText } from '../ern/win1252.js';
 
 /** @typedef {import('../orgs.js').Company} Company */
 /** @typedef {import('../calendars.js').Calendar} Calendar */
@@ -105,7 +106,7 @@ export function planImport(input) {
       stopName, quayPosition, setName: (set) => setName(set, orgOf) });
     for (const set of draft.tree.sets) if (isSettled(draft.tree, set)) for (const c of setCalendars(draft, set)) usedCalendars.add(c.id);
     const code = uuid();
-    lines.push({ id: draft.line.id, code, text: serializeERN(rs, code, { delivery, orgs: orgNameList(companies) }),
+    lines.push({ id: draft.line.id, code, text: fileText(serializeERN(rs, code, { delivery, orgs: orgNameList(companies) })), // a letter in two parts is the one letter
       links: Object.keys(links).length ? { version: 1, line: code, links, snaps: {} } : null, unsettled });
   }
   const added = newCalendars.filter((c) => usedCalendars.has(c.id) && !calendars.some((x) => x.id === c.id));

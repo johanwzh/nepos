@@ -32,3 +32,33 @@ export function encodeWin1252(str) {
 export function decodeWin1252(bytes) {
   return new TextDecoder('windows-1252').decode(bytes);
 }
+
+/**
+ * Text as the line files hold it: a letter written as a base letter plus an accent (from a Mac or a PDF) becomes the one letter,
+ * which Windows-1252 can hold ("A" + a ring above = "Å").
+ * @param {string} text
+ */
+export const fileText = (text) => text.normalize('NFC');
+
+/**
+ * The letters the file cannot hold: they would be written as "?" and are gone after reopening. Each is listed once, with the
+ * field of the file it was first met in (cut around the letter when long) and how many there are.
+ * @param {string} text
+ * @returns {{ char: string, count: number, field: string }[]}
+ */
+export function lostLetters(text) {
+  /** @type {Map<string, { char: string, count: number, field: string }>} */
+  const found = new Map();
+  for (const field of fileText(text).split(/[;\r\n]/)) {
+    const chars = [...field];
+    chars.forEach((ch, i) => {
+      const c = /** @type {number} */ (ch.codePointAt(0));
+      if (c < 0x80 || (c >= 0xa0 && c <= 0xff) || c in EXTRAS) return;
+      const hit = found.get(ch);
+      if (hit) { hit.count++; return; }
+      const from = Math.max(0, i - 18), to = Math.min(chars.length, i + 19);
+      found.set(ch, { char: ch, count: 1, field: `${from ? '…' : ''}${chars.slice(from, to).join('')}${to < chars.length ? '…' : ''}` });
+    });
+  }
+  return [...found.values()];
+}

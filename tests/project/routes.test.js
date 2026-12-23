@@ -70,3 +70,11 @@ describe('route files', () => {
     expect(fs.paths().filter((p) => p.startsWith('data/backups/'))).toHaveLength(1);
   });
 });
+
+describe('writing a line with a letter in two parts (review 1)', () => {
+  it('writeRoute saves "A" + a ring above as the one letter \u00C5', async () => {
+    const fs = createMemoryFs();
+    await writeRoute(fs, '9', '#LEV;T;TST\r\n#RUT;-1;1;A\u030Asen;;6;\r\n');
+    expect(await readRoute(fs, '9')).toContain('\u00C5sen');
+  });
+});

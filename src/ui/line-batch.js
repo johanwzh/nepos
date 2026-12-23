@@ -13,6 +13,9 @@ import { writeRoute, deleteRoute } from '../project/routes.js';
 import { writeOrgs } from '../project/orgs-store.js';
 import { fillMissingPeriod } from './route-state.js';
 import { storeGrid, closeRoute } from './route-editor.js';
+import { fileText } from '../core/ern/win1252.js';
+import { confirmLostLetters } from './lost-letters.js';
+import { lineLabel } from './line-info.js';
 
 const lang = () => /** @type {'no' | 'en'} */ (app.settings.lang);
 
@@ -69,7 +72,7 @@ export function setOrg(rs, role, company) {
 }
 
 /** @param {string} code @param {any} rs */
-const toText = (code, rs) => serializeERN(rs, code, { delivery: { name: app.meta.name, codespace: app.meta.codespace }, orgs: orgNameList(app.orgs) });
+const toText = (code, rs) => fileText(serializeERN(rs, code, { delivery: { name: app.meta.name, codespace: app.meta.codespace }, orgs: orgNameList(app.orgs) }));
 
 /**
  * Copy lines as they are now; each copy gets a new line ID, new table-set and column IDs (line
@@ -92,6 +95,7 @@ export async function duplicateLines(codes) {
     for (const grid of Object.values(rs.grids)) for (const col of /** @type {any} */ (grid).cols) { col.uid = crypto.randomUUID(); dropHubLinks(col); }
     const newCode = crypto.randomUUID();
     const text = toText(newCode, rs);
+    if (!confirmLostLetters([{ label: lineLabel(code), text }])) break; // letters the file cannot hold: the user decides
     if (!(await runAction(() => writeRoute(fs, newCode, text)))) break;
     app.routes = [...app.routes, { code: newCode, text, ...checkRouteFile(text) }];
     made.push(newCode);

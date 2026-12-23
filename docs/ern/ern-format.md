@@ -14,7 +14,7 @@ A route is exported as many lines. The record types are described here in the or
 
 Details that every reader and writer needs:
 
-- **Encoding.** Windows-1252, one byte per character (æ ø å are single bytes, not UTF-8; a UTF-8 file is misread). A character outside Windows-1252 is written as `?`. A byte order mark at the start of the file is not allowed.
+- **Encoding.** Windows-1252, one byte per character (æ ø å are single bytes, not UTF-8; a UTF-8 file is misread). A character outside Windows-1252 is written as `?` (Nepos asks before it writes such a letter; a letter written as a base letter plus an accent is first made one letter, "A" + ring = "Å"). A byte order mark at the start of the file is not allowed.
 - **Lines.** A line ends with CRLF (`\r\n`). Readers also accept a bare LF. Spaces at the start and end of a line are ignored. Blank lines are skipped. A line that starts with `//` is a comment, and is skipped as well; no record keeps comments, so a writer drops them.
 - **Record names** are upper case: `#TRC`, not `#trc`.
 - **Fields.** A writer replaces `;` inside a text with `,` and a line break (with the spaces around it) with one space. A writer may leave off optional fields at the end of a record, and a reader treats a missing field as empty.

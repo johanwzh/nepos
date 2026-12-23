@@ -7,6 +7,7 @@ import { openList } from './lists-page.js';
 import { $, onRefresh, refreshAll, runAction, currentPage, setPage, addLeaveGuard, addTabGuard, numberTabs } from './shell.js';
 import { t } from '../i18n/strings.js';
 import { IMPORT } from './features.js';
+import { confirmLostLetters } from './lost-letters.js';
 import { imp, resetImport, batchOpen, openDataset, startBatch, discardBatch, chosenCalendars, importedLines, calendarStep, changeCalendars,
   calendarsChangeAsks, lineCheck, newRound, orgStep, orgFor, attachOrg, canImport, importPlan, tripDays, filesUnreadable, transformOf, setTransform,
   markArranged, changeSettings, ignoreOf, setIgnore, offersJoin, setLineSubmode } from './import-state.js';
@@ -768,6 +769,8 @@ async function runImport(trigger) {
   const fs = app.fs, b = imp.batch;
   if (imp.writing || !fs || !b || !canImport()) return; // a second click while writing starts nothing
   const plan = importPlan();
+  // letters the line files cannot hold (a Sami stop name from Nepos's stop data, an arrow in a sign): the user decides before anything is written
+  if (!confirmLostLetters(plan.lines.map((l) => ({ label: lineCheck(l.id)?.draft.line.name || l.id, text: l.text })))) return;
   /** @type {string[]} */
   const done = [];
   imp.writing = { done: 0, total: plan.lines.length };
