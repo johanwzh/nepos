@@ -82,3 +82,16 @@ describe('the export', () => {
     expect(issue).toMatchObject({ level: 'warning' });
   });
 });
+
+describe('a saved link with no line is written as a line between its two Quays, never as an empty posList (review 33)', () => {
+  const rs = () => parseERN(['#LEV;T;TST', '#RUT;-1;50;Linje 50;;1;', '#SEK;NOG:Authority:aaaaaaaaaa1;F;1;0;0;0', '#SEK;NOG:Operator:bbbbbbbbbb2;B;0;1;0;0', '#DST;1;B;',
+    '#TRA;Fram', '#PER;;;;;;', '#KAL;h1', '#TAB;0;;;;', '#TUR;0;D;0;0;0;0',
+    '#TRL;0;NSR:Quay:1;A;0;-1;-1;-1;0;-1', '#TRC;0;0710;0;0;0;0;0', '#TRL;1;NSR:Quay:2;B;0;-1;-1;-1;0;-1', '#TRC;0;0720;0;0;0;0;0', '#DSK;0;0;;1'].join('\r\n') + '\r\n');
+  const calendars = [{ id: 'h1', name: 'Uke', ranges: /** @type {[string, string][]} */ ([['20260105', '20260118']]) }];
+  it('the posList holds the two positions, count 2', () => {
+    const links = new Map([['50', { version: 1, line: '50', links: { [KEY]: link(0, 0, { polyline: '' }) }, snaps: {} }]]);
+    const xml = buildNeTExFiles({ codespace: 'TST', deliveryName: 'T', routes: [{ code: '50', rs: rs() }], orgs: [], calendars, links: /** @type {any} */ (links), quayInfo, timestamp: '2026-01-01T00:00:00' }).map((f) => f.xml).join('\n');
+    expect(xml).not.toContain('count="0"');
+    expect(xml).toContain('<gml:posList srsDimension="2" count="2">59.910000 10.750000 59.912000 10.760000</gml:posList>');
+  });
+});

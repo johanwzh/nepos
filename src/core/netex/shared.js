@@ -17,7 +17,10 @@ function serviceLinksXml(data) {
     const cs = data.cs, CS = String(cs).toUpperCase();
     const links = [...data.usedLinks.values()].map((/** @type {any} */ l) => {
         const uuid = l.id.split(':').pop();
-        const pts = decodePolyline(l.saved.polyline, l.saved.precision ?? 6);
+        let pts = decodePolyline(l.saved.polyline, l.saved.precision ?? 6);
+        // a saved route with no line (made before the router drew one between two stops at the same place) would give posList count="0",
+        // a schema error that stops the whole delivery: the line runs between the two Quay positions it was saved with (review 33)
+        if (pts.length < 2) pts = [l.saved.from, l.saved.to].filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]));
         const pos = pts.map(([lon, lat]) => `${lat.toFixed(6)} ${lon.toFixed(6)}`).join(' ');
         return `      <ServiceLink id="${l.id}" version="1">
         <Distance>${Math.round(l.saved.distanceM)}</Distance>

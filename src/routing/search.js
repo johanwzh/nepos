@@ -163,6 +163,14 @@ export function routeChain(G, points, opts = {}) {
     if (refLost[i]) snap.refLost = true;
     return snap;
   });
+  // a leg between two stops snapped to the same place has no length, so no line: the line then runs from one snap point to the other
+  // (two stops exactly opposite each other, or past the road's end; the shared export file is invalid with an empty line, review 33)
+  const stopAt = points.map((_, i) => i).filter((i) => i === 0 || i === last || !points[i].via);
+  legs.forEach((leg, k) => {
+    if (leg.coords.length >= 2) return;
+    const a = snaps[stopAt[k]], b = snaps[stopAt[k + 1]];
+    if (a && b) leg.coords = [[a.lon, a.lat], [b.lon, b.lat]];
+  });
   return { ok: true, legs, snaps, ms: performance.now() - t0, settled };
 }
 
