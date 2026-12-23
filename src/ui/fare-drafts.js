@@ -37,18 +37,32 @@ export const setCategoryDraft = (c) => { app.fareDrafts.set(`c:${c.id}`, { kind:
 /** Where a stop is: its stop place (the quay register), else its name (a square matrix compares stops by place). @param {{ stopId: string, name: string }} s */
 export const stopPlaceOf = (s) => quayInfo.get(s.stopId)?.stopPlaceId ?? quayInfo.get(s.stopId)?.stopPlaceName ?? s.name;
 
-/** Save every fare edit: unnamed products and categories are dropped. @returns {Promise<boolean>} */
+/**
+ * Save every fare edit that has a name. A product or category without one (new or saved) is not written and not dropped: it stays a
+ * draft with its other edits. @returns {Promise<boolean>} false when a draft is left (it needs a name, or the write failed)
+ */
 export async function saveAllFares() {
   const fs = app.fs;
   if (!app.fareDrafts.size) return true;
   if (!fs || app.faresError) return false;
-  const merged = currentFares();
-  const next = { ...merged, categories: merged.categories.filter((c) => c.name.trim()), products: merged.products.filter((p) => p.name.trim()) };
+  const named = [...app.fareDrafts].filter(([, d]) => d.value.name.trim());
+  if (!named.length) return false;
+  const byKey = new Map(named);
+  const { categories, products } = app.fares;
+  /** @type {RiderCategory[]} */
+  const cats = categories.map((c) => /** @type {RiderCategory} */ (byKey.get(`c:${c.id}`)?.value ?? c));
+  /** @type {FareProduct[]} */
+  const prods = products.map((p) => /** @type {FareProduct} */ (byKey.get(`p:${p.id}`)?.value ?? p));
+  for (const [key, d] of named) {
+    if (d.kind === 'category' && !categories.some((c) => `c:${c.id}` === key)) cats.push(/** @type {RiderCategory} */ (d.value));
+    if (d.kind === 'product' && !products.some((p) => `p:${p.id}` === key)) prods.push(/** @type {FareProduct} */ (d.value));
+  }
+  const next = { ...app.fares, categories: cats, products: prods };
   const ok = await runAction(() => writeFares(fs, next));
   if (!ok) return false;
   app.fares = next;
-  app.fareDrafts.clear();
-  return true;
+  for (const [key] of named) app.fareDrafts.delete(key);
+  return app.fareDrafts.size === 0;
 }
 
 /** Throw away every unsaved fare edit (the caller has asked). */

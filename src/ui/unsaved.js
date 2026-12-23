@@ -4,7 +4,7 @@
 // and networks that were typed but not applied yet.
 import { app } from './state.js';
 import { t } from '../i18n/strings.js';
-import { refreshAll } from './shell.js';
+import { refreshAll, showMessage } from './shell.js';
 import { unsavedCodes } from './drafts.js';
 import { unsavedCalendarCount, saveAllCalendars, discardAllCalendars } from './calendar-drafts.js';
 import { unsavedFareCount, saveAllFares, discardAllFares } from './fare-drafts.js';
@@ -30,6 +30,10 @@ export async function saveEverything(trigger = null) {
   if ((await saveAllFares()) === false) ok = false;
   if ((await saveAllResources()) === false) ok = false;
   refreshAll();
+  if (!ok && !(/** @type {HTMLDialogElement | null} */ (document.getElementById('msg-dlg'))?.open)) { // a failed write has said why; a nameless draft has not
+    const left = unsavedCalendarCount() + unsavedFareCount() + unsavedResourceCount() + unsavedNetworkCount();
+    if (left) showMessage(t('unsavedLeft', left));
+  }
   return ok;
 }
 

@@ -116,7 +116,6 @@ export function applyNetworkDraft(id) {
 /** Apply every network draft. Those that cannot be applied stay, with a message. @returns {boolean} true when none is left */
 export function saveNetworkDrafts() {
   for (const id of [...app.networkDrafts.keys()]) applyNetworkDraft(id);
-  if (app.networkDrafts.size) showMessage(t('unsavedLeft', app.networkDrafts.size));
   return app.networkDrafts.size === 0;
 }
 

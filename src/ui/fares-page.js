@@ -117,11 +117,14 @@ function footer(key) {
     refreshAll();
   });
   const save = /** @type {HTMLButtonElement} */ (el('button', `ce-save ef-save-btn${dirty ? ' dirty' : ''}`, t(dirty ? 'save' : 'savedBtn')));
-  save.disabled = !dirty;
+  save.disabled = !dirty || !hasName(key); // an item without a name cannot be saved
   save.addEventListener('click', () => { void saveOpen(); });
   foot.append(el('span', 'ef-spacer'), state, discard, save);
   return foot;
 }
+
+/** Whether the product or category has a name (without one it is not saved). @param {string} key */
+const hasName = (key) => !!(key.startsWith('p:') ? currentProduct(key.slice(2)) : currentCategory(key.slice(2)))?.name.trim();
 
 /** Save (the button and Ctrl+S): every fare edit. */
 async function saveOpen() {
@@ -132,7 +135,7 @@ async function saveOpen() {
 function touched(main) {
   main.querySelector('.ce-state')?.replaceChildren(document.createTextNode(`● ${t('unsavedChanges')}`));
   const s = /** @type {HTMLButtonElement | null} */ (main.querySelector('.ce-save'));
-  if (s) { s.disabled = false; s.textContent = t('save'); s.classList.add('dirty'); }
+  if (s) { s.disabled = !(app.fareSelected && hasName(app.fareSelected)); s.textContent = t('save'); s.classList.add('dirty'); }
   const d = /** @type {HTMLButtonElement | null} */ (main.querySelector('.ce-discard'));
   if (d) d.disabled = false;
 }
