@@ -106,7 +106,8 @@ function draw() {
   const box = document.getElementById('marey');
   const svg = box?.querySelector('.mr-svg');
   if (!state.on || !box || !svg) return;
-  const { grid, calendarDays, y } = source();
+  const { rs, grid, calendarDays, y } = source();
+  if (followTable(calendarDays, rs)) { controls(); return; } // another table: the controls show its day, and draw it
   const days = periodDays(state.date, state.range);
   const lines = tripLines(grid, calendarDays, days, y);
   const hiOn = state.hi.size > 0 || state.picked.size > 0;
@@ -192,16 +193,24 @@ export function toggleMarey() {
   document.dispatchEvent(new Event('nepos-view'));
   if (!state.on) return;
   const { calendarDays, rs } = source();
-  const key = `${rs?.routeName ?? ''}|${rs?.activeSet}|${rs?.activePer}`;
-  if (key !== state.key || !state.date) {
-    // a new table: start on today, else the first day it runs
-    const now = today();
-    state.date = [...calendarDays].sort().find((d) => d >= now) ?? calendarDays[0] ?? now;
-    state.view = null;
-    state.picked.clear();
-    state.key = key;
-  }
+  followTable(calendarDays, rs);
   controls();
+}
+
+/**
+ * Another table than the one shown (a line, table set or period): start on today, else the first day it runs, with no zoom and no
+ * trip marked (review 46: they used to stay from the table before while the chart was open).
+ * @param {Iterable<string>} calendarDays @param {any} rs @returns {boolean} whether it was another table
+ */
+function followTable(calendarDays, rs) {
+  const key = `${app.activeRoute ?? ''}|${rs?.activeSet}|${rs?.activePer}`;
+  if (key === state.key && state.date) return false;
+  const now = today();
+  state.date = [...calendarDays].sort().find((d) => d >= now) ?? [...calendarDays][0] ?? now;
+  state.view = null;
+  state.picked.clear();
+  state.key = key;
+  return true;
 }
 
 /** Wire the chart once: redraw with the table, move with the mouse. */
