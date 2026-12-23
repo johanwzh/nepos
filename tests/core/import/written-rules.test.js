@@ -6,13 +6,15 @@ import { readShared, readLine } from '../../../src/core/import/read.js';
 import { draftLine, setGrid, setCalendars, dayMismatches } from '../../../src/core/import/lines.js';
 import { sharedXml, lineXml } from '../../fixtures/import/netex.js';
 
+/** @param {string} a @param {string} b @returns {[string, string]} */
+const range = (a, b) => [a, b];
 const shared = readShared([sharedXml({
   stops: [1, 2, 3].map((n) => ({ id: `S:${n}`, name: `Stop ${n}`, quay: `NSR:Quay:${n}` })),
   signs: [{ id: 'DD:a', text: 'Alfa' }, { id: 'DD:b', text: 'Beta' }, { id: 'DD:c', text: 'Gamma' }],
   notices: [{ id: 'N:1', text: 'Skoledager' }], dayTypes: [{ id: 'D:1', days: 'Monday' }, { id: 'D:2', days: 'Tuesday' }, { id: 'D:w', days: 'Weekdays' }],
   periods: [{ id: 'P', from: '2026-01-05', to: '2026-02-01' }], dayAssignments: ['D:1', 'D:2', 'D:w'].map((dayType) => ({ dayType, period: 'P' })) })]);
 const lineOf = (o) => readLine(shared, lineXml({ line: { id: 'L:1', operator: 'O:1' }, routes: [{ id: 'R', direction: 'outbound' }], ...o }), 'l.xml');
-const ALL = { id: 'A', name: 'All', ranges: [['20260105', '20260201']] };
+const ALL = { id: 'A', name: 'All', ranges: [range('20260105', '20260201')] };
 const T = ['07:00:00', '07:10:00', '07:20:00'];
 
 describe('what an import keeps apart, keeps and writes', () => {
@@ -28,7 +30,7 @@ describe('what an import keeps apart, keeps and writes', () => {
   it('a note that only one period\'s trips have is kept', () => {
     const ld = lineOf({ patterns: [{ id: 'JP', route: 'R', points: ['S:1', 'S:2', 'S:3'] }], assignments: [{ notice: 'N:1', object: 'T:2' }],
       trips: [{ id: 'T:1', pattern: 'JP', dayTypes: ['D:1'], times: T }, { id: 'T:2', pattern: 'JP', dayTypes: ['D:2'], times: T }] });
-    const c1 = { id: 'A', name: 'A', ranges: [['20260105', '20260105']] }, c2 = { id: 'B', name: 'B', ranges: [['20260106', '20260106']] };
+    const c1 = { id: 'A', name: 'A', ranges: [range('20260105', '20260105')] }, c2 = { id: 'B', name: 'B', ranges: [range('20260106', '20260106')] };
     const d = draftLine(ld, { calendars: [c1, c2] });
     const got = d.tree.sets.flatMap((s) => { const g = setGrid(d, s, 'merge'); expect(dayMismatches(g)).toEqual([]); return g.grid.cols.map((c) => `${setCalendars(d, s).map((x) => x.id)}:${c.note ?? ''}`); });
     expect(got.sort()).toEqual(['A:', 'B:Skoledager']);

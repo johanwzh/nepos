@@ -4,7 +4,9 @@ import { readShared, readLine } from '../../../src/core/import/read.js';
 import { draftLine } from '../../../src/core/import/lines.js';
 import { toRouteState, stackBranches } from '../../../src/core/import/route-state.js';
 import { sharedXml, lineXml } from '../../fixtures/import/netex.js';
-const CAL = [{ id: 'A', name: 'A', ranges: [['20260105', '20260201']] }];
+/** @param {string} a @param {string} b @returns {[string, string]} */
+const range = (a, b) => [a, b];
+const CAL = [{ id: 'A', name: 'A', ranges: [range('20260105', '20260201')] }];
 const shared = readShared([sharedXml({ stops: [1, 2, 3].map((n) => ({ id: `S:${n}`, name: `S${n}`, quay: `NSR:Quay:${n}` })), dayTypes: [{ id: 'D', days: 'Weekdays' }], periods: [{ id: 'P', from: '2026-01-05', to: '2026-02-01' }],
   dayAssignments: [{ dayType: 'D', period: 'P' }], links: [{ id: 'L:21', from: 'S:2', to: 'S:1', distance: 900, coords: [[10.2, 59.2], [10.1, 59.1]] }] })]);
 const xml = lineXml({ line: { id: 'L:1', operator: 'O:1' }, routes: [{ id: 'R', direction: 'outbound' }], patterns: [{ id: 'JP', route: 'R', points: ['S:1', 'S:2', 'S:3'], links: ['L:21'] }], trips: [{ id: 'T', pattern: 'JP', dayTypes: ['D'], times: ['07:00:00', '07:10:00', '07:20:00'] }] });
