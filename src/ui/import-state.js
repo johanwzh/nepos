@@ -28,7 +28,7 @@ import { allNetworks } from './networks.js';
  *   leftOut: Set<string>, transform: import('../core/import/lines.js').Transform, transforms: Map<string, import('../core/import/lines.js').Transform>,
  *   ignoreTripNo: boolean, ignores: Map<string, boolean>, calendarMode: import('../core/import/lines.js').CalendarMode, modeSaved: string[], via: boolean,
  *   view: BatchView, calendar: string | null, drafts: Map<string, { key: string, labels: import('../core/import/lines.js').SetLabels, draft: LineDraft }>,
- *   arranged: Set<string>, rebuilt: Set<string>, written: Set<string>, picked: Set<string> }} Batch
+ *   arranged: Set<string>, rebuilt: Set<string>, written: Set<string>, picked: Set<string>, pendingLinks: Map<string, { code: string, links: any }> }} Batch
  *   tripDates: per line, its trips' dates (for the calendar step); newCals: the batch's own calendars (suggested or made
  *   here); savedCals: project calendars picked for the batch (the dataset mode); transform and ignoreTripNo: the batch's Optimise
  *   table default, transforms and ignores: a line's own choice (made in its transformer); calendarMode: what the batch does with
@@ -37,7 +37,8 @@ import { allNetworks } from './networks.js';
  *   arranged: lines whose table sets the user has changed (a change of calendars rebuilds them, so it asks first);
  *   rebuilt: arranged lines built again because a saved calendar changed elsewhere (their transformer says so);
  *   written: lines an Import has written already (it failed later on): done, never written again;
- *   picked: lines the user chose a submode for (backlog 155), so the choice stays changeable in the line's view
+ *   picked: lines the user chose a submode for (backlog 155), so the choice stays changeable in the line's view;
+ *   pendingLinks: lines written whose routes (links) could not be written yet: the next Import writes them (review 61)
  */
 
 export const imp = {
@@ -80,25 +81,38 @@ export const batchOpen = () => !!imp.batch && imp.fs === app.fs;
 export async function openDataset(bytes, name, onProgress) {
   resetImport();
   imp.fileName = name;
-  imp.fs = app.fs;
+  const fs = app.fs;
+  imp.fs = fs;
   imp.stage = 'reading';
+  const mine = ++opened;
+  // the project was closed or changed while the zip was read: this dataset belongs to nobody now (review 25, C-8)
+  const stale = () => mine !== opened || app.fs !== fs;
   let source;
   try { source = openZip(bytes); } catch { imp.stage = 'pick'; imp.problem = 'not-zip'; return; }
   try {
-    const list = await listLines(source, { onFile: (done, total) => { imp.progress = { done, total }; onProgress?.(); } });
+    const list = await listLines(source, { onFile: (done, total) => { if (stale()) return; imp.progress = { done, total }; onProgress?.(); } });
+    if (stale()) { if (mine === opened) resetImport(); return; }
     if (list.problem) { imp.stage = 'pick'; imp.problem = list.problem; return; }
     Object.assign(imp, { source, list, stage: 'choose' });
   } catch (e) {
+    if (stale()) { if (mine === opened) resetImport(); return; }
     imp.stage = 'pick';
     imp.problem = `error:${/** @type {Error} */ (e).message}`;
   }
 }
 
+/** Which openDataset call is the latest (an older one that finishes late must not fill the page). */
+let opened = 0;
+
 /** Read the shared data and the ticked lines, and open the batch with the suggested calendars. */
 export async function startBatch() {
   if (!imp.source || !imp.list) return;
-  const files = imp.list.lines.filter((l) => !l.flexible && imp.ticked.has(l.file)).map((l) => l.file);
+  const picked = imp.list.lines.filter((l) => !l.flexible && imp.ticked.has(l.file));
+  const files = picked.map((l) => l.file);
   if (!files.length) return;
+  // Two files with one Line ID would be one line in the batch (the first file's trips twice, the second's nowhere): stop (review 24, C-5)
+  const twice = picked.find((l, i) => picked.findIndex((x) => x.id === l.id) !== i);
+  if (twice) { imp.problem = `line-twice:${twice.id}`; return; }
   imp.stage = 'starting';
   const source = imp.source;
   // the dataset was closed (or another opened) while the lines were read
@@ -120,7 +134,7 @@ export async function startBatch() {
       if (same) { if (!savedCals.includes(same.id)) savedCals.push(same.id); } else newCals.push(s);
     }
     imp.batch = { shared, lines, tripDates, newCals, savedCals, attach: [], leftOut: new Set(), transform: 'merge', transforms: new Map(), ignoreTripNo: false, ignores: new Map(), calendarMode: 'discard', modeSaved: [], via: true,
-      view: { kind: 'list' }, calendar: null, drafts: new Map(), arranged: new Set(), rebuilt: new Set(), written: new Set(), picked: new Set() };
+      view: { kind: 'list' }, calendar: null, drafts: new Map(), arranged: new Set(), rebuilt: new Set(), written: new Set(), picked: new Set(), pendingLinks: new Map() };
     imp.batch.calendar = imp.batch.newCals[0]?.id ?? null;
     imp.stage = 'batch';
     // Nepos's stop data names the rows and places the links; the batch's own stops are looked up in the background
@@ -404,9 +418,14 @@ export function attachOrg(incomingId, role, company) {
 /** Can the batch be imported: at least one line, every counted line green or amber, and both steps not red? */
 export function canImport() {
   const lines = importedLines();
-  if (!lines.length || filesUnreadable() || calendarStep().status === 'red' || orgStep().status === 'red') return false;
+  // lines written whose routes are still to write: Import writes those (review 61, C-20)
+  if (!lines.length) return linksLeft() > 0 && !filesUnreadable();
+  if (filesUnreadable() || calendarStep().status === 'red' || orgStep().status === 'red') return false;
   return lines.every((ld) => lineCheck(ld.line.id)?.status !== 'red');
 }
+
+/** How many written lines are still waiting for their routes to be written. */
+export const linksLeft = () => imp.batch?.pendingLinks.size ?? 0;
 
 /** What Import would write, for the counted lines. */
 export function importPlan() {

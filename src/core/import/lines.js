@@ -24,7 +24,8 @@ import { rewriteVia } from './via.js';
  * @typedef {{ ld: import('./read.js').LineData, line: import('./read.js').LineInfo, trips: ImportTrip[], instances: Map<string, Instance>,
  *   byPid: Map<string, string[]>, tree: import('./tree.js').Tree, calendars: import('../calendars.js').Calendar[], calendarMode: CalendarMode, kom: string,
  *   unplacedNotices: { notice: string, object: string, text: string }[], outside: { trip: string, dates: string[] }[], noCalendar: string[], noDays: string[],
- *   otherMode: string[], cancelled: number, replaced: number }} LineDraft
+ *   otherMode: string[], cancelled: number, replaced: number, daysGuessed: string[] }} LineDraft
+ *   daysGuessed: trips with no weekdays of their own and one or two dates (or none), whose day code is worked out from them (not in 'dataset' mode)
  * @typedef {'as-is' | 'merge' | 'join'} Transform
  * @typedef {'discard' | 'saved' | 'dataset'} CalendarMode
  * @typedef {{ outbound: string, inbound: string, clockwise: string, anticlockwise: string, route: string, set: string }} SetLabels
@@ -250,7 +251,8 @@ export function draftLine(ld, { calendars, labels = ENGLISH_LABELS, orgName = (i
   return { ld, line: ld.line, trips: all, instances, byPid, tree, calendars, calendarMode, kom, unplacedNotices,
     outside: cov.partial.map((/** @type {string} */ id) => ({ trip: id, dates: /** @type {ImportTrip} */ (byId.get(id)).dates.filter((d) => !dayCals.has(d)) })),
     noCalendar: cov.none.filter((/** @type {string} */ id) => byId.get(id)?.dates.length),
-    noDays: dataset ? trips.filter((t) => !t.dates.length).map((t) => t.id) : [], otherMode, cancelled, replaced };
+    noDays: dataset ? trips.filter((t) => !t.dates.length).map((t) => t.id) : [], otherMode, cancelled, replaced,
+    daysGuessed: dataset ? [] : trips.filter((t) => !t.weekdays?.length && t.dates.length <= 2).map((t) => t.id) };
 }
 
 /**

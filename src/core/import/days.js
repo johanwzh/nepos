@@ -40,6 +40,21 @@ export function dayTypeDates(scope, id) {
   return out;
 }
 
+/**
+ * The periods cut short (a period that runs to the year 9999) that one of the line's trips runs on, by ID.
+ * @param {import('./read.js').LineData} ld
+ */
+export function clippedPeriodsUsed(ld) {
+  /** @type {Set<string>} */
+  const clipped = new Set();
+  for (let s = /** @type {import('./read.js').Scope | null} */ (ld.scope); s; s = s.parent) for (const p of s.clipped) clipped.add(p);
+  if (!clipped.size) return [];
+  /** @type {Set<string>} */
+  const used = new Set();
+  for (const t of ld.trips) for (const dt of t.dayTypes) for (const a of dayAssignmentsOf(ld.scope, dt)) if (a.period && clipped.has(a.period)) used.add(a.period);
+  return [...used].sort();
+}
+
 /** The dated trips of a line file, by ServiceJourney. @param {import('./read.js').LineData} ld */
 export function datedIndex(ld) {
   /** @type {Map<string, import('./read.js').DatedTrip[]>} */

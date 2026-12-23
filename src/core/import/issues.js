@@ -5,15 +5,19 @@ import { hasViaWord } from '../destinations.js';
 import { NSR_QUAY_PATTERN } from '../quays.js';
 import { TRANSMODEL_MODES, ANTU_MODES, ANTU_SUBMODES } from '../modes.js';
 import { setSubmodeProblem } from '../set-own.js';
+import { clippedPeriodsUsed } from './days.js';
 
 /**
  * @typedef {{ level: 'red' | 'amber', code: string, [k: string]: any }} Issue
  * codes, red: fork {set}, stop-order {set, trips}, org-unmapped {org, role}, trip-no-calendar {trips}, trip-other-mode {trips},
  *   broken-data {trips: {trip, code, at}[]}, no-trips, no-submode {mode} (a mode that has submodes, and the line has none),
  *   bad-submode {mode, submode} (the line's submode is not one of its mode's: another mode's, or one Nepos does not know),
- *   bad-mode {mode} (a transport mode Nepos does not know: the line would open read-only);
- * amber: no-mode (the line has no transport mode: set it in the Editor), mode-refused {mode} (a mode Nepos knows that Entur's validator refuses: lift, trolleyBus, ferry), submode-refused {mode, submode} (a submode of the mode that Entur's validator
- *   does not accept), set-submode {set, submode} (a table set's own submode is not one of the line's mode, or routes differently), stop-unplaced {stops: {ssp, name, quay}[]}, via-in-sign {signs}, code-shared {field, value, lines}, dates-outside {trips, dates},
+ *   bad-mode {mode} (a transport mode Nepos does not know: the line would open read-only), several-lines {lines} (the file holds more
+ *   lines than the first one, which is all that is read), trip-id-twice {trips} (two trips of the file have one ID);
+ * amber: no-mode (the line has no transport mode: set it in the Editor), mode-refused {mode} (a mode Nepos knows that Entur's validator refuses: lift, trolleyBus, ferry),
+ *   submode-refused {mode, submode} (a submode of the mode that Entur's validator
+ *   does not accept), set-submode {set, submode} (a table set's own submode is not one of the line's mode, or routes differently), stop-unplaced {stops: {ssp, name, quay}[]}, days-guessed {trips} (the day code of a trip with one or two dates, or none, is worked out from them), period-clipped {periods} (a period
+ *   that runs far into the future is read for its first five years only), via-in-sign {signs}, code-shared {field, value, lines}, dates-outside {trips, dates},
  *   notice-unplaced {notices: {notice, object, text}[]}, branding-unmatched {branding}, seconds-dropped {trips}, dated-skipped {cancelled, replaced}, trip-no-days {trips} (it runs on no day: not imported),
  *   order-check {set} (a set whose stop order Nepos had to guess), already-in-project {lines} (a project line has the same line number
  *   and name: importing adds a second copy)
@@ -35,6 +39,12 @@ export function lineIssues(draft, ctx = {}) {
   const amber = (/** @type {string} */ code, /** @type {any} */ more = {}) => out.push({ level: 'amber', code, ...more });
   const { tree } = draft;
   if (!draft.trips.length) red('no-trips');
+  // A file with more than one line, or a trip ID used twice, is not read as the file says (reviews 24: C-6, C-10): stopped, not guessed
+  if (draft.ld.extraLines.length) red('several-lines', { lines: draft.ld.extraLines });
+  const idCount = new Map();
+  for (const t of draft.ld.trips) idCount.set(t.id, (idCount.get(t.id) ?? 0) + 1);
+  const twice = [...idCount].filter(([, n]) => n > 1).map(([id]) => id);
+  if (twice.length) red('trip-id-twice', { trips: twice });
   // A mode with submodes needs one, and it must be one of that mode's (backlog 155). Nepos never picks it: the user does.
   const { mode, submode } = draft.line;
   const known = TRANSMODEL_MODES.find((m) => m.mode === mode);
@@ -94,6 +104,9 @@ export function lineIssues(draft, ctx = {}) {
   if (draft.unplacedNotices.length) amber('notice-unplaced', { notices: draft.unplacedNotices });
   if (draft.line.branding && ctx.brandingMatched === false) amber('branding-unmatched', { branding: draft.line.branding });
   if (draft.noDays.length) amber('trip-no-days', { trips: draft.noDays });
+  if (draft.daysGuessed.length) amber('days-guessed', { trips: draft.daysGuessed });
+  const clipped = clippedPeriodsUsed(draft.ld);
+  if (clipped.length) amber('period-clipped', { periods: clipped });
   if (draft.cancelled || draft.replaced) amber('dated-skipped', { cancelled: draft.cancelled, replaced: draft.replaced });
   return out;
 }

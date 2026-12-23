@@ -4,6 +4,7 @@
 // for the checker's report. Pure.
 import { parseXml, kid, kidsNamed, kidText, kidRef } from './xml.js';
 import { submodeOf } from './dataset.js';
+import { addDays } from '../calendars.js';
 
 /**
  * @typedef {{ id: string, name: string, quay: string }} StopPoint quay: '' when no QuayRef is assigned
@@ -21,8 +22,9 @@ import { submodeOf } from './dataset.js';
  *   noticeAssignments: NoticeAssignment[], dayTypes: Map<string, DayType>, dayAssignments: Map<string, DayAssignment[]>,
  *   periods: Map<string, Period>, operatingDays: Map<string, string>, orgs: Map<string, Org>, networks: Map<string, Network>,
  *   groups: Map<string, GroupOfLines>, links: Map<string, ServiceLink>, brandings: Map<string, { id: string, name: string }>,
- *   trainNumbers: Map<string, string>, skipped: Map<string, number>, pendingPeriods: { id: string, fromDay: string, toDay: string }[],
- *   pendingTrains: { trip: Trip, ref: string }[] }} Scope
+ *   trainNumbers: Map<string, string>, skipped: Map<string, number>, pendingPeriods: { id: string, fromDay: string, toDay: string, bits: string }[],
+ *   pendingTrains: { trip: Trip, ref: string }[], clipped: string[] }} Scope
+ *   clipped: IDs of periods cut to MAX_PERIOD_DAYS (a period that runs to the year 9999)
  *   pendingTrains: trips that refer to a TrainNumber the file had not shown yet (NeTEx puts trainNumbers after the journeys in the TimetableFrame)
  * @typedef {'stopPoints' | 'signs' | 'notices' | 'dayTypes' | 'periods' | 'operatingDays' | 'orgs' | 'networks' | 'groups' | 'links' | 'brandings' | 'trainNumbers'} ScopeMap
  *
@@ -35,14 +37,15 @@ import { submodeOf } from './dataset.js';
  *   times: Map<string, PassingTime>, windowOnly: number }} Trip mode, submode, operator: the trip's own ('' = the line's)
  * @typedef {{ id: string, sj: string, day: string, alteration: string, replaces: string[] }} DatedTrip
  * @typedef {{ line: LineInfo, routes: Map<string, { id: string, direction: string }>, patterns: Map<string, Pattern>, trips: Trip[],
- *   dated: DatedTrip[], noticeAssignments: NoticeAssignment[], scope: Scope }} LineData
+ *   dated: DatedTrip[], noticeAssignments: NoticeAssignment[], scope: Scope, extraLines: string[] }} LineData
+ *   extraLines: IDs of further Line elements in the file (only the first is read: the file holds more than one line)
  */
 
 /** @param {Scope | null} parent @returns {Scope} */
 export function newScope(parent = null) {
   return { parent, codespace: parent?.codespace ?? '', stopPoints: new Map(), signs: new Map(), notices: new Map(), noticeAssignments: [], dayTypes: new Map(),
     dayAssignments: new Map(), periods: new Map(), operatingDays: new Map(), orgs: new Map(), networks: new Map(), groups: new Map(),
-    links: new Map(), brandings: new Map(), trainNumbers: new Map(), skipped: new Map(), pendingPeriods: [], pendingTrains: [] };
+    links: new Map(), brandings: new Map(), trainNumbers: new Map(), skipped: new Map(), pendingPeriods: [], pendingTrains: [], clipped: [] };
 }
 
 /**
@@ -87,7 +90,7 @@ export function readLine(shared, text, file) {
   const scope = newScope(shared);
   /** @type {LineData} */
   const ld = { line: { id: '', name: '', publicCode: '', privateCode: '', mode: '', submode: '', operator: '', network: '', branding: '', restricted: false, flexible: false, file },
-    routes: new Map(), patterns: new Map(), trips: [], dated: [], noticeAssignments: scope.noticeAssignments, scope };
+    routes: new Map(), patterns: new Map(), trips: [], dated: [], noticeAssignments: scope.noticeAssignments, scope, extraLines: [] };
   readDoc(parseXml(text), scope, ld);
   resolvePeriods(scope);
   resolveTrainNumbers(scope);
@@ -281,7 +284,8 @@ const HANDLERS = {
 
 /** @param {import('./xml.js').XEl} el @param {LineData | null} ld */
 function readLineEl(el, ld) {
-  if (!ld || ld.line.id) return;
+  if (!ld) return;
+  if (ld.line.id) { const id = el.attrs.id ?? ''; if (id !== ld.line.id && !ld.extraLines.includes(id)) ld.extraLines.push(id); return; }
   Object.assign(ld.line, { id: el.attrs.id ?? '', name: kidText(el, 'Name'), publicCode: kidText(el, 'PublicCode'), privateCode: kidText(el, 'PrivateCode'),
     mode: kidText(el, 'TransportMode'), submode: submodeOf(el), operator: kidRef(el, 'OperatorRef'), network: kidRef(el, 'RepresentedByGroupRef'),
     branding: kidRef(el, 'BrandingRef'), restricted: el.attrs.publication === 'restricted', flexible: el.name === 'FlexibleLine' });
@@ -308,8 +312,24 @@ function readPeriod(el, scope) {
   const id = el.attrs.id ?? '';
   const from = dateOf(kidText(el, 'FromDate')), to = dateOf(kidText(el, 'ToDate'));
   const bits = kidText(el, 'ValidDayBits');
-  if (from || to) scope.periods.set(id, { id, from, to: to || from, bits });
-  else scope.pendingPeriods.push({ id, fromDay: kidRef(el, 'FromOperatingDayRef'), toDay: kidRef(el, 'ToOperatingDayRef') });
+  if (from || to) scope.periods.set(id, { id, from, to: clipEnd(scope, id, from, to || from), bits });
+  else scope.pendingPeriods.push({ id, fromDay: kidRef(el, 'FromOperatingDayRef'), toDay: kidRef(el, 'ToOperatingDayRef'), bits });
+}
+
+/** The longest period read as it stands, about five years. A period that runs to the year 9999 made reading never end (review 60). */
+export const MAX_PERIOD_DAYS = 1827;
+
+/**
+ * A period's last day, cut to MAX_PERIOD_DAYS from its first (said once per period in `scope.clipped`).
+ * @param {Scope} scope @param {string} id @param {string} from YYYYMMDD @param {string} to YYYYMMDD
+ */
+function clipEnd(scope, id, from, to) {
+  if (!from || to <= from) return to;
+  let last = from < '99990101' ? addDays(from, MAX_PERIOD_DAYS - 1) : from;
+  if (last.length !== 8) last = '99991231';
+  if (to <= last) return to;
+  if (!scope.clipped.includes(id)) scope.clipped.push(id);
+  return last;
 }
 
 /** Trip numbers given by a TrainNumber the file shows after the trip, once every TrainNumber is known. @param {Scope} scope */
@@ -322,7 +342,7 @@ function resolveTrainNumbers(scope) {
 function resolvePeriods(scope) {
   for (const p of scope.pendingPeriods) {
     const from = lookup(scope, 'operatingDays', p.fromDay) ?? '', to = lookup(scope, 'operatingDays', p.toDay) ?? '';
-    scope.periods.set(p.id, { id: p.id, from, to: to || from, bits: '' });
+    scope.periods.set(p.id, { id: p.id, from, to: clipEnd(scope, p.id, from, to || from), bits: p.bits });
   }
   scope.pendingPeriods = [];
 }

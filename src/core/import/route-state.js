@@ -83,7 +83,8 @@ export function toRouteState(draft, ctx = {}) {
 }
 
 /**
- * The line's links for each pair of served stops next to each other, from the trip's pattern's ServiceLinks (or a
+ * The line's links for each pair of served stops next to each other (a stop the trip only passes is not one: the leg goes from the
+ * served stop before it to the served stop after it, as linkPairs reads the line later), from the trip's pattern's ServiceLinks (or a
  * ServiceLink between the same stop points), keyed fromQuay|toQuay|profile. The first link found for a pair wins.
  * @param {import('./lines.js').LineDraft} draft @param {RouteStateContext} ctx @param {Set<string>} trips the trips imported
  */
@@ -107,8 +108,10 @@ export function importedLinks(draft, ctx, trips) {
   for (const t of draft.trips) {
     if (!trips.has(t.id)) continue;
     const jp = draft.ld.patterns.get(t.pattern);
-    for (let i = 0; i + 1 < t.calls.length; i++) {
-      const a = t.calls[i], b = t.calls[i + 1];
+    // the served calls; `i` stays the call's place in the pattern, which is where the pattern's links are
+    const served = t.calls.map((c, i) => ({ c, i })).filter(({ c }) => c.alight || c.board);
+    for (let n = 0; n + 1 < served.length; n++) {
+      const { c: a, i } = served[n], { c: b } = served[n + 1];
       if (!a.quay || !b.quay || a.quay === b.quay) continue;
       const key = `${a.quay}|${b.quay}|${profile}`;
       if (seen.has(key)) continue;

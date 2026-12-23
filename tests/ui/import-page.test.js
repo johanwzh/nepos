@@ -20,7 +20,8 @@ import { writeCalendars } from '../../src/project/calendars-store.js';
 import { parseERN } from '../../src/core/ern/parse.js';
 import { decodeWin1252 } from '../../src/core/ern/win1252.js';
 import { buildZip } from '../../src/core/zip.js';
-import { simpleZip } from '../fixtures/import/simple.js';
+import { simpleZip, SIMPLE_SHARED } from '../fixtures/import/simple.js';
+import { lineXml } from '../fixtures/import/netex.js';
 import { registerCompanies } from '../fixtures/orgs.js';
 
 /** @type {any} */ let fs;
@@ -307,11 +308,15 @@ describe('the Import tab', () => {
     // the written line is done: it says so, and cannot be switched back
     expect(text('#imp-batch .lv-c-status')).toBe('Importert');
     expect(/** @type {HTMLButtonElement} */ (q('#imp-batch .imp-switch')).disabled).toBe(true);
-    expect(button('#imp-import').disabled).toBe(true);
+    // Import stays on, but only for the routes that were not written (review 61, C-20: it used to go grey and the routes were lost)
+    expect(button('#imp-import').disabled).toBe(false);
     /** @type {HTMLButtonElement} */ (q('#imp-batch .imp-switch')).click();
     await settle();
-    expect(button('#imp-import').disabled).toBe(true);
     expect(await fs.list('data/routes')).toHaveLength(1);
+    button('#imp-import').click();
+    await settle();
+    expect(await fs.list('data/routes')).toHaveLength(1);
+    expect(await fs.list('data/links')).toHaveLength(1);
     expect(app.routes.filter((r) => r.text.includes('Alfa – Gamma'))).toHaveLength(1);
   });
 
@@ -576,5 +581,157 @@ describe('Import safety', () => {
     await settle();
     expect(text('.imp-issues')).toContain('Linjen ligger allerede i prosjektet');
     expect(button('#imp-import').disabled).toBe(false);
+  });
+});
+
+describe('review D: the import page and closing the project', () => {
+  async function ready() {
+    await startWithLine('discard');
+    /** @type {HTMLElement} */ (q('[data-go="orgs"]')).click();
+    await settle();
+    await pickOrg(0, 'Eksempel fylkeskommune');
+    await pickOrg(1, 'Eksempel Buss AS');
+    /** @type {HTMLElement} */ (q('[data-go="list"]')).click();
+    await settle();
+  }
+  /** Hold the writes of ERN files until released. */
+  function holdWrites() {
+    const real = fs.writeBytes.bind(fs);
+    /** @type {() => void} */ let release = () => {};
+    const gate = new Promise((r) => { release = /** @type {() => void} */ (r); });
+    fs.writeBytes = async (/** @type {string} */ path, /** @type {Uint8Array} */ bytes) => {
+      if (path.startsWith('data/routes/')) await gate;
+      return real(path, bytes);
+    };
+    return { release };
+  }
+
+  it('18: the first page says that interchanges, booking rules and vehicles are not imported', () => {
+    expect(text('.imp-pick')).toContain('Korrespondanser, bestillingsregler og kjøretøy importeres ikke. Legg dem til i Redigering etterpå.');
+  });
+
+  it('19: the calendar hints say that dates are not kept and that a day code can be worked out from them', async () => {
+    await startWithLine('discard');
+    /** @type {HTMLElement} */ (q('[data-go="settings"]')).click();
+    await settle();
+    expect(text('.imp-tf-hint, .imp-hint')).not.toContain('Ingen datoer brukes');
+    expect(body().textContent).toContain('Datasettets datoer beholdes ikke');
+    expect(body().textContent).toContain('én eller to datoer');
+  });
+
+  it('25 (C-7): closing the project while Import writes is refused with a message; nothing lands in another project', async () => {
+    await ready();
+    const held = holdWrites();
+    button('#imp-import').click();
+    await settle();
+    expect(imp.writing).not.toBeNull();
+    await closeProject();
+    expect(app.fs).toBe(fs); // still open
+    expect(/** @type {HTMLElement} */ (document.getElementById('msg-text')).textContent).toContain('Importen skriver fortsatt');
+    held.release();
+    await settle();
+    expect(await fs.list('data/routes')).toHaveLength(1);
+    expect(imp.batch).toBeNull();
+  });
+
+  it('25 (C-7): the app state follows the writes only while the project is still the one that was open', async () => {
+    await ready();
+    const held = holdWrites();
+    button('#imp-import').click();
+    await settle();
+    // something opens another project behind the import (the guard cannot stop a script)
+    const other = createMemoryFs();
+    await createProject(other, { name: 'Annet', codespace: 'ANN' });
+    app.fs = other;
+    app.routes = [];
+    held.release();
+    await settle();
+    expect(app.routes).toEqual([]);
+    expect(app.lineLinks.size).toBe(0);
+    expect(imp.batch).toBeNull();
+  });
+
+  it('25 (C-8): a file that is still being read when the project is closed starts no import in the next project', async () => {
+    const bytes = simpleZip();
+    const file = new File([/** @type {Uint8Array<ArrayBuffer>} */ (bytes)], 'late.zip');
+    /** @type {() => void} */ let release = () => {};
+    const gate = new Promise((r) => { release = /** @type {() => void} */ (r); });
+    Object.defineProperty(file, 'arrayBuffer', { value: async () => { await gate; return /** @type {ArrayBuffer} */ (bytes.buffer); } });
+    const input = /** @type {HTMLInputElement} */ (q('#imp-file'));
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    input.dispatchEvent(new Event('change'));
+    await settle();
+    expect(imp.stage).toBe('reading');
+    // another project is opened (project A closed) before the file arrives
+    const other = createMemoryFs();
+    await createProject(other, { name: 'Annet', codespace: 'ANN' });
+    app.fs = other;
+    refreshAll();
+    release();
+    await settle();
+    expect(imp.stage).toBe('pick');
+    expect(imp.list).toBeNull();
+    expect(imp.source).toBeNull();
+  });
+
+  it('25 (C-8): the same when the project changes while the zip’s lines are being listed', async () => {
+    const { openDataset } = await import('../../src/ui/import-state.js');
+    const other = createMemoryFs();
+    await createProject(other, { name: 'Annet', codespace: 'ANN' });
+    let n = 0;
+    await openDataset(simpleZip(), 'x.zip', () => { if (!n++) app.fs = other; });
+    expect(imp.stage).toBe('pick');
+    expect(imp.list).toBeNull();
+    expect(imp.fs).toBeNull();
+  });
+
+  it('24 (C-5): two files with one Line ID stop with a message that names it; nothing is started', async () => {
+    const enc = new TextEncoder();
+    const mk = (/** @type {string} */ id, /** @type {string[]} */ times) => lineXml({ line: { id: 'TST:Line:1', name: 'Alfa – Gamma', publicCode: '1', operator: 'TST:Operator:1', network: 'TST:Network:1' },
+      routes: [{ id: 'TST:Route:1', direction: 'outbound' }],
+      patterns: [{ id: 'TST:JourneyPattern:1', route: 'TST:Route:1', points: ['TST:ScheduledStopPoint:1', 'TST:ScheduledStopPoint:2', 'TST:ScheduledStopPoint:3'] }],
+      trips: [{ id, pattern: 'TST:JourneyPattern:1', dayTypes: ['TST:DayType:wd'], times }] });
+    const zip = buildZip([{ name: '_TST_shared_data.xml', data: enc.encode(SIMPLE_SHARED) },
+      { name: 'TST_TST-Line-1_a.xml', data: enc.encode(mk('TST:ServiceJourney:a', ['07:00:00', '07:10:00', '07:20:00'])) },
+      { name: 'TST_TST-Line-1_b.xml', data: enc.encode(mk('TST:ServiceJourney:b', ['17:00:00', '17:10:00', '17:20:00'])) }]);
+    await pick(zip);
+    for (let i = 0; i < 2; i++) { // the list is drawn again after each tick
+      const box = /** @type {HTMLInputElement} */ (all('.lv-row')[i].querySelector('.imp-tick'));
+      box.checked = true;
+      box.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    expect(imp.ticked.size).toBe(2);
+    button('#imp-start').click();
+    await settle();
+    expect(imp.batch).toBeNull();
+    expect(imp.stage).toBe('choose');
+    expect(text('.imp-notice')).toContain('TST:Line:1');
+    expect(text('.imp-notice')).toContain('samme linje');
+  });
+
+  it('61 (C-20): when the routes cannot be written the line is kept as written, Import stays on for the routes, and the next try writes only them', async () => {
+    await ready();
+    const write = fs.writeBytes.bind(fs);
+    let fail = true;
+    fs.writeBytes = async (/** @type {string} */ path, /** @type {Uint8Array} */ bytes) => {
+      if (fail && path.startsWith('data/links/')) { fail = false; throw new Error('disk full'); }
+      return write(path, bytes);
+    };
+    button('#imp-import').click();
+    await settle();
+    expect(/** @type {HTMLElement} */ (document.getElementById('msg-text')).textContent).toContain('disk full');
+    expect(await fs.list('data/routes')).toHaveLength(1);
+    expect(await fs.list('data/links')).toHaveLength(0);
+    expect(imp.batch).not.toBeNull();
+    expect(button('#imp-import').disabled).toBe(false);
+    expect(text('.imp-foot-state')).toBe('Rutene til 1 linje er ikke skrevet ennå. Importer skriver dem.');
+    button('#imp-import').click();
+    await settle();
+    expect(await fs.list('data/routes')).toHaveLength(1); // the line is not written again
+    expect(await fs.list('data/links')).toHaveLength(1);
+    expect(app.lineLinks.size).toBe(1);
+    expect(app.routes.filter((r) => r.text.includes('Alfa – Gamma'))).toHaveLength(1);
+    expect(imp.batch).toBeNull();
+    expect(text('.imp-notice')).toContain('1 linje');
   });
 });

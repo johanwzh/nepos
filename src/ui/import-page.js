@@ -4,11 +4,11 @@
 import { app } from './state.js';
 import { showInEditor } from './editor-host.js';
 import { openList } from './lists-page.js';
-import { $, onRefresh, refreshAll, runAction, currentPage, setPage, addLeaveGuard, addTabGuard, numberTabs } from './shell.js';
+import { $, onRefresh, refreshAll, runAction, currentPage, setPage, addLeaveGuard, addTabGuard, numberTabs, showMessage } from './shell.js';
 import { t } from '../i18n/strings.js';
 import { IMPORT } from './features.js';
 import { confirmLostLetters } from './lost-letters.js';
-import { imp, resetImport, batchOpen, openDataset, startBatch, discardBatch, chosenCalendars, importedLines, calendarStep, changeCalendars,
+import { imp, resetImport, batchOpen, openDataset, startBatch, discardBatch, linksLeft, chosenCalendars, importedLines, calendarStep, changeCalendars,
   calendarsChangeAsks, lineCheck, newRound, orgStep, orgFor, attachOrg, canImport, importPlan, tripDays, filesUnreadable, transformOf, setTransform,
   markArranged, changeSettings, ignoreOf, setIgnore, offersJoin, setLineSubmode } from './import-state.js';
 import { setName as setNameOf } from '../core/import/plan.js';
@@ -86,6 +86,10 @@ export function issueText(i, draft = null) {
     case 'seconds-dropped': return t('impIss_seconds-dropped', i.trips);
     case 'dated-skipped': return t('impIss_dated-skipped', i.cancelled, i.replaced);
     case 'trip-no-days': return t('impIss_trip-no-days', i.trips.length);
+    case 'days-guessed': return t('impIss_days-guessed', i.trips.length);
+    case 'period-clipped': return t('impIss_period-clipped', i.periods.length);
+    case 'several-lines': return t('impIss_several-lines', i.lines.length);
+    case 'trip-id-twice': return t('impIss_trip-id-twice', i.trips.length, list(i.trips));
     case 'date-two-calendars': return t('impIss_date-two-calendars', i.dates.length, list(i.dates.map((/** @type {any} */ d) => dmy(d.date))));
     case 'calendar-unnamed': return t('impIss_calendar-unnamed', i.calendars.length);
     case 'no-calendars': return t(imp.batch?.calendarMode === 'saved' ? 'impIss_no-saved' : 'impIss_no-calendars');
@@ -152,11 +156,12 @@ function render() {
 /** @param {HTMLElement} body */
 function renderPick(body) {
   const reading = imp.stage === 'reading';
-  const problem = imp.problem.startsWith('error:') ? t('impProblemError', imp.problem.slice(6)) : imp.problem ? t(`impProblem_${imp.problem}`) : '';
+  const problem = problemText();
   body.dataset.stage = 'pick';
   body.innerHTML = `<div class="imp-pick">
     <h2>${esc(t('impTitle'))}</h2>
     <p>${esc(t('impIntro'))}</p>
+    <p>${esc(t('impNotImported'))}</p>
     <p>${esc(t('impIntroBatches'))}</p>
     <label class="pop-btn primary imp-pick-btn${reading ? ' disabled' : ''}"><input type="file" id="imp-file" accept=".zip,application/zip" hidden${reading ? ' disabled' : ''}>${esc(t('impPickZip'))}</label>
     <p class="imp-progress" id="imp-progress">${reading ? esc(progressText()) : ''}</p>
@@ -166,6 +171,12 @@ function renderPick(body) {
   input.addEventListener('change', () => { const f = input.files?.[0]; if (f) void pickFile(f); });
 }
 
+/** The calm message about the file or the ticked lines, or ''. */
+function problemText() {
+  const p = imp.problem;
+  return p.startsWith('error:') ? t('impProblemError', p.slice(6)) : p.startsWith('line-twice:') ? t('impProblemLineTwice', p.slice(11)) : p ? t(`impProblem_${p}`) : '';
+}
+
 const progressText = () => (imp.progress.total ? t('impReading', imp.progress.done, imp.progress.total, imp.fileName) : t('impReadingStart', imp.fileName));
 
 /** Read a picked file. @param {File} file */
@@ -173,9 +184,12 @@ export async function pickFile(file) {
   notice = '';
   imp.stage = 'reading';
   imp.fileName = file.name;
+  const fs = app.fs;
   render();
   let last = 0;
   const bytes = new Uint8Array(await file.arrayBuffer());
+  // the project was closed or another opened while the file was read: nothing to start (review 25, C-8)
+  if (app.fs !== fs) { resetImport(); render(); return; }
   await openDataset(bytes, file.name, () => {
     // the count only, not the whole page, and not for every file of a large dataset
     const now = Date.now();
@@ -212,7 +226,7 @@ function renderChoose(body) {
   const flex = list.lines.filter((l) => l.flexible).length;
   q(body, '.imp-file').textContent = t('impDataset', imp.fileName, list.codespace, list.lines.length, flex);
   const n = q(body, '.imp-notice');
-  n.textContent = notice || (imp.problem.startsWith('error:') ? t('impProblemError', imp.problem.slice(6)) : '');
+  n.textContent = notice || problemText();
   n.classList.toggle('bad', !notice && !!imp.problem);
   const ticked = list.lines.filter((l) => !l.flexible && imp.ticked.has(l.file)).length;
   q(body, '.imp-foot-state').textContent = starting ? t('impStarting') : ticked ? t('impTicked', ticked) : t('impTickHint');
@@ -387,7 +401,7 @@ function renderFoot(body) {
   const ok = canImport();
   // writing: the buttons wait, and the text counts the lines
   const writing = !!imp.writing;
-  q(body, '.imp-foot-state').textContent = writing ? writingText() : !n ? t(b.written.size ? 'impNothingLeft' : 'impNoneToImport') : filesUnreadable() ? t('impBlockedFile')
+  q(body, '.imp-foot-state').textContent = writing ? writingText() : !n && linksLeft() ? t('impLinksLeft', linksLeft()) : !n ? t(b.written.size ? 'impNothingLeft' : 'impNoneToImport') : filesUnreadable() ? t('impBlockedFile')
     : ok ? t('impWillImport', n, b.lines.length) : t('impBlocked', n, b.lines.length);
   q(body, '#imp-discard').textContent = t('impDiscard');
   q(body, '#imp-import').textContent = t('impImport');
@@ -778,23 +792,39 @@ async function runImport(trigger) {
   if (!confirmLostLetters(plan.lines.map((l) => ({ label: lineCheck(l.id)?.draft.line.name || l.id, text: l.text })))) return;
   /** @type {string[]} */
   const done = [];
-  imp.writing = { done: 0, total: plan.lines.length };
+  // the app's state follows the writes only while the project is the one that was open when Import started (review 25, C-7)
+  const same = () => app.fs === fs;
+  const retry = [...b.pendingLinks];
+  imp.writing = { done: 0, total: plan.lines.length + retry.length };
   const bodyEl = $('import-body');
   if (bodyEl) renderFoot(bodyEl);
   let painted = Date.now();
   const ok = await runAction(async () => {
     try {
-      if (plan.calendars) { await writeCalendars(fs, plan.calendars); app.calendars = plan.calendars; }
-      if (plan.companies) { await writeOrgs(fs, plan.companies); app.orgs = plan.companies; }
+      // the routes a failed try left behind: the lines are in the project, only their routes are to write
+      for (const [id, p] of retry) {
+        await writeLineLinks(fs, p.code, p.links);
+        if (same()) app.lineLinks = new Map(app.lineLinks).set(p.code, p.links);
+        b.pendingLinks.delete(id);
+        if (imp.writing) imp.writing.done++;
+      }
+      if (plan.calendars) { await writeCalendars(fs, plan.calendars); if (same()) app.calendars = plan.calendars; }
+      if (plan.companies) { await writeOrgs(fs, plan.companies); if (same()) app.orgs = plan.companies; }
       for (const l of plan.lines) {
         await writeRoute(fs, l.code, l.text);
         // written: the line is in the project, and a second try must not write it again
         const { status, issues } = checkRouteFile(l.text);
-        app.routes = [...app.routes, { code: l.code, text: l.text, status, issues }].sort((x, y) => compareRouteCodes(x.code, y.code));
+        if (same()) app.routes = [...app.routes, { code: l.code, text: l.text, status, issues }].sort((x, y) => compareRouteCodes(x.code, y.code));
         b.written.add(l.id);
         imp.imported.add(l.id);
         done.push(l.id);
-        if (l.links) { await writeLineLinks(fs, l.code, l.links); app.lineLinks = new Map(app.lineLinks).set(l.code, l.links); }
+        // its routes: kept in the batch until they are written, so a failed write is tried again without the line (review 61, C-20)
+        if (l.links) {
+          b.pendingLinks.set(l.id, { code: l.code, links: l.links });
+          await writeLineLinks(fs, l.code, l.links);
+          if (same()) app.lineLinks = new Map(app.lineLinks).set(l.code, l.links);
+          b.pendingLinks.delete(l.id);
+        }
         if (imp.writing) imp.writing.done++;
         // let the count be painted now and then (not after every line: hundreds of lines)
         if (Date.now() - painted > 80) {
@@ -808,10 +838,11 @@ async function runImport(trigger) {
       imp.writing = null;
     }
   }, trigger);
-  if (ok) {
-    for (const l of imp.list?.lines ?? []) if (done.includes(l.id)) imp.ticked.delete(l.file);
+  // another project is open now: the page has reset the import already, and what is left belongs to nobody (a batch opened there stays)
+  if (ok && same()) {
+    for (const l of imp.list?.lines ?? []) if (b.written.has(l.id)) imp.ticked.delete(l.file);
     discardBatch();
-    notice = t('impDone', done.length);
+    notice = t('impDone', b.written.size);
   }
   refreshAll();
 }
@@ -830,6 +861,8 @@ function quaysLoaded() {
  * @param {string} [reason]
  */
 async function leaveGuard(reason) {
+  // Import is writing into this project: closing it or opening another now would put the lines in the wrong one (review 25, C-7)
+  if (imp.writing) { showMessage(t('impWritingClose')); return false; }
   if (reason || !batchOpen()) return true;
   return confirm(t('impLeaveProject'));
 }
