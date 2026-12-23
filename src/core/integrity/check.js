@@ -116,10 +116,12 @@ export function checkRouteFile(text) {
         if ((parseInt(f[7] ?? '', 10) || 0) & 8) outdated('old-request-stop', n); // request stop is bit 8 now
         break;
       case '#FOT':
-        if (!haveTUR) damaged('out-of-order', n, rec);
+        // the line's own note (-1;-1) and the row headings (#TTL) belong to the table, not to a trip: a table whose trips were all deleted keeps them
+        if (!haveTUR && !((f[1] ?? '').trim() === '-1' && (f[2] ?? '').trim() === '-1')) damaged('out-of-order', n, rec);
         if (/^[01]$/.test((f[4] ?? '').trim())) outdated('old-language-code', n);
         break;
       case '#TTL':
+        break;
       case '#TTC':
         if (!haveTUR) damaged('out-of-order', n, rec);
         break;
