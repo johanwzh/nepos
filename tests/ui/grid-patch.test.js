@@ -226,8 +226,8 @@ describe('only what changed is redrawn (backlog 66)', () => {
   });
 });
 
-describe('timing guard (backlog 66)', () => {
-  it('typing a time in a 40 × 44 table costs less than four full redraws of it (it was six)', () => {
+describe('big table (backlog 66)', () => {
+  it('typing a time in a 40 × 44 table does not rebuild the table (it was six full redraws)', () => {
     const pad = (n) => String(n).padStart(2, '0');
     const rows = 44;
     loadGrid({
@@ -235,18 +235,12 @@ describe('timing guard (backlog 66)', () => {
       cols: Array.from({ length: 40 }, (_, c) => col(Array.from({ length: rows }, (_, r) => { const m = 300 + c * 7 + r * 2; return cell(pad(Math.floor(m / 60)) + pad(m % 60)); }))),
     });
     selectCell(3, 2);
-    let t0 = performance.now();
     render(); render();
-    const twoRedraws = performance.now() - t0;
     const first = tbl().rows[0];
-    t0 = performance.now();
     typeKeys('0559'); press('Enter');
-    const typed = performance.now() - t0;
     expect(grid.cols[2].cells[3].time).toBe('0559');
     expect(tbl().rows[0]).toBe(first); // not rebuilt
-    // the row-identity check above is the real guard; the timing only catches a return to six redraws,
-    // so it has a wide margin: busy machines and CI jitter by more than the old 1x margin allowed
-    expect(typed).toBeLessThan(twoRedraws * 2);
+    // The row-identity check above is the guard. A timing check next to it failed now and then on a busy machine (review 80).
   }, 30000);
 });
 

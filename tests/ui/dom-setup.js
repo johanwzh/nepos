@@ -17,8 +17,12 @@ export function loadAppMarkup() {
   /** @type {any} */ (globalThis).fetch = async () => { throw new Error('Network access is disabled in tests'); };
 }
 
-/** Let pending promise callbacks (file writes) finish. */
-export const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+/**
+ * Let pending promise callbacks (file writes) finish. A setImmediate, not a setTimeout(0): a timer takes about 15 ms each on this machine and the
+ * tests wait for many (review 80: the nine slowest UI files went from 130 to 36 seconds). A test that waits for a real timer in the app uses
+ * its own flush with setTimeout (import-line.test.js).
+ */
+export const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 /** Make a new item from the Lists tab: its "+ New" button, then the kind in the menu. @param {string} kind */
 export function newVia(kind) {

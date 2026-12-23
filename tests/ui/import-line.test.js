@@ -7,7 +7,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { loadAppMarkup, flush } from './dom-setup.js';
+import { loadAppMarkup } from './dom-setup.js';
 import { app } from '../../src/ui/state.js';
 import { initShell, setPage, refreshAll } from '../../src/ui/shell.js';
 import { initProjectUi, openFs } from '../../src/ui/project-ui.js';
@@ -36,6 +36,8 @@ const body = () => /** @type {HTMLElement} */ (document.getElementById('import-b
 const q = (/** @type {string} */ sel) => /** @type {HTMLElement} */ (body().querySelector(sel));
 const all = (/** @type {string} */ sel, root = body()) => /** @type {HTMLElement[]} */ ([...root.querySelectorAll(sel)]);
 const text = (/** @type {string} */ sel) => q(sel)?.textContent ?? '';
+// A real timer, not dom-setup's setImmediate: the import board lights a hit with a setTimeout of its own (import-board.js)
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const settle = async () => { for (let i = 0; i < 6; i++) await flush(); };
 const fire = (/** @type {Element} */ el, /** @type {string} */ type) => el.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
 /** Every quay is known to Nepos's stop data, named "Holdeplass <number>". */

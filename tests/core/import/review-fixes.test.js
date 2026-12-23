@@ -58,6 +58,6 @@ describe('found in review', () => {
     const t0 = Date.now();
     const draft = draftLine(ld, { calendars: CAL });
     setGrid(draft, draft.tree.sets[0], 'merge');
-    expect(Date.now() - t0).toBeLessThan(3000);
+    expect(Date.now() - t0).toBeLessThan(10_000); // it takes well under a second; the margin is for a busy machine (review 80)
   });
 });

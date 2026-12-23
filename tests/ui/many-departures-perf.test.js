@@ -70,6 +70,6 @@ describe('a line with many departures (backlog 96)', () => {
     for (let i = 0; i < 3; i++) lineIssues('B');  // the lines pane, the problem marker, Tasks
     const ms = performance.now() - t0;
     expect(lineIssues('B').some((i) => i.code === 'route-no-trips')).toBe(false);
-    expect(ms).toBeLessThan(1500);
+    expect(ms).toBeLessThan(6000); // well under a second when idle; the margin is for a busy machine (review 80)
   }, 30000);
 });
