@@ -675,6 +675,7 @@ function updateStopMarks() {
 /** Select a row, keeping the column (the speed profile's dots and legs). @param {number} ri */
 export function selectRow(ri) {
   if (!grid.active || !grid.stops[ri]) return;
+  commitPending(); // a half-typed time lands in its own cell, not in the row selected now (review 8)
   inDC = false; inStopEdit = false; inLB = false;
   ancR = ri; endR = ri; endC = ancC;
   render();
@@ -1234,7 +1235,8 @@ function smallButton(label, cls, title, fn) {
   s.className = cls;
   s.textContent = label;
   s.title = title;
-  s.addEventListener('mousedown', (e) => { e.preventDefault(); fn(); });
+  // a half-typed time, day code or trip number lands where it was typed first: the button may move or remove that cell (review 8)
+  s.addEventListener('mousedown', (e) => { e.preventDefault(); commitPending(); fn(); });
   return s;
 }
 
@@ -2873,6 +2875,8 @@ export function initGrid() {
     if (grid.readOnly || !grid.cols[ci]) return;
     openDayCodeHelper({ code: grid.cols[ci].dayCode, x: e.clientX, y: e.clientY, onApply: (code) => { grid.cols[ci].dayCode = code; render(); } });
   });
+  // Whatever the menu does, a half-typed time or day code is settled first (review 8): the menu sorts, deletes or moves cells
+  $('grid-ctx').addEventListener('click', () => commitPending(), true);
   for (const [id, by] of /** @type {[string, 'time' | 'daycode'][]} */ ([['gc-sort-time', 'time'], ['gc-sort-dc', 'daycode']])) {
     $(id).addEventListener('click', () => {
       hideCtx();
