@@ -1226,7 +1226,12 @@ details.n2-group > div.n2-issue { margin-left: 22px; opacity: .9; }
 .fv-chip.fr-orange { border-color: orange; background: color-mix(in srgb, orange 14%, transparent); }
 .fv-matrix { margin: 8px 0 12px; overflow: auto; }
 .fv-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.fv-fill { width: 70px; }
+/* The fill field and its button had no colours of their own: light text on white in the dark theme (user 2026-12-24, point 5) */
+.fv-fill { width: 70px; height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-raised); color: var(--text); font: inherit; font-size: 13px; }
+.fv-fill:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.fv-fill.fm-bad { background: color-mix(in srgb, var(--g-dec-c, #c0392b) 14%, var(--bg-raised)); }
+.fv-fill-btn { height: 28px; padding: 0 12px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-raised); color: var(--text); cursor: pointer; font: inherit; font-size: 13px; }
+.fv-fill-btn:hover { background: var(--bg-page); }
 /* The page frame is the calendars editor's (editor left, navigator right); its rules are scoped to #calendars-body, so the same here */
 #fares-body .ce-switch { border-right: none; border-left: 1px solid var(--border-lt); order: 2; }
 #fares-body .ce-add { border: 1px dashed var(--border); border-radius: 999px; background: transparent; color: var(--text-m); padding: 4px 12px; cursor: pointer; }

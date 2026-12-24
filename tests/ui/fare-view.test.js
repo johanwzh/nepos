@@ -188,6 +188,60 @@ describe('prices typed here and not applied yet count as unsaved (review 14)', (
   });
 });
 
+describe('Discard stays on between the tables (point 5, user 24 December 2026)', () => {
+  const discard = () => /** @type {HTMLButtonElement} */ (qa('.fv-discard')[0]);
+  /** The product on table A (q1 q2 q3) and a second table B with stops of its own (q7 q8 q9), A shown. */
+  const twoTables = () => {
+    app.dirty = false;
+    const p = newProduct('Enkel', cats); give(p); toggleFareView();
+    const rs = app.routeState, first = rs.tableSets.find((/** @type {any} */ s) => s.id === rs.activeSet), per = rs.periods.find((/** @type {any} */ x) => x.setId === first.id);
+    rs.tableSets.push({ id: 99, name: 'Tilbake', uid: 'u2', fareIds: [p.id] });
+    rs.periods.push({ ...per, id: 'p99', setId: 99 });
+    rs.grids['p99:99'] = { ...structuredClone(rs.grids[`${per.id}:${first.id}`] ?? {}), stops: ['q7', 'q8', 'q9'].map((id, i) => stop('XYZ'[i], id)), cols: [col(['0700', '0710', '0720'])] };
+    // switching the table loads that table's grid, as the editor does
+    const showA = () => { rs.activeSet = first.id; rs.activePer = per.id; load(['q1', 'q2', 'q3']); };
+    const showB = () => { rs.activeSet = 99; rs.activePer = 'p99'; load(['q7', 'q8', 'q9']); };
+    return { p, showA, showB };
+  };
+  it('after a flip to the other table and back, Discard is on for the table with unapplied prices, and takes back that table\'s prices only', () => {
+    const { p, showA, showB } = twoTables();
+    typeIn(/** @type {HTMLInputElement} */ (qa('.fm-in')[0]), '15');
+    showB();
+    expect(discard().disabled).toBe(true); // table B has nothing unapplied
+    typeIn(/** @type {HTMLInputElement} */ (qa('.fm-in')[0]), '30');
+    expect(discard().disabled).toBe(false);
+    showA();
+    expect(discard().disabled).toBe(false); // the 15 is still not applied
+    expect(Object.values(currentProduct(p.id)?.prices ?? {}).sort()).toEqual([15, 30]);
+    discard().click();
+    expect(Object.values(currentProduct(p.id)?.prices ?? {})).toEqual([30]); // A's price is back, B's stays
+    expect(discard().disabled).toBe(true);
+    showB();
+    expect(discard().disabled).toBe(false);
+    discard().click();
+    expect(Object.values(currentProduct(p.id)?.prices ?? {})).toEqual([]);
+    expect(unsavedTotal()).toBe(0); // nothing is left of the edit
+  });
+  it('after Apply the table has nothing unapplied: Discard is off, and a flip does not turn it on', async () => {
+    const { showA, showB } = twoTables();
+    typeIn(/** @type {HTMLInputElement} */ (qa('.fm-in')[0]), '15');
+    qa('.fv-apply')[0].click(); await flush(); await flush();
+    expect(discard().disabled).toBe(true);
+    showB(); showA();
+    expect(discard().disabled).toBe(true);
+  });
+  it('a price that was applied earlier comes back when an unapplied change to it is discarded', async () => {
+    const { p, showA, showB } = twoTables();
+    typeIn(/** @type {HTMLInputElement} */ (qa('.fm-in')[0]), '15');
+    qa('.fv-apply')[0].click(); await flush(); await flush();
+    typeIn(/** @type {HTMLInputElement} */ (qa('.fm-in')[0]), '99'); // a new price over the applied one
+    showB(); showA();
+    expect(discard().disabled).toBe(false);
+    discard().click();
+    expect(Object.values(currentProduct(p.id)?.prices ?? {})).toEqual([15]);
+  });
+});
+
 describe('the Kr column', () => {
   it('shows the price from the first stop to each row (the first row 0), only with a product applied', () => {
     expect(document.querySelector('#tbl .cw-kr')).toBeNull();

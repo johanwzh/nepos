@@ -13,7 +13,7 @@ import { isRouteReadOnly } from './route-editor.js';
 import { mareyOn, toggleMarey } from './marey-view.js';
 import { renderMatrix, fillEmpty, parsePrice } from './fare-matrix.js';
 import { currentFares, currentProduct, setProductDraft, saveFaresNow, stopPlaceOf } from './fare-drafts.js';
-import { matrixStops, squareMate, matrixStatus, signature, requiredCells, setPrice } from '../core/fares.js';
+import { matrixStops, squareMate, matrixStatus, signature, requiredCells, setPrice, pairKey } from '../core/fares.js';
 import { quayInfo } from './quays.js';
 
 /** @typedef {import('../core/fares.js').FareProduct} FareProduct */
@@ -54,6 +54,45 @@ export function discardFareViewEdits() {
   state.edits = null;
   if (state.on) draw();
 }
+
+/** The price pairs of a table's matrix, both ways (typing a price may set the way back too). @param {NonNullable<ReturnType<typeof matrixFor>>} m */
+const cellKeys = (m) => requiredCells(m.stops, m.mateStops).flatMap((c) => [pairKey(c.from, c.to), pairKey(c.to, c.from)]);
+
+/** The product as last saved (without the drafts), or null for one that was never saved. @param {string} id */
+const savedProduct = (id) => app.fares.products.find((p) => p.id === id) ?? null;
+
+/**
+ * Whether this table's prices (or its mirror choice) differ from what was last applied and saved: typed here and kept as an unsaved edit of the
+ * product when the table was left. It keeps Discard on between the tables (point 5, user 2026-12-24).
+ * @param {string} productId @param {NonNullable<ReturnType<typeof matrixFor>>} m
+ */
+function unappliedHere(productId, m) {
+  const now = currentProduct(productId), saved = savedProduct(productId);
+  if (!now) return false;
+  if (cellKeys(m).some((k) => now.prices[k] !== saved?.prices[k])) return true;
+  return (now.mirror[m.code] ?? true) !== (saved?.mirror[m.code] ?? true);
+}
+
+/**
+ * Take back this table's unapplied prices and mirror choice, and only those: the other tables' stay as edits of the product. With nothing
+ * left to apply the product's draft goes too. @param {string} productId @param {NonNullable<ReturnType<typeof matrixFor>>} m
+ */
+function discardHere(productId, m) {
+  state.edits = null;
+  const now = currentProduct(productId), saved = savedProduct(productId);
+  if (now) {
+    const prices = { ...now.prices };
+    for (const k of cellKeys(m)) { if (saved && saved.prices[k] != null) prices[k] = saved.prices[k]; else delete prices[k]; }
+    const mirror = { ...now.mirror };
+    if (saved && m.code in saved.mirror) mirror[m.code] = saved.mirror[m.code]; else delete mirror[m.code];
+    const next = { ...now, prices, mirror };
+    if (saved && canon(next) === canon(saved)) app.fareDrafts.delete(`p:${productId}`); // nothing left to apply
+    else setProductDraft(next); // another table's prices, or an edit made on the Fares page, stay
+  }
+  draw();
+}
+/** A value as text with its keys in order, to compare two products. @param {unknown} v */
+const canon = (v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([p], [q]) => (p < q ? -1 : 1))) : x));
 
 /** Hold the edited product, and where it belongs. @param {FareProduct} n @param {string} key */
 function hold(n, key) {
@@ -241,8 +280,8 @@ function draw() {
   const apply = /** @type {HTMLButtonElement} */ (el('button', 'fv-apply ef-save-btn dirty', t('fareApply')));
   apply.addEventListener('click', () => { void applyEdits(chipId, m); });
   const discard = /** @type {HTMLButtonElement} */ (el('button', 'fv-discard ef-discard', t('fareDiscard')));
-  discard.disabled = !state.edits;
-  discard.addEventListener('click', () => { state.edits = null; draw(); });
+  discard.disabled = !state.edits && !unappliedHere(chipId, m);
+  discard.addEventListener('click', () => discardHere(chipId, m));
   tools.append(el('span', 'ef-spacer'), discard, apply);
   host.appendChild(tools);
 }
