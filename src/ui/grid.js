@@ -197,6 +197,7 @@ export function clearGrid() {
   hideCtx();
   closeFnEditor();
   updateFnPreview(null);
+  reportTripFacts(); // no grid, no facts: the status bar must not keep the old line's stops and minutes
 }
 
 // ─── Helpers ────────────────────────────────────────────────────────────────

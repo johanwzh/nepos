@@ -32,6 +32,7 @@ const { beforeLeave } = await import('../../src/ui/shell.js');
 const { initGrid } = await import('../../src/ui/grid.js');
 const { initFootnoteEditor } = await import('../../src/ui/footnote-editor.js');
 const { initRouteEditor, selectRoute } = await import('../../src/ui/route-editor.js');
+const { addTableSet } = await import('../../src/ui/route-state.js');
 const { initPowerTools, activeTool, setTool } = await import('../../src/ui/power-tools.js');
 const { initViewSwitch } = await import('../../src/ui/view-switch.js');
 const { initTableSetTabs } = await import('../../src/ui/table-set-tabs.js');
@@ -996,5 +997,74 @@ describe('closing or replacing the project with Routing open (click test 117, ba
     window.confirm = vi.fn(() => false);
     expect(await beforeLeave('export')).toBe(true);
     expect(window.confirm).not.toHaveBeenCalled();
+  });
+});
+
+describe('Routing opened and closed again handles each click once (backlog 153, after the click tests of 36d0b48)', () => {
+  /** The view opened and closed three times: its click listener is on the lasting #route-view element, so it must not pile up. */
+  const reopened = async () => {
+    for (let i = 0; i < 3; i++) { await open(); setTool(''); await settle(); }
+    await open();
+  };
+  /** The links file refuses to be written while `state.failing` is true; `writes` counts the files that were written. */
+  const countWrites = () => {
+    const state = { failing: false, writes: 0 };
+    const write = fs.writeBytes;
+    fs.writeBytes = async (/** @type {string} */ p, /** @type {Uint8Array} */ b) => {
+      if (p.includes('data/links/')) { if (state.failing) throw new Error('disk full'); state.writes++; }
+      return write(p, b);
+    };
+    return state;
+  };
+  const click = async (/** @type {string} */ sel) => { /** @type {HTMLButtonElement} */ (btn(sel)).click(); await settle(); };
+
+  it('Route and Keep each act once', async () => {
+    await reopened();
+    thumbs()[0].click(); await settle();
+    await click('.rv-route');
+    expect(session.route).toHaveBeenCalledTimes(1);
+    const w = countWrites();
+    await click('.rv-accept');
+    expect(session.accept).toHaveBeenCalledTimes(1);
+    expect(w.writes).toBe(1);
+  });
+  it('Reject acts once', async () => {
+    await reopened();
+    thumbs()[0].click(); await settle();
+    await click('.rv-route');
+    await click('.rv-reject');
+    expect(session.discard).toHaveBeenCalledTimes(1);
+  });
+  it('Save again writes once', async () => {
+    const w = countWrites();
+    await reopened();
+    thumbs()[0].click(); await settle();
+    await click('.rv-route');
+    w.failing = true;
+    await click('.rv-accept');
+    expect(q('.rv-unsaved')).not.toBeNull();
+    w.failing = false; w.writes = 0;
+    await click('.rv-resave');
+    expect(w.writes).toBe(1);
+  });
+  it('Remove unused asks once and removes once', async () => {
+    await reopened();
+    window.confirm = vi.fn(() => true);
+    await click('.rv-unused');
+    expect(window.confirm).toHaveBeenCalledTimes(1);
+    expect(session.removeUnused).toHaveBeenCalledTimes(1);
+  });
+  it('a table set button switches once and asks at most once', async () => {
+    addTableSet(app.routeState, 'Retur', { reversed: false }); // a second table set on the open line
+    await reopened();
+    expect(rv().querySelectorAll('.rv-set').length).toBe(2);
+    thumbs()[0].click(); await settle();
+    await click('.rv-route'); // a proposal waits: leaving the table set asks
+    const made = sessionsMade;
+    window.confirm = vi.fn(() => true);
+    /** @type {HTMLButtonElement} */ (rv().querySelector('.rv-set:not(.on)')).click(); await settle(); // the other table set
+    expect(window.confirm).toHaveBeenCalledTimes(1);
+    expect(session.close).toHaveBeenCalled();
+    expect(sessionsMade).toBe(made + 1);
   });
 });

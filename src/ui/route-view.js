@@ -616,31 +616,35 @@ function build() {
     + `<div class="rv-body"><div class="rv-left"><div class="rv-info"></div><div class="rv-stops"></div>${legend}</div><div class="rv-mapwrap"><div id="rv-map"></div><div class="rv-go"></div>`
     + `<div class="rv-attr">${esc(t('rtAttribution'))}</div></div></div>`
     + '<div class="rv-strip"></div>';
-  root.addEventListener('click', (e) => {
-    const el = /** @type {HTMLElement} */ (e.target);
-    const id = selPattern;
-    if (el.closest('.rv-around') && !el.closest('a')) {
-      // fit the map to what blocks the road (my call, design §10)
-      const [lon, lat] = String(/** @type {HTMLElement} */ (el.closest('.rv-around')).dataset.at).split(',').map(Number);
-      view?.fit([[lon, lat], [lon, lat]], { padding: 80, maxZoom: 16 });
-    }
-    // While it routes or saves, the selection stays (final review 3: no switch from under a write, no hidden proposal)
-    else if (busy && el.closest('.rv-set, .rv-thumb, .rv-gap, .rv-check li, .rv-go, .rv-unused')) return;
-    else if (el.closest('.rv-manual')) { app.settings.autoRoute = false; runAction(persistSettings); render(); }
-    else if (el.closest('.rv-unused')) {
-      if (confirm(t('rvRemoveUnusedQ', unused()))) enqueue(async (s) => write(s, s.removeUnused()));
-    }
-    else if (el.closest('.rv-resave')) enqueue(async (s) => write(s, s.file()));
-    else if (el.closest('.rv-set')) selectSet(Number(/** @type {HTMLElement} */ (el.closest('.rv-set')).dataset.set));
-    else if (el.closest('.rv-thumb')) selectPattern(/** @type {HTMLElement} */ (el.closest('.rv-thumb')).dataset.id ?? null);
-    else if (el.closest('.rv-gap[data-key]')) selectLeg(/** @type {HTMLElement} */ (el.closest('.rv-gap')).dataset.key ?? null);
-    else if (el.closest('.rv-check li[data-key]')) selectLeg(/** @type {HTMLElement} */ (el.closest('li')).dataset.key || null);
-    else if (busy || !id) return;
-    else if (el.closest('.rv-route')) { const leg = selLeg ?? undefined; enqueue((s) => s.route(id, leg)); }
-    else if (el.closest('.rv-accept')) enqueue(async (s) => write(s, await s.accept(id)));
-    // Reject: the proposal goes, nothing is written, the saved route stays as it was (user 2026-12-21)
-    else if (el.closest('.rv-reject')) { session?.discard(id); render(); }
-  });
+  // one named handler: #route-view lasts, so a new function at each opening would pile up (adding the same function again does nothing)
+  root.addEventListener('click', onRootClick);
+}
+
+/** @param {MouseEvent} e */
+function onRootClick(e) {
+  const el = /** @type {HTMLElement} */ (e.target);
+  const id = selPattern;
+  if (el.closest('.rv-around') && !el.closest('a')) {
+    // fit the map to what blocks the road (my call, design §10)
+    const [lon, lat] = String(/** @type {HTMLElement} */ (el.closest('.rv-around')).dataset.at).split(',').map(Number);
+    view?.fit([[lon, lat], [lon, lat]], { padding: 80, maxZoom: 16 });
+  }
+  // While it routes or saves, the selection stays (final review 3: no switch from under a write, no hidden proposal)
+  else if (busy && el.closest('.rv-set, .rv-thumb, .rv-gap, .rv-check li, .rv-go, .rv-unused')) return;
+  else if (el.closest('.rv-manual')) { app.settings.autoRoute = false; runAction(persistSettings); render(); }
+  else if (el.closest('.rv-unused')) {
+    if (confirm(t('rvRemoveUnusedQ', unused()))) enqueue(async (s) => write(s, s.removeUnused()));
+  }
+  else if (el.closest('.rv-resave')) enqueue(async (s) => write(s, s.file()));
+  else if (el.closest('.rv-set')) selectSet(Number(/** @type {HTMLElement} */ (el.closest('.rv-set')).dataset.set));
+  else if (el.closest('.rv-thumb')) selectPattern(/** @type {HTMLElement} */ (el.closest('.rv-thumb')).dataset.id ?? null);
+  else if (el.closest('.rv-gap[data-key]')) selectLeg(/** @type {HTMLElement} */ (el.closest('.rv-gap')).dataset.key ?? null);
+  else if (el.closest('.rv-check li[data-key]')) selectLeg(/** @type {HTMLElement} */ (el.closest('li')).dataset.key || null);
+  else if (busy || !id) return;
+  else if (el.closest('.rv-route')) { const leg = selLeg ?? undefined; enqueue((s) => s.route(id, leg)); }
+  else if (el.closest('.rv-accept')) enqueue(async (s) => write(s, await s.accept(id)));
+  // Reject: the proposal goes, nothing is written, the saved route stays as it was (user 2026-12-21)
+  else if (el.closest('.rv-reject')) { session?.discard(id); render(); }
 }
 
 let starts = 0;

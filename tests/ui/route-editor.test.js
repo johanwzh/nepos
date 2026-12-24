@@ -4,12 +4,12 @@ import { loadAppMarkup, flush } from './dom-setup.js';
 import { app } from '../../src/ui/state.js';
 import { initShell, refreshAll } from '../../src/ui/shell.js';
 import { initNavigator } from '../../src/ui/navigator.js';
-import { initProjectUi, openFs } from '../../src/ui/project-ui.js';
+import { initProjectUi, openFs, closeProject } from '../../src/ui/project-ui.js';
 import { initGrid, grid, setStopOnRow } from '../../src/ui/grid.js';
 import { initFootnoteEditor } from '../../src/ui/footnote-editor.js';
 import { readFileSync } from 'node:fs';
 import { initNetworkEditor } from '../../src/ui/network-editor.js';
-import { initRouteEditor, selectRoute, newRoute } from '../../src/ui/route-editor.js';
+import { initRouteEditor, selectRoute, newRoute, closeRoute } from '../../src/ui/route-editor.js';
 import { createMemoryFs, readText } from '../../src/project/fs.js';
 import { createProject } from '../../src/project/create.js';
 import { writeRoute, readRoute } from '../../src/project/routes.js';
@@ -357,6 +357,24 @@ describe('the status strip (2.8): context → info', () => {
     expect(info()).toBe('');
     press('ArrowRight'); // back to a time
     expect(info()).not.toBe('');
+  });
+});
+
+describe('the status bar with no line open (backlog 153, click test of 36d0b48)', () => {
+  const info = () => document.getElementById('sb-info')?.textContent;
+  it('says nothing about a line after Close project (it showed the old line\'s stops and minutes)', async () => {
+    await selectRoute('20');
+    expect(info()).toMatch(/stopp/);
+    await closeProject();
+    expect(app.meta).toBeNull();
+    expect(info()).toBe('');
+    expect(document.getElementById('sb-save')?.textContent).toBe('');
+  });
+  it('also when the open line is closed on its own', async () => {
+    await selectRoute('20');
+    expect(info()).toMatch(/stopp/);
+    closeRoute();
+    expect(info()).toBe('');
   });
 });
 
