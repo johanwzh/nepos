@@ -55,7 +55,7 @@ function lineItems() {
       search: [r.label, r.publicCode, r.name, r.brand].filter(Boolean).join(' '),
       iconSvg: modeIconSvg(r.mode, r.submode),
       unsaved: r.unsaved, errors, warnings, notExported: !r.exported, active: app.activeRoute === r.code && app.editorKind === 'line',
-      title: [r.name || r.label, r.publicCode, r.unsaved ? t('unsavedTip') : '', r.damaged ? t('statusDamaged') : '',
+      title: [r.name || r.label, r.publicCode, r.sharesIdsWith.length ? `${r.code}.txt · ${t('ltSharedIds', r.sharesIdsWith.map((c) => `${c}.txt`).join(', '))}` : '', r.unsaved ? t('unsavedTip') : '', r.damaged ? t('statusDamaged') : '',
         problems && !r.damaged ? t('checkSummary', r.errors, r.warnings) : ''].filter(Boolean).join(' · '),
     };
   });

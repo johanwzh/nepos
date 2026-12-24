@@ -6,6 +6,7 @@ import { vehicleFitsLine, normalizeVehicle, isTrainNow } from './vehicles.js';
 import { findRole, aliasIssues, orgRole } from './orgs.js';
 import { ROUTE_CODE_PATTERN } from './route-names.js';
 import { journeyStops, tripVariants, callAt, interchangeTargets } from './netex/journeys.js';
+import { UUID_PATTERN } from './ern/serialize.js';
 import { calendarDays, unionDays, tripDays, cancelledDays } from './calendars.js';
 import { isAllowedDayCode } from './day-codes.js';
 import { TRANSMODEL_MODES, ANTU_MODES, ANTU_SUBMODES } from './modes.js';
@@ -62,7 +63,7 @@ const list = (names) => names.slice(0, 3).join(', ') + (names.length > 3 ? ` (+$
 const minutes = (cell) => (cell.dayOffset || 0) * 1440 + Number(cell.time.slice(0, 2)) * 60 + Number(cell.time.slice(2, 4));
 
 /**
- * @param {{ routes: { code: string, rs: any | null, status: string, problem?: string }[],
+ * @param {{ routes: { code: string, rs: any | null, status: string, problem?: string, savedAt?: number | null }[],
  *           orgs: import('./orgs.js').Company[], register: import('./orgs.js').Company[] | null,
  *           orgMode: 'codespace' | 'nog', codespace: string, orgsProblem: '' | 'unreadable',
  *           brandings: { id: string }[], brandingsProblem?: '' | 'unreadable',
@@ -71,6 +72,7 @@ const minutes = (cell) => (cell.dayOffset || 0) * 1440 + Number(cell.time.slice(
  *           vehicles?: { name: string, transportMode?: string }[], links?: Map<string, import('../project/links-store.js').LineLinks>,
  *           hubLines?: () => { code: string, rs: any }[], groups?: { code: string }[],
  *           fares?: import('./fares.js').Fares | null, faresProblem?: '' | 'unreadable', stopPlaceOf?: (s: { stopId: string, name: string }) => string }} input
+ *   routes[].savedAt: when the line file was last saved (milliseconds), for the message about two files with the same IDs;
  *   vehicles: the project's (a trip's vehicle must run the line's mode); links: each line's routed links (2.6);
  *   hubLines: the exported lines a Knutepunkt's feeders come from (default: `routes`)
  * @returns {CheckIssue[]} errors first, then warnings
@@ -112,7 +114,14 @@ export function checkForExport({ routes, orgs, register, orgMode, codespace, org
       if (first == null) idOwner.set(id, code);
       else if (first !== code) shared.set(first, (shared.get(first) ?? 0) + 1);
     }
-    for (const [other, n] of shared) add('error', 'duplicate-trip-ids', { route: code, detail: `${other}|${n}` });
+    // the files are named in the message, with when each was last saved, and the one whose name Nepos did not make (its own are UUIDs) as probably the copy (point 14)
+    for (const [other] of shared) {
+      const first = routes.find((r) => r.code === other);
+      const files = [first, { code, savedAt: routes.find((r) => r.code === code)?.savedAt }].map((r) => ({ name: r?.code ?? '', savedAt: r?.savedAt ?? null, copy: false }));
+      const own = files.map((x) => UUID_PATTERN.test(x.name));
+      if (own[0] !== own[1]) files[own[0] ? 1 : 0].copy = true;
+      add('error', 'duplicate-trip-ids', { route: code, detail: JSON.stringify({ label: first?.rs?.publicCode || first?.rs?.privateCode || first?.rs?.routeName || other, files }) });
+    }
     const ex = expandRoute(rs); // once per line: the links and vehicle limits read the same expansion (backlog 96)
     const { trips: routeTrips, running } = checkRoute(code, ex, { orgs: register ?? orgs, copy: orgMode === 'codespace' ? orgs : null, brandings, calendars, quayInfo, add, localIds, usedOrgIds, speedLimits, modesUsed });
     if (!routeTrips) add('warning', 'route-no-trips', { route: code });

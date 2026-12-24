@@ -6,12 +6,14 @@ import { lineIssues } from './line-info.js';
 import { isUnsaved } from './drafts.js';
 import { findRole, orgRole } from '../core/orgs.js';
 import { normalizeRanges } from '../core/calendars.js';
+import { uidsOf, filesSharingIds } from '../core/shared-ids.js';
 
 /**
  * @typedef {{ code: string, name: string, publicCode: string, privateCode: string, label: string, mode: string, submode: string,
  *   brandingId: string, brand: string, authority: string, operator: string, authorityId: string, operatorId: string, orgIds: string[], calendarIds: string[], network: import('../core/networks.js').Network | null,
  *   firstDay: string, lastDay: string, expired: boolean, exported: boolean, isPublic: boolean,
- *   unsaved: boolean, damaged: boolean, errors: number, warnings: number }} LineRow
+ *   unsaved: boolean, damaged: boolean, errors: number, warnings: number, sharesIdsWith: string[] }} LineRow
+ * sharesIdsWith: the other line files that carry some of the same trip or table-set IDs (a copied file); Lists shows the file name then
  * @typedef {{ col: string, dir: 1 | -1 }} LineSort
  */
 
@@ -46,9 +48,22 @@ function liveSummary(code, rs) {
   };
 }
 
+/** @type {Map<string, { text: string, uids: string[] }>} a line file's IDs, kept while its text is the same */
+const uidCache = new Map();
+
+/** The line files that share IDs with others, by code (point 14). @returns {Map<string, string[]>} */
+function filesWithSharedIds() {
+  return filesSharingIds(app.routes.map((r) => {
+    let c = uidCache.get(r.code);
+    if (!c || c.text !== r.text) { c = { text: r.text, uids: uidsOf(r.text) }; uidCache.set(r.code, c); }
+    return { code: r.code, uids: c.uids };
+  }));
+}
+
 /** @returns {LineRow[]} */
 export function lineRows() {
   const now = today();
+  const sharing = filesWithSharedIds();
   return app.routes.map((r) => {
     const live = r.code === app.activeRoute && app.routeState ? app.routeState : app.drafts.get(r.code);
     const s = live ? liveSummary(r.code, live) : routeSummary(r.text);
@@ -72,7 +87,7 @@ export function lineRows() {
       mode: s.mode, submode: s.submode, brandingId: s.brandingId, brand,
       authority: authId ? orgName(authId) : '', operator: operId ? orgName(operId) : '', authorityId: authId, operatorId: operId, orgIds: s.orgIds, calendarIds: s.calendarIds, network: s.network ?? null,
       firstDay, lastDay, expired: !!lastDay && lastDay < now, exported: s.exported, isPublic: s.isPublic,
-      unsaved: isUnsaved(r.code), damaged: r.status === 'damaged', errors, warnings: issues.length - errors,
+      unsaved: isUnsaved(r.code), damaged: r.status === 'damaged', errors, warnings: issues.length - errors, sharesIdsWith: sharing.get(r.code) ?? [],
     };
   });
 }

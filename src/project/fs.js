@@ -9,7 +9,9 @@
  *   list(dirPath: string): Promise<{ name: string, kind: 'file' | 'directory' }[]>,
  *   mkdir(dirPath: string): Promise<void>,
  *   remove(path: string): Promise<void>,
+ *   modified(path: string): Promise<number | null>,
  * }} ProjectFs
+ * modified: when the file was last saved (milliseconds since 1970), null for a missing file
  */
 
 const utf8Encoder = new TextEncoder();
@@ -63,6 +65,8 @@ export function createMemoryFs(files = {}) {
   const store = new Map();
   /** @type {Set<string>} */
   const dirs = new Set(['']);
+  /** @type {Map<string, number>} when each file was last written */
+  const saved = new Map();
   /** @param {string} dirPath */
   const addDir = (dirPath) => {
     const p = parts(dirPath);
@@ -73,6 +77,7 @@ export function createMemoryFs(files = {}) {
 
   for (const [path, content] of Object.entries(files)) {
     store.set(path, typeof content === 'string' ? utf8Encoder.encode(content) : new Uint8Array(content));
+    saved.set(path, Date.now());
     addParentDirs(path);
   }
 
@@ -89,7 +94,13 @@ export function createMemoryFs(files = {}) {
     async writeBytes(path, bytes) {
       const key = parts(path).join('/');
       store.set(key, new Uint8Array(bytes));
+      saved.set(key, Date.now());
       addParentDirs(key);
+    },
+    /** @param {string} path */
+    async modified(path) {
+      const key = parts(path).join('/');
+      return store.has(key) ? saved.get(key) ?? null : null;
     },
     /** @param {string} dirPath */
     async mkdir(dirPath) {
@@ -98,6 +109,7 @@ export function createMemoryFs(files = {}) {
     /** @param {string} path */
     async remove(path) {
       store.delete(parts(path).join('/'));
+      saved.delete(parts(path).join('/'));
     },
     /** @param {string} dirPath */
     async list(dirPath) {
@@ -182,6 +194,17 @@ export function createHandleFs(root, { retryDelayMs = 300 } = {}) {
         const dir = await dirHandle(p, false);
         const file = await (await dir.getFileHandle(name)).getFile();
         return new Uint8Array(await file.arrayBuffer());
+      } catch (e) {
+        if (isMissing(e)) return null;
+        throw e;
+      }
+    },
+    async modified(path) {
+      const p = parts(path);
+      const name = p.pop();
+      try {
+        const dir = await dirHandle(p, false);
+        return (await (await dir.getFileHandle(name)).getFile()).lastModified ?? null;
       } catch (e) {
         if (isMissing(e)) return null;
         throw e;

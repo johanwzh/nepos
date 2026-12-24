@@ -130,7 +130,8 @@ describe('21: two line files with the same trips (a copied file, a sync conflict
     const found = x.issues.filter((i) => i.code === 'duplicate-trip-ids');
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ level: 'error', route: '51' });
-    expect(found[0].detail).toBe('50|1');
+    // the detail names both files (point 14, user 2026-12-24: it was '50|1', the other line and a count)
+    expect(JSON.parse(found[0].detail)).toMatchObject({ label: '50', files: [{ name: '50' }, { name: '51' }] });
   });
   it('two different lines are fine (a line duplicated in the app gets new trip ids)', () => {
     const other = ern({ rows: [0, 1], cols: [{ t: ['0700', '0710'] }], code: '52' }).replaceAll(/5f0c2e1a-1111-4aaa-8bbb-00000000000(\d)/g, '5f0c2e1a-1111-4aaa-8ddd-00000000000$1');
@@ -147,7 +148,8 @@ describe('21: two line files with the same trips (a copied file, a sync conflict
     const { STRINGS } = await import('../../../src/i18n/strings.js');
     const { CHECK_CODES } = await import('../../../src/core/export-check.js');
     expect(CHECK_CODES).toContain('duplicate-trip-ids');
-    for (const lang of ['en', 'no']) expect(/** @type {any} */ (STRINGS)[lang]['chk:duplicate-trip-ids']('50|3')).toContain('50');
+    const detail = JSON.stringify({ label: 'BUS2', files: [{ name: '50', savedAt: null, copy: false }, { name: '51', savedAt: null, copy: true }] });
+    for (const lang of ['en', 'no']) expect(/** @type {any} */ (STRINGS)[lang]['chk:duplicate-trip-ids'](detail)).toContain('50.txt');
   });
 });
 

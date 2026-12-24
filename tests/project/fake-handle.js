@@ -11,18 +11,19 @@ export class FakeFile {
     this.kind = 'file';
     this.name = name;
     this.data = new Uint8Array();
+    this.lastModified = Date.now();
   }
 
   async getFile() {
     const data = this.data;
-    return { size: data.length, arrayBuffer: async () => data.slice().buffer };
+    return { size: data.length, lastModified: this.lastModified, arrayBuffer: async () => data.slice().buffer };
   }
 
   async createWritable() {
     let pending = new Uint8Array();
     return {
       write: async (/** @type {Uint8Array} */ bytes) => { pending = new Uint8Array(bytes); },
-      close: async () => { this.data = pending; },
+      close: async () => { this.data = pending; this.lastModified = Date.now(); },
     };
   }
 }

@@ -234,6 +234,36 @@ describe('Linjer on the shared list frame', () => {
   });
 });
 
+describe('two line files with the same IDs show their file names (point 14, user 2026-12-24)', () => {
+  const withIds = (/** @type {string} */ t) => t.replace('#TUR;0;D;0;0;0;0', '#TUR;0;D;0;0;0;0\r\n#UID;5f0c2e1a-1111-4aaa-8bbb-000000000001');
+  const own = '3f2a8c4e-1b2d-4c3e-9f10-aabbccddeeff';
+  const addCopies = () => {
+    app.routes = [...app.routes,
+      { code: own, text: withIds(route(own, '40', 'Hamar')), status: 'ok', issues: [] },
+      { code: 'Hamar - Copy', text: withIds(route('Hamar - Copy', '40', 'Hamar')), status: 'ok', issues: [] }];
+    refreshAll();
+  };
+  const fileTag = (/** @type {HTMLElement} */ r) => r.querySelector('.lt-file')?.textContent ?? '';
+  it('Lists shows the file name on both rows, and on no other row', () => {
+    addCopies();
+    setPage('lists');
+    const byName = rows().filter((r) => r.querySelector('.lv-c-name')?.textContent?.startsWith('Hamar'));
+    expect(byName.map(fileTag).sort()).toEqual([own + '.txt', 'Hamar - Copy.txt'].sort());
+    expect(rows().filter((r) => !r.querySelector('.lv-c-name')?.textContent?.startsWith('Hamar')).map(fileTag)).toEqual(['', '', '']);
+  });
+  it('the navigator tooltip gives the file name too', () => {
+    addCopies();
+    const items = [...document.querySelectorAll('.route-item[data-kind="line"]')].filter((i) => /** @type {HTMLElement} */ (i).title.startsWith('Hamar'));
+    expect(items).toHaveLength(2);
+    for (const i of items) expect(/** @type {HTMLElement} */ (i).title).toMatch(/\.txt/);
+    expect([...document.querySelectorAll('.route-item[data-kind="line"]')].filter((i) => /\.txt/.test(/** @type {HTMLElement} */ (i).title))).toHaveLength(2);
+  });
+  it('a line that does not share IDs has no file name tag', () => {
+    setPage('lists');
+    expect(rows().map(fileTag)).toEqual(['', '', '']);
+  });
+});
+
 describe('the Replace calendar window speaks the language of the project (review 54, E-19)', () => {
   it('English: heading and buttons in English, though the window was built before the language was known', () => {
     app.settings.lang = 'en';

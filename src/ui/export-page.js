@@ -10,7 +10,7 @@ import { checkForExport } from '../core/export-check.js';
 import { routedLinks } from '../core/features.js';
 import { buildDelivery } from '../core/netex/export.js';
 import { writeExport } from '../project/export.js';
-import { listRoutes, readRoute } from '../project/routes.js';
+import { listRoutes, readRoute, routeSavedAt } from '../project/routes.js';
 import { checkRouteFile } from '../core/integrity/check.js';
 import { quayInfo, refreshProjectQuays } from './quays.js';
 import { stopPlaceOf } from './fare-drafts.js';
@@ -65,12 +65,12 @@ async function runCheck() {
   $('val-results').textContent = t('checking');
 
   // The files as they are now: another program (or a colleague) may have changed them.
-  /** @type {{ code: string, text: string, status: string, issues: any[] }[]} */
+  /** @type {{ code: string, text: string, status: string, issues: any[], savedAt: number | null }[]} */
   const fresh = [];
   for (const code of await listRoutes(fs)) {
     const text = await readRoute(fs, code);
     if (text === null) continue;
-    fresh.push({ code, text, ...checkRouteFile(text) });
+    fresh.push({ code, text, savedAt: await routeSavedAt(fs, code), ...checkRouteFile(text) });
   }
   if (app.fs !== fs) return null;
   const changedOnDisk = fresh.filter((r) => app.routes.some((old) => old.code === r.code && old.text !== r.text)).map((r) => r.code);
@@ -82,6 +82,7 @@ async function runCheck() {
 
   const routes = fresh.map((r) => ({
     code: r.code,
+    savedAt: r.savedAt,
     status: r.status,
     problem: r.status === 'damaged' ? (({ code, line, detail }) => `${t(`issue:${code}`, detail ?? '')}${line ? ` (${t('lineNo', line)})` : ''}`)(/** @type {any} */ (r.issues.find((i) => i.severity === 'damaged') ?? {})) : '',
     rs: r.status === 'damaged' ? null : parseERN(r.text, { lang: /** @type {'no' | 'en'} */ (app.settings.lang) }),

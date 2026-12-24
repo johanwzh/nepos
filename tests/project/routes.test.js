@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createMemoryFs } from '../../src/project/fs.js';
-import { listRoutes, readRoute, writeRoute } from '../../src/project/routes.js';
+import { listRoutes, readRoute, writeRoute, routeSavedAt } from '../../src/project/routes.js';
 import { encodeWin1252, decodeWin1252 } from '../../src/core/ern/win1252.js';
 
 const now = new Date(2026, 9, 13, 12, 0, 0);
@@ -76,5 +76,17 @@ describe('writing a line with a letter in two parts (review 1)', () => {
     const fs = createMemoryFs();
     await writeRoute(fs, '9', '#LEV;T;TST\r\n#RUT;-1;1;A\u030Asen;;6;\r\n');
     expect(await readRoute(fs, '9')).toContain('\u00C5sen');
+  });
+});
+
+describe('when a line file was last saved (point 14)', () => {
+  it('is the time the folder gives, null for a missing file, and null when the folder cannot say', async () => {
+    const fs = createMemoryFs();
+    await writeRoute(fs, '9', '#LEV;T;TST\r\n#RUT;-1;1;A;;6;\r\n');
+    expect(Math.abs(/** @type {number} */ (await routeSavedAt(fs, '9')) - Date.now())).toBeLessThan(5000);
+    expect(await routeSavedAt(fs, 'nope')).toBe(null);
+    const old = /** @type {any} */ ({ ...fs, modified: undefined });
+    expect(await routeSavedAt(old, '9')).toBe(null);
+    expect(await routeSavedAt(/** @type {any} */ ({ modified: async () => { throw new Error('x'); } }), '9')).toBe(null);
   });
 });

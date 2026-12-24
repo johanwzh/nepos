@@ -26,6 +26,14 @@ export async function readRoute(fs, code) {
   return bytes === null ? null : decodeWin1252(bytes);
 }
 
+/**
+ * When a line file was last saved (milliseconds), null when it is missing or the folder does not say (the message about two files with the same IDs gives it).
+ * @param {import('./fs.js').ProjectFs} fs @param {string} code @returns {Promise<number | null>}
+ */
+export async function routeSavedAt(fs, code) {
+  try { return (await fs.modified?.(`${ROUTES_DIR}/${code}.txt`)) ?? null; } catch { return null; }
+}
+
 /** @param {Uint8Array} a @param {Uint8Array} b */
 function sameBytes(a, b) {
   if (a.length !== b.length) return false;

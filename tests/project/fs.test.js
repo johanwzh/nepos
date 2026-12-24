@@ -13,6 +13,16 @@ for (const [label, make] of Object.entries(implementations)) {
       expect(await make().readBytes('data/nope.txt')).toBe(null);
     });
 
+    it('says when a file was last saved (milliseconds), and null for a missing file (point 14: which of two line files is the newer)', async () => {
+      const fs = make();
+      expect(await fs.modified('data/nope.txt')).toBe(null);
+      const before = Date.now();
+      await fs.writeBytes('data/routes/10.txt', new Uint8Array([1]));
+      const t = /** @type {number} */ (await fs.modified('data/routes/10.txt'));
+      expect(t).toBeGreaterThanOrEqual(before - 1000);
+      expect(t).toBeLessThanOrEqual(Date.now() + 1000);
+    });
+
     it('writes into folders that do not exist yet and reads the bytes back', async () => {
       const fs = make();
       await fs.writeBytes('data/routes/10.txt', new Uint8Array([1, 2, 3]));

@@ -248,6 +248,18 @@ describe('export page', () => {
     expect(lineRowsInOrder().map((r) => r.code)).toContain('51');
   });
 
+  it('two line files with the same IDs: the message names both files, when each was saved, and the one that is probably the copy (point 14)', async () => {
+    const withIds = (/** @type {string} */ t) => t.replace('#TUR;0;DX67;0;0;0;0', '#TUR;0;DX67;0;0;0;0\r\n#UID;5f0c2e1a-1111-4aaa-8bbb-000000000001');
+    await openProjectWith(withIds(route('NSR:Quay:11972')));
+    const own = '3f2a8c4e-1b2d-4c3e-9f10-aabbccddeeff';
+    await writeRoute(fs, own, withIds(route('NSR:Quay:11972')).replace('#RUT;-1;50;', '#RUT;-1;' + own + ';'));
+    await click('btn-netex');
+    const text = document.getElementById('val-results').textContent;
+    expect(text).toContain('ligger i to filer med samme ID-er');
+    expect(text).toContain(own + '.txt (sist lagret ');
+    expect(text).toMatch(/50\.txt \(sist lagret \d\d\.\d\d\.\d{4} \d\d:\d\d, trolig en kopi\)/);
+  });
+
   it('says so when the project folder cannot be read', async () => {
     await openProjectWith(route('NSR:Quay:11972'));
     fs.list = async () => { throw new Error('folder gone'); };

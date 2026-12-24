@@ -6,6 +6,19 @@ const sizeText = (x, comma = false) => { const n = Number(x), s = Number.isInteg
 /** The parts of a vehicle-limit detail: vehicle, kind, size, limit, road, from, to, trips. @param {string} d */
 const limitParts = (d) => { const [v, kind, size, limit, road, from, to, n] = d.split('|'); return { v, kind, size, limit, road, from, to, n: Number(n) }; };
 
+/** The detail of the duplicate-IDs error (JSON); a text that is not that is taken as the line's name. @param {string} d @returns {{ label: string, files: { name: string, savedAt: number | null, copy: boolean }[] }} */
+function dupFiles(d) {
+  try { const v = JSON.parse(d); if (v && Array.isArray(v.files)) return v; } catch { /* not the detail */ }
+  return { label: String(d), files: [] };
+}
+
+/** A line file as the duplicate-IDs message names it: file name, when it was last saved, and whether it is probably the copy. @param {{ name: string, savedAt: number | null, copy: boolean }} f @param {string} saved @param {string} copy */
+function fileNote(f, saved, copy) {
+  const d = f.savedAt == null ? null : new Date(f.savedAt), p = (/** @type {number} */ n) => String(n).padStart(2, '0');
+  const notes = [d ? `${saved} ${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}` : '', f.copy ? copy : ''].filter(Boolean);
+  return `${f.name}.txt${notes.length ? ` (${notes.join(', ')})` : ''}`;
+}
+
 export const STRINGS = {
   en: {
     mapLayerVector: 'Map', mapLayerOsm: 'OpenStreetMap', mapLayerAerial: 'Aerial',
@@ -165,6 +178,7 @@ export const STRINGS = {
     'issue:invalid-flag': (d) => `A line flag must be 0 or 1: ${d}`,
     yes: 'Yes', no: 'No', lineExpired: 'Expired', batchSkipped: (l) => `Not changed (the files need attention): ${l}`,
     ltSearch: 'Search code, name, branding, organisation…', ltAllModes: 'All modes', ltAllOrgs: 'All organisations', ltAllStatus: 'All statuses',
+    ltSharedIds: (files) => `Same trip IDs as ${files}: one of them is a copy`,
     ltProblems: 'With problems', ltDuplicate: 'Duplicate', ltDelete: 'Delete', ltSetBranding: 'Branding…',
     ltReplaceCalendar: 'Replace calendar…', ltSelected: (n) => `${n} selected`,
     ntNetwork: 'Network', ntGroup: 'Group of lines', ntName: 'Name', ntCode: 'Short code', ntAuthority: 'Authority', ntPog: 'Purpose of grouping', ntPogPh: 'e.g. Night lines',
@@ -486,7 +500,8 @@ export const STRINGS = {
     'chk:no-name': 'The line has no name: it must be filled in before the export.',
     'chk:route-code': 'The line code may only use A–Z, 0–9, - and _ (it becomes part of the NeTEx IDs). Rename the file in data/routes.',
     'chk:route-no-trips': 'The line has no trips and is left out of the export.',
-    'chk:duplicate-trip-ids': (d) => { const [other, n] = d.split('|'); return `${n} trip or table set ${n === '1' ? 'ID is' : 'IDs are'} the same as on line ${other}, so the trips would be delivered twice. Entur refuses the same ID twice: remove the copy of the line, or make the copy with Duplicate in the line list, which gives new IDs.`; },
+    // point 14: d is JSON { label, files: [{ name, savedAt (ms or null), copy }] }
+    'chk:duplicate-trip-ids': (d) => { const { label, files } = dupFiles(d); return `${label} is in two files with the same IDs, so the trips would be delivered twice. Entur refuses that. Keep the right one and delete the other under Lists: ${files.map((/** @type {any} */ f) => fileNote(f, 'last saved', 'probably a copy')).join(', ')}`; },
     'chk:route-never-runs': 'None of the line\'s trips runs on any day, so the line is left out of the export. Check its calendars and day codes.',
     'chk:route-changed-on-disk': 'The line file was changed outside Nepos; the export uses the file as it is now. Reopen the project before editing it.',
     'chk:cell-dates-also': '"Runs also" on a single time does nothing: a time can only be switched off on some of the trip’s days. For extra days, copy the trip.',
@@ -883,6 +898,7 @@ export const STRINGS = {
     'issue:invalid-flag': (d) => `Et linjeflagg må være 0 eller 1: ${d}`,
     yes: 'Ja', no: 'Nei', lineExpired: 'Utløpt', batchSkipped: (l) => `Ikke endret (filene trenger oppfølging): ${l}`,
     ltSearch: 'Søk i kode, navn, merkevare, organisasjon…', ltAllModes: 'Alle transportmidler', ltAllOrgs: 'Alle organisasjoner', ltAllStatus: 'Alle statuser',
+    ltSharedIds: (files) => `Samme tur-ID-er som ${files}: en av dem er en kopi`,
     ltProblems: 'Med problemer', ltDuplicate: 'Dupliser', ltDelete: 'Slett', ltSetBranding: 'Merkevare…',
     ltReplaceCalendar: 'Bytt kalender…', ltSelected: (n) => `${n} valgt`,
     ntNetwork: 'Nettverk', ntGroup: 'Linjegruppe', ntName: 'Navn', ntCode: 'Kortkode', ntAuthority: 'Autoritet', ntPog: 'Formål med grupperingen (PurposeOfGrouping)', ntPogPh: 'f.eks. Nattlinjer',
@@ -1202,7 +1218,7 @@ export const STRINGS = {
     'chk:no-name': 'Linjen mangler navn: det må fylles inn før eksport.',
     'chk:route-code': 'Linjekoden kan bare inneholde A–Z, 0–9, - og _ (den blir del av NeTEx-ID-ene). Gi filen i data/routes nytt navn.',
     'chk:route-no-trips': 'Linjen har ingen turer og utelates fra eksporten.',
-    'chk:duplicate-trip-ids': (d) => { const [other, n] = d.split('|'); return `${n === '1' ? '1 tur- eller tabellsett-ID er lik den' : `${n} tur- eller tabellsett-ID-er er like de`} på linje ${other}, så turene ville blitt levert to ganger. Entur avviser samme ID to ganger: fjern kopien av linjen, eller lag kopien med Dupliser i linjelisten, som gir nye ID-er.`; },
+    'chk:duplicate-trip-ids': (d) => { const { label, files } = dupFiles(d); return `${label} ligger i to filer med samme ID-er, så turene ville blitt levert to ganger. Det avviser Entur. Behold den riktige og slett den andre under Lister: ${files.map((/** @type {any} */ f) => fileNote(f, 'sist lagret', 'trolig en kopi')).join(', ')}`; },
     'chk:route-never-runs': 'Ingen av linjens turer kjører noen dag, så linjen utelates fra eksporten. Sjekk kalendere og dagkoder.',
     'chk:route-changed-on-disk': 'Linjefilen er endret utenfor Nepos; eksporten bruker filen slik den er nå. Åpne prosjektet på nytt før du redigerer den.',
     'chk:cell-dates-also': '«Kjører også» på en enkelt tid gjør ingenting: en tid kan bare slås av på noen av turens dager. For ekstra dager, kopier turen.',

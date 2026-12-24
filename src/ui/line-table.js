@@ -228,7 +228,7 @@ export function lineGroup() {
     columns: [
       // The mode's icon before the code: a column of its own was fixed-width room it never needed (user 2026-10-30)
       { key: 'code', label: () => t('ltCol_code'), width: '84px', sort: (r) => r.publicCode, cell: (r) => `<span class="lt-mode">${modeIconSvg(r.mode, r.submode)}</span>${esc(r.publicCode)}`, text: (r) => r.publicCode },
-      { key: 'name', label: () => t('ltCol_name'), width: 'minmax(0, 2fr)', sort: (r) => r.name, cell: (r) => esc(r.name) + r.groups.map((g) => chipHtml('grp', g)).join(''), text: (r) => r.name },
+      { key: 'name', label: () => t('ltCol_name'), width: 'minmax(0, 2fr)', sort: (r) => r.name, cell: (r) => esc(r.name) + r.groups.map((g) => chipHtml('grp', g)).join('') + (r.sharesIdsWith.length ? `<span class="lt-file" title="${esc(t('ltSharedIds', r.sharesIdsWith.map((c) => `${c}.txt`).join(', ')))}">${esc(r.code)}.txt</span>` : ''), text: (r) => r.name },
       { key: 'branding', label: () => t('ltCol_branding'), sort: (r) => r.brand, cell: (r) => esc(r.brand), text: (r) => r.brand },
       { key: 'authority', label: () => t('ltCol_authority'), sort: (r) => r.authority, cell: (r) => esc(r.authority) + (r.network ? chipHtml('net', r.network, !networkIsValid(r.network, r.authorityId)) : ''), text: (r) => r.authority },
       { key: 'operator', label: () => t('ltCol_operator'), sort: (r) => r.operator, cell: (r) => esc(r.operator), text: (r) => r.operator },
