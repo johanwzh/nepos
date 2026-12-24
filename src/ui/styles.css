@@ -991,10 +991,16 @@ body.hub-on .hub-view { display: grid; flex: 1; min-width: 0; min-height: 0; gri
 /* line-height 1: the map's own 20 px line pushed the number below the circle's middle (user 2026-10-31) */
 .rv-stop b { width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 2px solid #333; box-sizing: border-box; font-size: 9px; line-height: 1; display: flex; align-items: center; justify-content: center; color: #333; }
 .rv-stop span { background: rgba(255,255,255,.85); color: #222; padding: 0 3px; border-radius: 2px; }
-/* a stop 20 to 100 m from its route: a yellow ring round its number (review 34); the metres are in the stop list and the tooltip */
+/* a stop 20 to 100 m from its route (review 34; user 2026-12-24, point 3): no ring, the number dot and the name label are yellow with dark text,
+   clearly not the orange of the line (#e08a00); the metres are in the stop list and the tooltip */
 .rv-stop.rv-far { pointer-events: auto; }
-.rv-stop.rv-far b { box-shadow: 0 0 0 3px #f2c200; }
-.rv-st .rv-farm { color: #8a6d00; font-size: 11px; }
+.rv-stop.rv-far b { background: #ffeb3b; border-color: #111; color: #111; }
+.rv-stop.rv-far span { background: #ffeb3b; color: #111; }
+.rv-farstop .rv-n { background: #ffeb3b; border-color: #111; color: #111; }
+/* the metres on their own line under the name (they were cut off at the end), readable on both themes */
+.rv-st.rv-farstop { flex-wrap: wrap; }
+.rv-st .rv-farm { flex-basis: 100%; padding-left: 24px; color: #6f5800; font-size: 11px; }
+[data-theme="dark"] .rv-st .rv-farm { color: #e6d44a; }
 .pm.rt-wp { border-radius: 50%; background: #fff; border: 3px solid #0078d4; box-sizing: border-box; cursor: grab; }
 .pm.rt-wp.on { background: #0078d4; }
 body.pt-on #tbl :is(.g-row-ins, .g-row-bot, .g-td-name, .g-td-btn, .g-td-ins, .g-dc-cell, .g-fn-cell, .g-lb-cell, .g-tn-cell, .cw-dest, .cw-ins) { pointer-events: none; opacity: .55; }
