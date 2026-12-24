@@ -73,8 +73,9 @@ describe('Enter on a selected time moves the marker one row down, like ArrowDown
     expect(enter).toEqual(arrow);
     expect(enter.anchor).toBe('3,1'); expect(enter.times[1]).toBe('0800 0810 0820 0845');
   });
-  it('Enter with Shift, Ctrl or Alt held is not a move', () => {
-    for (const mod of ['shiftKey', 'ctrlKey', 'altKey']) {
+  // (changed 24 December 2026, point 4b: Shift+Enter is now a step up; Ctrl and Alt still are no move)
+  it('Enter with Ctrl or Alt held is not a move', () => {
+    for (const mod of ['ctrlKey', 'altKey']) {
       const r = after(1, 1, () => press('Enter', { [mod]: true }));
       expect(r.anchor).toBe('1,1'); expect(r.editing).toBe(0); expect(r.times[1]).toBe('0800 0810 0820 0830');
     }

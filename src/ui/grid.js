@@ -1904,6 +1904,14 @@ function onKeyDown(e) {
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   // While a power tool is on, only that tool works: no typing, pasting or editing keys (selecting still works)
   if (toolLocksCells() && toolBlocksKey(e)) { e.preventDefault(); return; }
+  // Space steps one cell right (Shift+Space left), as Enter steps down (Shift+Enter up), and never scrolls the page (user 2026-12-24, point 4b).
+  // On a button or link it is theirs; where a trip number is typed without numbering rules it stays a space. A step is the arrow key's own:
+  // it confirms what is typed first, in every row of the table.
+  if (e.key === ' ' && !e.ctrlKey && !e.metaKey && !e.altKey && !onButtonOrLink(e)) {
+    e.preventDefault();
+    if (ixMode || $('grid-ctx').style.display === 'block') return;
+    if (!(tnEdit && tnKeyOk(' '))) e = asKey(e, e.shiftKey ? 'ArrowLeft' : 'ArrowRight');
+  }
   if (ixMode) { if (e.key === 'Escape') { e.preventDefault(); exitIx(); } return; }
   if ($('grid-ctx').style.display === 'block') { if (e.key === 'Escape') hideCtx(); return; }
   if (inDest) { keyDest(e); return; }
@@ -1984,9 +1992,18 @@ function onKeyDown(e) {
   keyNav(e);
 }
 
-/** Read-only: moving around only. @param {KeyboardEvent} e */
+/** Is the key pressed on a button or a link: its own keys then (Enter and Space click it). @param {Event} e */
+const onButtonOrLink = (e) => !!(/** @type {Element | null} */ (e.target))?.closest?.('button, a[href], [role="button"]');
+
+/** A plain key press standing in for another, with the same target: Space stepping as an arrow key (no Shift: Shift+Space is a step left, not a selection). @param {KeyboardEvent} e @param {string} key @returns {KeyboardEvent} */
+function asKey(e, key) {
+  return /** @type {KeyboardEvent} */ (/** @type {unknown} */ ({ key, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, target: e.target, preventDefault: () => e.preventDefault(), stopPropagation: () => e.stopPropagation() }));
+}
+
+/** Read-only: moving around only; Enter steps down and Space (as an arrow) right, as in an editable table. @param {KeyboardEvent} e */
 function keyReadOnly(e) {
-  const moves = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+  const moves = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1], Enter: [e.shiftKey ? -1 : 1, 0] };
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || e.altKey || onButtonOrLink(e))) return;
   const m = moves[/** @type {keyof typeof moves} */ (e.key)];
   if (!m) return;
   e.preventDefault();
@@ -2046,9 +2063,10 @@ function keyNav(e) {
     case 'F8': e.preventDefault(); openXOnSelection(); break;
     // Enter never opens a time and never deletes one (review 43); on a selected time it is ArrowDown: the marker steps down a row (user 2026-12-23)
     // Plain Enter only; on a focused button or link Enter is theirs (it clicks them)
+    // Shift+Enter is the way back: up a row (user 2026-12-24)
     case 'Enter':
-      if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || /** @type {Element | null} */ (e.target)?.closest?.('button, a[href], [role="button"]')) break;
-      e.preventDefault(); setAnchor(ancR + 1, ancC); update(); scrollTo(ancR, ancC); break;
+      if (e.ctrlKey || e.metaKey || e.altKey || onButtonOrLink(e)) break;
+      e.preventDefault(); setAnchor(ancR + (e.shiftKey ? -1 : 1), ancC); update(); scrollTo(ancR, ancC); break;
     case 'Delete': case 'Backspace': e.preventDefault(); clearSelection(); render(); break;
     case '|': e.preventDefault(); grid.cols[ancC].cells[ancR] = { time: '|', dayOffset: 0, suffix: '', interchange: null }; render(); break;
     // + and − step the selection a minute, through the Tidsforskyver (user 2026-10-28)
@@ -2069,7 +2087,7 @@ function keyEdit(e) {
   switch (e.key) {
     case 'Escape': e.preventDefault(); cancelEdit(); break;
     // The commit and the move are one drawing; each typed key repaints only its cell (backlog 66)
-    case 'Enter': case 'ArrowDown': e.preventDefault(); commitEdit(false); setAnchor(ancR + 1, ancC); update(); scrollTo(ancR, ancC); break;
+    case 'Enter': case 'ArrowDown': e.preventDefault(); commitEdit(false); setAnchor(ancR + (e.key === 'Enter' && e.shiftKey ? -1 : 1), ancC); update(); scrollTo(ancR, ancC); break;
     case 'ArrowUp': e.preventDefault(); commitEdit(false); setAnchor(ancR - 1, ancC); update(); scrollTo(ancR, ancC); break;
     case 'ArrowRight': e.preventDefault(); commitEdit(false); setAnchor(ancR, ancC + 1); update(); scrollTo(ancR, ancC); break;
     case 'ArrowLeft': e.preventDefault(); commitEdit(false); setAnchor(ancR, ancC - 1); update(); scrollTo(ancR, ancC); break;
