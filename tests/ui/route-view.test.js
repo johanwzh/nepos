@@ -838,6 +838,28 @@ describe('a stop far from its route (review 34, backlog 153)', () => {
   });
 });
 
+describe('a stop far from its route names what the line runs on (point 15 A, user 2026-12-25)', () => {
+  const farLink = (/** @type {number} */ m) => link(K13, { polyline: encodePolyline([[POS['NSR:Quay:1'][0], POS['NSR:Quay:1'][1] + m / 111195], POS['NSR:Quay:3']], 6) });
+  it('a boat line says farled, and the short text farleden', async () => {
+    app.routeState.mode = 'water'; app.routeState.submode = 'localCarFerry';
+    session.file().links[K13] = farLink(50);
+    await open();
+    thumbs()[1].click();
+    await settle();
+    expect(drawn.labels.map((s) => s.far)).toContain('Stoppet ligger 50 m fra farleden');
+  });
+  it('a train line says spor', async () => {
+    app.routeState.mode = 'rail'; app.routeState.submode = 'regionalRail';
+    session.file().links[K13] = farLink(150);
+    const base = session.states;
+    session.states = () => base().map((x) => (x.pattern.id === 'B' ? { ...x, state: 'red', legs: [{ key: K13, state: 'far', gap: 150 }] } : x));
+    await open();
+    thumbs()[1].click();
+    await settle();
+    expect(q('.rv-info')?.textContent).toContain('Stopp 1 ligger 150 m fra nærmeste spor, så det lages ingen rute. Entur avviser over 100 m. Feilen kan være i NSR (stoppets posisjon) eller i OpenStreetMap (sporet).');
+  });
+});
+
 describe('leaving, and NSR answering late (review 58 F-9 F-15, review 35)', () => {
   it('F-9: closing the view takes its map down (each opening used to leave one behind)', async () => {
     drawn.destroys = 0;

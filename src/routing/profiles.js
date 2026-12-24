@@ -21,6 +21,18 @@ export function profileFor(mode, submode) {
   return null;
 }
 
+/** @typedef {'road' | 'track' | 'fairway' | 'cable'} Way */
+
+/**
+ * What a line runs on, in the words of the texts about a stop far from it: road (bus), track (train, tram, metro), ferry route (boat), cable (cable car).
+ * A mode that is not routed says road, as the router does.
+ * @param {string} mode @param {string} submode @returns {Way}
+ */
+export function wayOf(mode, submode) {
+  const p = profileFor(mode, submode) ?? 'bus';
+  return p === 'ferry' ? 'fairway' : p === 'cable' ? 'cable' : p === 'bus' ? 'road' : 'track';
+}
+
 /** Routed in a routing session: every mode with a profile (all but air, snow and ice, and other).
  *  @param {{ mode?: string, submode?: string } | null | undefined} rs */
 export const isRoutedLine = (rs) => profileFor(rs?.mode ?? '', rs?.submode ?? '') != null;
