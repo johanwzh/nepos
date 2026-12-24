@@ -181,9 +181,11 @@ export function gridData() {
   return { stops: JSON.parse(JSON.stringify(grid.stops)), cols, tripRow: grid.tripRow, labelRow: grid.labelRow, vehicleRow: grid.vehicleRow };
 }
 
-/** The grid now matches what is saved. */
+/** The grid now matches what is saved: so the screen shows what was written, without the a or p on a trip's ends (point 4). */
 export function markGridClean() {
+  const tidied = stripEndMarks(grid.cols).length > 0; // the file never has them (gridData); a letter left on the screen while the marker was in the column goes now
   baseline = snapshot(); differs = false;
+  if (tidied && grid.active) render();
 }
 
 export function clearGrid() {
@@ -352,6 +354,22 @@ function stripEndMarks(cols, keep) {
     if (any) changed.push(ci);
   });
   return changed;
+}
+
+/**
+ * A time that was just confirmed loses its a or p when it is the trip's first or last time at that moment (user 2026-12-24, point 4):
+ * decided when the time is confirmed (Enter, an arrow, a click elsewhere, a paste), not when the column is left. Only that time is looked
+ * at, never the rest of the column: deleting the last time must not take the p of the one above it (review 9).
+ * @param {number} ci @param {number} ri @returns {boolean} whether a letter went
+ */
+function stripConfirmedEnd(ci, ri) {
+  const col = grid.cols[ci];
+  const cell = col?.cells?.[ri];
+  if (!col || col.virt || !cell?.suffix || !cell.time || cell.time === '|') return false;
+  const timed = col.cells.map((/** @type {any} */ c, /** @type {number} */ i) => (c?.time && c.time !== '|' ? i : -1)).filter((/** @type {number} */ i) => i >= 0);
+  if (ri !== timed[0] && ri !== timed[timed.length - 1]) return false;
+  cell.suffix = '';
+  return true;
 }
 
 /** The columns of the times selected now, while plain times are selected (a day code, a stop name or a tool: none). @returns {Set<number> | undefined} */
@@ -1841,6 +1859,7 @@ function commitEdit(draw = true) {
       // A new time keeps the cell's note and dates
       if (prev && p.time !== '|') keepMarks(prev, p);
       grid.cols[ancC].cells[ancR] = p;
+      stripConfirmedEnd(ancC, ancR);
     }
   }
   editBuf = '';
@@ -2154,9 +2173,10 @@ const sameText = (s) => !!cellClip && s.replace(/\r\n/g, '\n').replace(/\n+$/, '
  * the table drawn once.
  * @param {{ rows: number, cols: number, usedRows?: number, usedCols?: number }} src the block's size; `used*` how much of it grows the table
  * @param {(r: number, c: number, sr: number, sc: number) => void} put
+ * @param {() => void} [beforeDraw] run after the cells are written and before the table is drawn
  * @returns {boolean} false when nothing was pasted (nothing to paste, or the user said no to the new rows and columns)
  */
-function pasteBlock(src, put) {
+function pasteBlock(src, put, beforeDraw) {
   const { r1, r2, c1, c2 } = rect();
   const plan = pastePlan(src, { r0: r1, r1: r2, c0: c1, c1: c2 }, { rows: grid.stops.length, cols: grid.cols.length });
   if (!plan || !growGrid(plan.addRows, plan.addCols)) return false;
@@ -2164,6 +2184,7 @@ function pasteBlock(src, put) {
     for (let c = plan.c0; c <= plan.c1; c++) if (!locked(c)) put(r, c, (r - plan.r0) % src.rows, (c - plan.c0) % src.cols);
   }
   ancR = plan.r0; endR = plan.r1; ancC = plan.c0; endC = plan.c1;
+  beforeDraw?.();
   render();
   return true;
 }
@@ -2176,7 +2197,10 @@ function pasteBlock(src, put) {
 function pasteCells(parts) {
   const clip = cellClip;
   if (!clip || grid.readOnly || !clip.cells.length || !clip.cells[0].length) return;
-  pasteBlock({ rows: clip.cells.length, cols: clip.cells[0].length }, (r, c, sr, sc) => putCell(grid.cols[c], r, clip.cells[sr][sc], parts));
+  /** @type {[number, number][]} */
+  const put = [];
+  pasteBlock({ rows: clip.cells.length, cols: clip.cells[0].length }, (r, c, sr, sc) => { putCell(grid.cols[c], r, clip.cells[sr][sc], parts); put.push([c, r]); },
+    () => { for (const [c, r] of put) stripConfirmedEnd(c, r); });
 }
 
 /** One copied cell onto a cell (see pasteCells). @param {any} col @param {number} r @param {any} src @param {Set<string>} parts */
@@ -2265,6 +2289,8 @@ function onPaste(e) {
     return;
   }
   let skipped = 0;
+  /** @type {[number, number][]} the cells a time was pasted into */
+  const pasted = [];
   const done = pasteBlock({ rows: block.length, cols, usedRows, usedCols }, (r, c, sr, sc) => {
     const p = block[sr][sc];
     if (p === false) skipped++; // text that is not a time: the cell keeps its time
@@ -2278,7 +2304,8 @@ function onPaste(e) {
     // A pasted time keeps the cell's note and dates, as a typed one does; a and p only on the stops in between (clearEndMarks)
     if (prev && cell.time !== '|') keepMarks(prev, cell);
     col.cells[r] = cell;
-  });
+    pasted.push([c, r]);
+  }, () => { for (const [c, r] of pasted) stripConfirmedEnd(c, r); }); // a pasted time is a confirmed one: decided before the drawing
   if (done && skipped) showMessage(t('pasteSkipped', skipped)); // no silent skipping (review 41)
 }
 

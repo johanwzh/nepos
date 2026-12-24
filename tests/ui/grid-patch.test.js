@@ -79,14 +79,15 @@ describe('the same picture as a full redraw (backlog 66)', () => {
     expect(grid.cols[0].cells[1].time).toBe('0712');
   });
 
-  it('typing on a trip end keeps its a and p until the trip is left (review 9); Escape puts the old time back', () => {
+  // (changed 24 December 2026, point 4: the end loses its a or p when the time is confirmed, not when the trip is left; Escape still puts the old time back)
+  it('typing on a trip end: its a and p go when the time is confirmed, and the patch paints the same as a full redraw; Escape puts the old time back', () => {
     selectCell(3, 0);
     typeKeys('0735a');
     expectAsFullRedraw();
     press('Enter');
     expectAsFullRedraw();
-    expect(grid.cols[0].cells[3].suffix).toBe('a');
-    selectCell(0, 1); // leaving the column finishes the trip: the end loses it, and the patch paints the same as a full redraw
+    expect(grid.cols[0].cells[3].suffix).toBe('');
+    selectCell(0, 1);
     expectAsFullRedraw();
     expect(grid.cols[0].cells[3].suffix).toBe('');
     selectCell(3, 0);
