@@ -5,7 +5,7 @@ import { quayStatus, stopLocalId, lineModeOf } from './quays.js';
 import { vehicleFitsLine, normalizeVehicle, isTrainNow } from './vehicles.js';
 import { findRole, aliasIssues, orgRole } from './orgs.js';
 import { ROUTE_CODE_PATTERN } from './route-names.js';
-import { journeyStops, tripVariants } from './netex/journeys.js';
+import { journeyStops, tripVariants, callAt, interchangeTargets } from './netex/journeys.js';
 import { calendarDays, unionDays, tripDays, cancelledDays } from './calendars.js';
 import { isAllowedDayCode } from './day-codes.js';
 import { TRANSMODEL_MODES, ANTU_MODES, ANTU_SUBMODES } from './modes.js';
@@ -37,7 +37,7 @@ export const CHECK_CODES = [
   'network-authority-mismatch', 'network-code-duplicate', 'network-copies-differ', 'set-submode', 'set-operator', 'mode-refused', 'submode-refused', 'set-submode-refused', 'route-never-runs', 'duplicate-trip-ids',
   'same-stop-twice', 'fares-unreadable', 'fare-price-missing', 'fare-not-accepted', 'fare-product-missing', 'fare-zones-empty', 'fare-no-base-price', 'fare-calendar-missing', 'ix-wait-long',
   // given by the check or by the booking rules (booking.js), and for a long time missing here (review 69)
-  'trip-duplicate', 'block-empty', 'stop-no-use', 'ix-no-wait', 'booking-no-contact', 'booking-latest', 'booking-both', 'booking-neither', 'booking-ahead-order',
+  'trip-duplicate', 'block-empty', 'stop-no-use', 'ix-no-wait', 'ix-never-meet', 'booking-no-contact', 'booking-latest', 'booking-both', 'booking-neither', 'booking-ahead-order',
 ];
 
 /**
@@ -158,6 +158,45 @@ export function checkForExport({ routes, orgs, register, orgMode, codespace, org
   if (fares || faresProblem) checkFares({ routes, fares, faresProblem, stopPlaceOf, calendars: calendarsProblem === 'unreadable' ? null : calendars, add });
 
   return [...issues.filter((i) => i.level === 'error'), ...issues.filter((i) => i.level === 'warning')];
+}
+
+/**
+ * An interchange from this trip to a trip that never runs on the day of the connection is not written by the export: it writes one interchange to
+ * each journey of the target trip that runs that day (journeys.js, interchangeTargets: the very function used here) and none when there is none.
+ * A warning on the feeder, never an error (user 2026-12-24, point 7). Said only when the export would try to write it: both rows have a stop and a
+ * time, both trips are exported and run on some day (a trip with no operating day, or with one stop, is said by its own rules).
+ * The detail is `feeder (time)|target (time)`, the trips named by their trip number, else their column.
+ * @param {any} grid @param {any} col @param {number} ci @param {string[]} periodDays
+ * @param {any} at @param {(level: 'error' | 'warning', code: string, extra?: any) => void} add
+ */
+function checkInterchangeMeets(grid, col, ci, periodDays, at, add) {
+  if (!col.cells.some((/** @type {any} */ c) => c?.interchange)) return;
+  const days = tripDays(periodDays, col);
+  if (!days.length) return;
+  const variants = tripVariants(grid, col, days);
+  if (variants[0].calls.length < 2) return;
+  const name = (/** @type {any} */ c, /** @type {number} */ i, /** @type {any} */ cell) => `${String(c.tripNo || `#${(c.parentCi ?? i) + 1}`).replace(/\|/g, ' ')} (${cell.time})`;
+  for (let ri = 0; ri < grid.stops.length; ri++) {
+    const cell = col.cells[ri];
+    if (!cell?.interchange) continue;
+    const { targetC, targetR } = cell.interchange;
+    const tgtCol = grid.cols[targetC];
+    const tgtCell = tgtCol?.cells?.[targetR];
+    if (!tgtCell?.time || tgtCell.time === '|' || !cell.time || cell.time === '|') continue;
+    if (grid.stops[ri]?.stopId == null || grid.stops[targetR]?.stopId == null) continue;
+    const tgtDays = tripDays(periodDays, tgtCol);
+    if (!tgtDays.length) continue;
+    const tgtVariants = tripVariants(grid, tgtCol, tgtDays);
+    if (tgtVariants[0].calls.length < 2) continue;
+    let calls = false, meets = false;
+    for (const v of variants) {
+      const k = callAt(v.calls, ri);
+      if (k < 0) continue;
+      calls = true;
+      if (interchangeTargets(v, k, tgtVariants, targetR).length) { meets = true; break; }
+    }
+    if (calls && !meets) add('warning', 'ix-never-meet', { where: { ...at, row: ri }, detail: `${name(col, ci, cell)}|${name(tgtCol, targetC, tgtCell)}` });
+  }
 }
 
 /**
@@ -292,6 +331,7 @@ function checkRoute(code, rs, { orgs, copy, brandings, calendars, quayInfo, add,
         if (journeyStops(grid, col).length + unnamed >= 2) { trips++; if (!calendars.length || tripDays(periodDays, col).length || !col.dayCode || !isAllowedDayCode(col.dayCode)) running++; } // a day code that is no code is an error of its own
         else add('error', 'col-one-stop', { ...r, where: at });
         checkCellDates(grid, col, periodDays, at, (level, c, extra) => add(level, c, { ...r, ...extra }));
+        checkInterchangeMeets(grid, col, ci, periodDays, at, (level, c, extra) => add(level, c, { ...r, ...extra }));
         // A cancelled day the trip does not run is left out of the export (backlog 144)
         if (col.cancelled?.length) {
           const runs = new Set(tripDays(periodDays, col));
