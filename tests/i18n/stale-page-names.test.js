@@ -106,7 +106,8 @@ describe('texts that point at things by name (review 54, E-26 / G-11)', () => {
     expect(bad).toEqual([]);
     expect(STRINGS.no['ps:booking']).toBe('Bestilling / stopper ved behov');
     expect(STRINGS.no.impSetViaHint).toContain('Kontrollen');
-    expect(STRINGS.no.impCalHint_discard).toContain('eksportkontrollen');
+    // point 15 C (user 2026-12-25): the new wording no longer mentions the export check (it said 'eksportkontrollen')
+    expect(STRINGS.no.impCalHint_discard).toContain('men uten kalender: den legger du til etterpå');
     expect(STRINGS.no.anUnknownProfile).toBe('Ukjent (ingen ruting)');
   });
 });

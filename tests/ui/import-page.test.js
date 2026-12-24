@@ -638,8 +638,8 @@ describe('review D: the import page and closing the project', () => {
     /** @type {HTMLElement} */ (q('[data-go="settings"]')).click();
     await settle();
     expect(text('.imp-tf-hint, .imp-hint')).not.toContain('Ingen datoer brukes');
-    expect(body().textContent).toContain('Datasettets datoer beholdes ikke');
-    expect(body().textContent).toContain('én eller to datoer');
+    // the wording of point 15 C (user 2026-12-25); it was 'Datasettets datoer beholdes ikke … én eller to datoer'
+    expect(body().textContent).toContain('Datoene i datasettet tas ikke med. Alle turer importeres, men uten kalender: den legger du til etterpå. Turer som bare har datoer, får en dagkode ut fra ukedagene de oftest går. En tur som går én enkelt fredag, blir da en tur hver fredag. Slike turer får et varsel.');
   });
 
   it('25 (C-7): closing the project while Import writes is refused with a message; nothing lands in another project', async () => {
