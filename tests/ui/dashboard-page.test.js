@@ -177,6 +177,44 @@ describe('a line changed since its export: everything the export reads for it co
     setPage('lists'); setPage('tasks');
     expect(changedCard()).toBe(true);
   });
+  // point 13 (user 2026-12-24): branding and vehicle were not tested; they are part of what the export reads for the line too
+  const BRAND = { id: 'TST:Branding:b', name: 'Ekspress', shortName: '', description: '', url: '', imageUrl: '' };
+  const withBranding = () => route('50').replace('#RUT;-1;50;A - B;;1;', '#RUT;-1;50;A - B;;1;\r\n#MRK;TST:Branding:b');
+  const withVehicle = () => route('50').replace('#TUR;0;D;0;0;0;0', '#TUR;0;D;0;0;0;0\r\n#TTL;-1;0;;10;Kjøretøy;2\r\n#TTC;0;;10;Buss 12;512');
+  it('the line\'s branding was renamed after the export: the changed card', async () => {
+    await openProject(200, undefined, withBranding());
+    app.brandings = [{ ...BRAND }];
+    await exportedNow();
+    expect(changedCard()).toBe(false);
+    app.brandings = [{ ...BRAND, name: 'Ekspress 2' }];
+    setPage('lists'); setPage('tasks');
+    expect(changedCard()).toBe(true);
+  });
+  it('another branding does not make the line changed', async () => {
+    await openProject(200, undefined, withBranding());
+    app.brandings = [{ ...BRAND }, { ...BRAND, id: 'TST:Branding:other', name: 'Annen' }];
+    await exportedNow();
+    app.brandings = [{ ...BRAND }, { ...BRAND, id: 'TST:Branding:other', name: 'Annen 2' }];
+    setPage('lists'); setPage('tasks');
+    expect(changedCard()).toBe(false);
+  });
+  it('a vehicle of the line was changed after the export: the changed card', async () => {
+    await openProject(200, undefined, withVehicle());
+    app.vehicles = [{ id: 'v1', name: 'Buss 12', colour: '#00ff00', transportMode: 'bus' }];
+    await exportedNow();
+    expect(changedCard()).toBe(false);
+    app.vehicles = [{ id: 'v1', name: 'Buss 12', colour: '#ff0000', transportMode: 'bus' }];
+    setPage('lists'); setPage('tasks');
+    expect(changedCard()).toBe(true);
+  });
+  it('a vehicle the line does not use does not make it changed', async () => {
+    await openProject(200, undefined, withVehicle());
+    app.vehicles = [{ id: 'v1', name: 'Buss 12', colour: '#00ff00', transportMode: 'bus' }, { id: 'v2', name: 'Buss 99', colour: '#00ff00', transportMode: 'bus' }];
+    await exportedNow();
+    app.vehicles = [app.vehicles[0], { ...app.vehicles[1], colour: '#0000ff' }];
+    setPage('lists'); setPage('tasks');
+    expect(changedCard()).toBe(false);
+  });
   it('another line\'s calendar does not make this line changed', async () => {
     await openProject(200);
     await exportedNow();
