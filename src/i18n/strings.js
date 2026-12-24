@@ -163,7 +163,7 @@ export const STRINGS = {
     updateOutdated: (n) => `Update ${n} file${n === 1 ? '' : 's'}`,
     repairNames: (n) => `Repair ${n} file name${n === 1 ? '' : 's'}`,
     fileNamesTitle: 'File names',
-    checkRemarks: 'Remarks',
+    checkRemarks: 'To look at', // the mild notes of the project check; the words Import uses (point 15 B)
     statusOutdated: 'Can be updated', statusDamaged: 'Needs attention',
     readOnly: 'Read-only: saving this file would lose data. Fix the file, then reopen the project.',
     lineLabel: (n) => `Line ${n}`,
@@ -885,7 +885,7 @@ export const STRINGS = {
     updateOutdated: (n) => `Oppdater ${n} ${n === 1 ? 'fil' : 'filer'}`,
     repairNames: (n) => `Reparer ${n} filnavn`,
     fileNamesTitle: 'Filnavn',
-    checkRemarks: 'Merknader',
+    checkRemarks: 'Å se på',
     statusOutdated: 'Kan oppdateres', statusDamaged: 'Trenger oppfølging',
     readOnly: 'Skrivebeskyttet: lagring av denne filen ville mistet data. Rett filen og åpne prosjektet på nytt.',
     lineLabel: (n) => `Linje ${n}`,

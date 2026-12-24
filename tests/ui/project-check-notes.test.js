@@ -33,6 +33,13 @@ describe('the project check shows the file check\'s notes', () => {
     expect(body()).not.toContain('32');
     expect(dlg().querySelector('.n2-hint')).not.toBeNull();
   });
+  it('the heading over the notes is "Å se på" (a "merknad" is also the note passengers see; point 15 B, user 2026-12-25)', () => {
+    showProjectCheck({ always: true });
+    const heads = [...dlg().querySelectorAll('.n2-file-head')].map((h) => h.textContent);
+    expect(heads).toContain('Å se på');
+    expect(heads).not.toContain('Merknader');
+    expect(STRINGS.en.checkRemarks).toBe('To look at');
+  });
   it('notes alone do not open the check by themselves on opening a project', () => {
     expect(dlg().open).toBe(false);
   });
