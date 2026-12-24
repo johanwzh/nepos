@@ -276,11 +276,13 @@ export const ignoreOf = (id) => imp.batch?.ignores.get(id) ?? imp.batch?.ignoreT
 /** @param {string} id @param {boolean} on */
 export function setIgnore(id, on) {
   imp.batch?.ignores.set(id, on);
+  forgetCheck(id); // the day-code guess is counted after the trips are merged
 }
 
 /** @param {string} id @param {import('../core/import/lines.js').Transform} transform */
 export function setTransform(id, transform) {
   imp.batch?.transforms.set(id, transform);
+  forgetCheck(id); // the day-code guess is counted after the trips are merged
 }
 
 /** The user arranged a line's table sets: a change of calendars, which rebuilds them, asks first. @param {string} id */
@@ -382,6 +384,7 @@ export function lineCheck(id) {
     codes: codesInUse(),
     brandingMatched: draft.line.branding ? !!brandingFor(draft) : undefined,
     authority: lineNetwork(draft.ld)?.authority ?? '',
+    transform: transformOf(id), ignoreTripNo: ignoreOf(id),
   });
   const check = { draft, issues, status: /** @type {'green' | 'amber' | 'red'} */ (statusOf(issues)) };
   checks.set(id, check);

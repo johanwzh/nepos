@@ -1,6 +1,7 @@
 // What stops a line or a batch from being imported (red) and what only needs a look (amber), import design §10. Issues
 // are data: a code and its details; the screen words them. Pure.
 import { setRows, hasFork, hasWarnBlock } from './tree.js';
+import { guessedColumns } from './lines.js';
 import { hasViaWord } from '../destinations.js';
 import { NSR_QUAY_PATTERN } from '../quays.js';
 import { TRANSMODEL_MODES, ANTU_MODES, ANTU_SUBMODES } from '../modes.js';
@@ -16,7 +17,7 @@ import { clippedPeriodsUsed } from './days.js';
  *   lines than the first one, which is all that is read), trip-id-twice {trips} (two trips of the file have one ID);
  * amber: no-mode (the line has no transport mode: set it in the Editor), mode-refused {mode} (a mode Nepos knows that Entur's validator refuses: lift, trolleyBus, ferry),
  *   submode-refused {mode, submode} (a submode of the mode that Entur's validator
- *   does not accept), set-submode {set, submode} (a table set's own submode is not one of the line's mode, or routes differently), stop-unplaced {stops: {ssp, name, quay}[]}, days-guessed {trips} (the day code of a trip with one or two dates, or none, is worked out from them), period-clipped {periods} (a period
+ *   does not accept), set-submode {set, submode} (a table set's own submode is not one of the line's mode, or routes differently), stop-unplaced {stops: {ssp, name, quay}[]}, days-guessed {trips, columns} (the day code of a trip with one or two dates, or none, is worked out from them), period-clipped {periods} (a period
  *   that runs far into the future is read for its first five years only), via-in-sign {signs}, code-shared {field, value, lines}, dates-outside {trips, dates},
  *   notice-unplaced {notices: {notice, object, text}[]}, branding-unmatched {branding}, seconds-dropped {trips}, dated-skipped {cancelled, replaced}, trip-no-days {trips} (it runs on no day: not imported),
  *   order-check {set} (a set whose stop order Nepos had to guess), already-in-project {lines} (a project line has the same line number
@@ -27,9 +28,10 @@ import { clippedPeriodsUsed } from './days.js';
  * @param {import('./lines.js').LineDraft} draft
  * @param {{ orgMatched?: (incomingId: string) => boolean, knownQuay?: (quay: string) => boolean | undefined,
  *   codes?: { publicCode: string, privateCode: string, line: string, name?: string, project?: boolean }[],
- *   brandingMatched?: boolean, authority?: string }} [ctx]
+ *   brandingMatched?: boolean, authority?: string, transform?: import('./lines.js').Transform, ignoreTripNo?: boolean }} [ctx]
  *   knownQuay: false when Nepos's stop data does not know the quay (undefined: not looked up, taken as known); codes: the
- *   public and private codes (and names) of the batch's other lines and the project's lines (`project: true`); authority: the line's incoming authority
+ *   public and private codes (and names) of the batch's other lines and the project's lines (`project: true`); authority: the line's incoming authority;
+ *   transform, ignoreTripNo: how the trips become columns (the batch's choice for the line; default Merge identical), which the day-code guess is counted after
  * @returns {Issue[]}
  */
 export function lineIssues(draft, ctx = {}) {
@@ -104,7 +106,9 @@ export function lineIssues(draft, ctx = {}) {
   if (draft.unplacedNotices.length) amber('notice-unplaced', { notices: draft.unplacedNotices });
   if (draft.line.branding && ctx.brandingMatched === false) amber('branding-unmatched', { branding: draft.line.branding });
   if (draft.noDays.length) amber('trip-no-days', { trips: draft.noDays });
-  if (draft.daysGuessed.length) amber('days-guessed', { trips: draft.daysGuessed });
+  // counted after the trips are merged into columns, as the import will write them (point 11)
+  const guess = guessedColumns(draft, ctx.transform, ctx.ignoreTripNo);
+  if (guess.length) amber('days-guessed', { trips: guess.flatMap((c) => c.trips), columns: guess });
   const clipped = clippedPeriodsUsed(draft.ld);
   if (clipped.length) amber('period-clipped', { periods: clipped });
   if (draft.cancelled || draft.replaced) amber('dated-skipped', { cancelled: draft.cancelled, replaced: draft.replaced });

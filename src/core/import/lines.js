@@ -25,7 +25,8 @@ import { rewriteVia } from './via.js';
  *   byPid: Map<string, string[]>, tree: import('./tree.js').Tree, calendars: import('../calendars.js').Calendar[], calendarMode: CalendarMode, kom: string,
  *   unplacedNotices: { notice: string, object: string, text: string }[], outside: { trip: string, dates: string[] }[], noCalendar: string[], noDays: string[],
  *   otherMode: string[], cancelled: number, replaced: number, daysGuessed: string[] }} LineDraft
- *   daysGuessed: trips with no weekdays of their own and one or two dates (or none), whose day code is worked out from them (not in 'dataset' mode)
+ *   daysGuessed: the candidates: trips with no weekdays of their own and one or two dates (or none), whose day code is worked out from them (not in 'dataset' mode);
+ *   whether one is a guess is settled once the trips are merged into columns (guessedColumns)
  * @typedef {'as-is' | 'merge' | 'join'} Transform
  * @typedef {'discard' | 'saved' | 'dataset'} CalendarMode
  * @typedef {{ outbound: string, inbound: string, clockwise: string, anticlockwise: string, route: string, set: string }} SetLabels
@@ -253,6 +254,40 @@ export function draftLine(ld, { calendars, labels = ENGLISH_LABELS, orgName = (i
     noCalendar: cov.none.filter((/** @type {string} */ id) => byId.get(id)?.dates.length),
     noDays: dataset ? trips.filter((t) => !t.dates.length).map((t) => t.id) : [], otherMode, cancelled, replaced,
     daysGuessed: dataset ? [] : trips.filter((t) => !t.weekdays?.length && t.dates.length <= 2).map((t) => t.id) };
+}
+
+/**
+ * Where a day code is a guess (point 11, user 2026-12-24): the columns the import writes (after the Transform, so identical trips are one column) whose trips
+ * have no weekdays of their own and together have one or two dates, or none. Each says what the column becomes. Only the sets that hold a candidate
+ * (draft.daysGuessed) are worked out; a set that is not settled yet (a fork, red) has no columns: its candidate trips are named one by one.
+ * @param {LineDraft} draft @param {Transform} [transform] @param {boolean} [ignoreTripNo]
+ * @returns {{ trips: string[], tripNo: string, dep: string, dates: string[], dayCode: string, weekdays: number[] }[]}
+ */
+export function guessedColumns(draft, transform = 'merge', ignoreTripNo = false) {
+  if (draft.calendarMode === 'dataset' || !draft.daysGuessed.length) return [];
+  const cand = new Set(draft.daysGuessed);
+  /** @type {ReturnType<typeof guessedColumns>} */
+  const out = [];
+  for (const set of draft.tree.sets) {
+    const insts = setInstances(draft, set);
+    if (!insts.some((i) => cand.has(i.trip.id))) continue;
+    if (!isSettled(draft.tree, set)) {
+      for (const i of insts.filter((x) => cand.has(x.trip.id))) {
+        const weekdays = i.dates.length ? weekdaysFromDates(i.dates, spanDays(i.dates)) : [1, 2, 3, 4, 5, 6, 7];
+        const first = i.trip.calls[0];
+        out.push({ trips: [i.trip.id], tripNo: ignoreTripNo ? '' : i.trip.tripNo, dep: (first?.dep ?? first?.arr)?.t ?? '', dates: i.dates, dayCode: codeOf(weekdays), weekdays });
+      }
+      continue;
+    }
+    const { grid, columns } = setGrid(draft, set, transform, { ignoreTripNo });
+    columns.forEach((c, n) => {
+      const members = c.instances.map((id) => /** @type {Instance} */ (draft.instances.get(id)));
+      if (members.some((m) => m.trip.weekdays?.length) || c.dates.length > 2) return;
+      const col = grid.cols[n];
+      out.push({ trips: [...new Set(members.map((m) => m.trip.id))], tripNo: col.tripNo, dep: col.cells.find((x) => x && x.time && x.time !== '|')?.time ?? '', dates: c.dates, dayCode: col.dayCode, weekdays: c.weekdays });
+    });
+  }
+  return out;
 }
 
 /**

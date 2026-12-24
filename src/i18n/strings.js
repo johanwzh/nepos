@@ -708,7 +708,14 @@ export const STRINGS = {
     'impIss_seconds-dropped': (n) => `${n} trip${n === 1 ? ' has' : 's have'} times with seconds (rounded down to the minute)`,
     'impIss_dated-skipped': (c, r) => `${c} cancelled and ${r} replaced dated trips are skipped`,
     'impIss_trip-no-days': (n) => `${n} trip${n === 1 ? ' runs' : 's run'} on no day and ${n === 1 ? 'is' : 'are'} not imported`,
-    'impIss_days-guessed': (n) => `${n} trip${n === 1 ? ' has' : 's have'} no weekdays and only one or two dates (or none): the day code${n === 1 ? ' is' : 's are'} worked out from ${n === 1 ? 'it' : 'them'}, so check ${n === 1 ? 'it' : 'them'} in the Editor`,
+    // point 11: the day code is a guess; counted per column after merging. cols: { label, dates (dd.mm.yyyy), dayCode, weekdays (1 = Monday) }; names: the list
+    'impIss_days-guessed': (cols, names) => {
+      const day = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+      const c = cols[0];
+      const every = c?.weekdays.length === 7 ? 'every day' : `every ${c?.weekdays.map((/** @type {number} */ w) => day[w - 1]).join(', ').replace(/, ([^,]*)$/, ' and $1')}`;
+      if (cols.length !== 1) return `${cols.length} trips run only one or two days in the dataset, but get a day code that applies every week. Check them in the Editor: ${names}`;
+      return `Trip ${c.label} ${c.dates.length ? `runs only on ${c.dates.join(' and ')}` : 'has no dates'} in the dataset, but gets day code ${c.dayCode} and so runs ${every}. Check it in the Editor.`;
+    },
     'impIss_period-clipped': (n) => `${n === 1 ? 'A period runs' : 'Periods run'} far into the future (maybe to the year 9999): Nepos read ${n === 1 ? 'its' : 'their'} first five years only`,
     'impIss_several-lines': (n) => `The file holds ${n} more line${n === 1 ? '' : 's'} after the first one, and Nepos cannot import that yet: leave the file out`,
     'impIss_trip-id-twice': (n, ids) => `${n} trip ID${n === 1 ? ' is' : 's are'} used by more than one trip (${ids}), so the file cannot be read as it is: leave the line out`,
@@ -1417,7 +1424,13 @@ export const STRINGS = {
     'impIss_seconds-dropped': (n) => `${n} tur${n === 1 ? '' : 'er'} har tider med sekunder (rundes ned til minuttet)`,
     'impIss_dated-skipped': (c, r) => `${c} innstilte og ${r} erstattede daterte turer hoppes over`,
     'impIss_trip-no-days': (n) => `${n} tur${n === 1 ? '' : 'er'} går ingen dager og importeres ikke`,
-    'impIss_days-guessed': (n) => `${n} tur${n === 1 ? '' : 'er'} har ingen ukedager og bare én eller to datoer (eller ingen): dagkoden er regnet ut fra ${n === 1 ? 'den' : 'dem'}, så sjekk ${n === 1 ? 'den' : 'dem'} i Redigering`,
+    'impIss_days-guessed': (cols, names) => {
+      const day = ['mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag', 'søndag'];
+      const c = cols[0];
+      const every = c?.weekdays.length === 7 ? 'hver dag' : `hver ${c?.weekdays.map((/** @type {number} */ w) => day[w - 1]).join(', ').replace(/, ([^,]*)$/, ' og $1')}`;
+      if (cols.length !== 1) return `${cols.length} turer går bare én eller to dager i datasettet, men får en dagkode som gjelder hver uke. Sjekk dem i Editor: ${names}`;
+      return `Tur ${c.label} ${c.dates.length ? `går bare ${c.dates.join(' og ')}` : 'har ingen datoer'} i datasettet, men får dagkode ${c.dayCode} og går da ${every}. Sjekk den i Editor.`;
+    },
     'impIss_period-clipped': (n) => `${n === 1 ? 'En periode går' : 'Perioder går'} langt fram i tid (kanskje til år 9999): Nepos leste bare de første fem årene`,
     'impIss_several-lines': (n) => `Filen har ${n} linje${n === 1 ? '' : 'r'} til etter den første, og det kan ikke Nepos importere ennå: la filen være`,
     'impIss_trip-id-twice': (n, ids) => `${n} tur-ID${n === 1 ? ' brukes' : '-er brukes'} av mer enn én tur (${ids}), så filen kan ikke leses slik den er: la linjen være`,

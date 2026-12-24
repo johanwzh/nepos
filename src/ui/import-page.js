@@ -86,7 +86,11 @@ export function issueText(i, draft = null) {
     case 'seconds-dropped': return t('impIss_seconds-dropped', i.trips);
     case 'dated-skipped': return t('impIss_dated-skipped', i.cancelled, i.replaced);
     case 'trip-no-days': return t('impIss_trip-no-days', i.trips.length);
-    case 'days-guessed': return t('impIss_days-guessed', i.trips.length);
+    case 'days-guessed': {
+      // each column: its trip number and first time ("1101 (1110)"), else the time; what it becomes (point 11)
+      const cols = (i.columns ?? []).map((/** @type {any} */ c) => ({ label: c.tripNo ? `${c.tripNo} (${c.dep})` : c.dep, dates: c.dates.map(dmy), dayCode: c.dayCode, weekdays: c.weekdays }));
+      return t('impIss_days-guessed', cols, list(cols.map((/** @type {any} */ c) => c.label), 8));
+    }
     case 'period-clipped': return t('impIss_period-clipped', i.periods.length);
     case 'several-lines': return t('impIss_several-lines', i.lines.length);
     case 'trip-id-twice': return t('impIss_trip-id-twice', i.trips.length, list(i.trips));
