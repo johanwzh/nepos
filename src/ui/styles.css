@@ -699,6 +699,8 @@ table#tbl { border-collapse: collapse; table-layout: fixed; }
 .g-td-time.is-anchor.is-dec { background: var(--g-dec-bg) !important; }
 
 .g-sfx-a, .g-sfx-p, .g-sfx-x { color: #cc0000; }
+/* #cc0000 is 2.9:1 on the dark table: the dark theme's own red (user 2026-12-24, point 1) */
+[data-theme="dark"] .g-sfx-a, [data-theme="dark"] .g-sfx-p, [data-theme="dark"] .g-sfx-x { color: #ff7070; }
 /* A line where the trip's date changes; the jump when more than one day (spec 2026-10-29-day-shift-lines) */
 /* A time on a later day than the day code: a translucent green from the right edge, wider per day (--d), over the
    marks so they stay readable (user 2026-10-30) */
@@ -1125,7 +1127,7 @@ body.marey-on .marey { display: block; }
 .an-node.an-l1 { padding-left: 18px; } .an-node.an-l2 { padding-left: 32px; opacity: .9; }
 .an-node.on { background: var(--accent); color: #fff; }
 .an-node.an-unk { font-style: italic; opacity: .7; }
-.an-n { opacity: .6; font-size: 11px; font-variant-numeric: tabular-nums; }
+.an-n { opacity: .85; font-size: 11px; font-variant-numeric: tabular-nums; }
 .an-bar-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .an-grow { flex: 1; }
 .an-crumbs { font-size: 12px; }
