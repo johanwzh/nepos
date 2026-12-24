@@ -13,6 +13,7 @@ import { writeRoute, deleteRoute } from '../project/routes.js';
 import { writeOrgs } from '../project/orgs-store.js';
 import { fillMissingPeriod } from './route-state.js';
 import { storeGrid, closeRoute } from './route-editor.js';
+import { justCreatedLines } from './line-rows.js';
 import { keepNetworksOf } from './networks.js';
 import { fileText } from '../core/ern/win1252.js';
 import { confirmLostLetters } from './lost-letters.js';
@@ -99,6 +100,7 @@ export async function duplicateLines(codes) {
     if (!confirmLostLetters([{ label: lineLabel(code), text }])) break; // letters the file cannot hold: the user decides
     if (!(await runAction(() => writeRoute(fs, newCode, text)))) break;
     app.routes = [...app.routes, { code: newCode, text, ...checkRouteFile(text) }];
+    justCreatedLines.add(newCode); // the Editor's list shows it before the Lists tab is drawn again
     made.push(newCode);
   }
   refreshAll();

@@ -324,3 +324,15 @@ describe('a new line made in the editor (backlog 161)', () => {
     expect([...document.querySelectorAll('.route-item[data-kind="line"]')].some((r) => /** @type {HTMLElement} */ (r).dataset.id === fresh)).toBe(true);
   });
 });
+
+describe('a line made by Duplicate or found in the folder (user 2026-12-24)', () => {
+  it('a duplicate stays in the navigator when the Lists tab was last shown without it', async () => {
+    app.fs = createMemoryFs(); initListsPage();
+    setPage('lists'); refreshAll(); setPage('edit');
+    const { duplicateLines } = await import('../../src/ui/line-batch.js');
+    const made = await duplicateLines([G]);
+    expect(made).toHaveLength(1);
+    refreshAll();
+    expect([...document.querySelectorAll('.route-item[data-kind="line"]')].some((r) => /** @type {HTMLElement} */ (r).dataset.id === made[0])).toBe(true);
+  });
+});

@@ -29,6 +29,7 @@ import { writeRoute } from '../project/routes.js';
 import { writeLineLinks } from '../project/links-store.js';
 import { checkRouteFile } from '../core/integrity/check.js';
 import { compareRouteCodes } from '../core/route-codes.js';
+import { justCreatedLines } from './line-rows.js';
 
 /** @typedef {import('../core/import/issues.js').Issue} Issue */
 
@@ -819,7 +820,7 @@ async function runImport(trigger) {
         await writeRoute(fs, l.code, l.text);
         // written: the line is in the project, and a second try must not write it again
         const { status, issues } = checkRouteFile(l.text);
-        if (same()) app.routes = [...app.routes, { code: l.code, text: l.text, status, issues }].sort((x, y) => compareRouteCodes(x.code, y.code));
+        if (same()) { app.routes = [...app.routes, { code: l.code, text: l.text, status, issues }].sort((x, y) => compareRouteCodes(x.code, y.code)); justCreatedLines.add(l.code); } // the Editor's list shows it at once
         b.written.add(l.id);
         imp.imported.add(l.id);
         done.push(l.id);

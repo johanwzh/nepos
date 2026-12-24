@@ -17,6 +17,7 @@ import { stopPlaceOf } from './fare-drafts.js';
 import { groupIssues } from '../core/issue-groups.js';
 import { recordExports, writeExports } from '../project/exports-store.js';
 import { lineFingerprint } from './line-fingerprint.js';
+import { justCreatedLines } from './line-rows.js';
 import { GROUPS_EXPORT, EXTERNAL } from './features.js';
 import { loadExternal } from '../project/external-store.js';
 import { refreshExternal, renderExternal, initExternalSection, onExternalChanged, todayLocal } from './external-section.js';
@@ -73,6 +74,7 @@ async function runCheck() {
   }
   if (app.fs !== fs) return null;
   const changedOnDisk = fresh.filter((r) => app.routes.some((old) => old.code === r.code && old.text !== r.text)).map((r) => r.code);
+  for (const r of fresh) if (!app.routes.some((old) => old.code === r.code)) justCreatedLines.add(r.code); // a file put in the folder meanwhile: the Editor list shows it
   app.routes = /** @type {any} */ (fresh);
 
   await refreshProjectQuays();

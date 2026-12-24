@@ -84,6 +84,29 @@ beforeEach(async () => {
   setPage('import');
 });
 
+describe('an imported line is in the line list of the Editor at once (user 2026-12-24)', () => {
+  it('after the Lists tab was last shown without it, the navigator still lists the imported line', async () => {
+    const { lineRowsInOrder } = await import('../../src/ui/project-items.js');
+    const { initListsPage } = await import('../../src/ui/lists-page.js');
+    initListsPage();
+    const OLD = 'aaaaaaaa-0000-4000-8000-0000000000aa';
+    const oldText = '#LEV;T;TST\r\n#RUT;-1;X1;Gammel;;6;\r\n#TRA;\r\n';
+    app.routes = [{ code: OLD, text: oldText, status: 'ok', issues: [] }];
+    setPage('lists'); refreshAll(); await settle(); // the list's last view holds only the old line
+    setPage('import');
+    await startWithLine();
+    /** @type {HTMLElement} */ (all('#imp-nav .imp-nav-issue').find((el) => el.textContent?.includes('TST:Operator:1'))).click();
+    await settle();
+    await pickOrg(0, 'Eksempel fylkeskommune');
+    await pickOrg(1, 'Eksempel Buss AS');
+    button('#imp-import').click();
+    await settle();
+    const mine = app.routes.map((r) => r.code).filter((c) => c !== OLD);
+    expect(mine).toHaveLength(1);
+    expect(lineRowsInOrder().map((r) => r.code)).toContain(mine[0]);
+  });
+});
+
 describe('the Import tab', () => {
   it('is a main tab, Alt+5 (left of Export), that starts by asking for a zip', () => {
     const tab = /** @type {HTMLElement} */ (document.querySelector('.tab[data-page="import"]'));

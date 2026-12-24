@@ -236,6 +236,18 @@ describe('export page', () => {
     expect(text).toContain('endret utenfor Nepos');
   });
 
+  it('a line file that appeared in the folder meanwhile is in the Editor list too (user 2026-12-24)', async () => {
+    const { lineRowsInOrder } = await import('../../src/ui/project-items.js');
+    const { initListsPage } = await import('../../src/ui/lists-page.js');
+    const { refreshAll } = await import('../../src/ui/shell.js');
+    await openProjectWith(route('NSR:Quay:11972'));
+    initListsPage(); setPage('lists'); refreshAll(); await settle(); setPage('edit'); // the list's last view holds line 50 only
+    await writeRoute(fs, '51', route('104').replace('#RUT;-1;50;', '#RUT;-1;51;')); // a file put in the folder from outside
+    await click('btn-netex');
+    expect(app.routes.map((r) => r.code).sort()).toEqual(['50', '51']);
+    expect(lineRowsInOrder().map((r) => r.code)).toContain('51');
+  });
+
   it('says so when the project folder cannot be read', async () => {
     await openProjectWith(route('NSR:Quay:11972'));
     fs.list = async () => { throw new Error('folder gone'); };
