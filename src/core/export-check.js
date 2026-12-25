@@ -33,7 +33,7 @@ export const CHECK_CODES = [
   'col-one-stop', 'no-name', 'org-not-in-register', 'org-register-missing', 'org-alias-format', 'org-alias-duplicate', 'org-not-in-project', 'no-mode', 'branding-missing', 'brandings-unreadable', 'table-set-name', 'no-calendar',
   'calendar-missing', 'calendar-empty', 'day-code', 'no-operating-days', 'calendars-unreadable', 'stop-not-seen', 'stop-mode',
   'stop-unchecked', 'col-decreasing', 'cell-dates-also', 'cell-dates-short', 'cancel-not-running', 'route-no-trips',
-  'route-changed-on-disk', 'org-alias-missing', 'no-submode', 'speed-over', 'speed-limit-high', 'dest-missing', 'vehicle-train-empty', 'vehicle-compound-empty', 'vehicle-ref-missing', 'dest-last-dropped', 'dest-via-text', 'dest-unserved', 'dest-not-on-route', 'vehicle-mode',
+  'route-changed-on-disk', 'org-alias-missing', 'no-submode', 'speed-over', 'speed-limit-high', 'dest-missing', 'vehicle-train-empty', 'vehicle-compound-empty', 'vehicle-ref-missing', 'dest-last-dropped', 'dest-via-text', 'dest-unserved', 'dest-unserved-same-stop', 'dest-not-on-route', 'vehicle-mode',
   'link-missing', 'link-imported', 'hub-lost', 'hub-stale', 'hub-missing-feeder', 'vehicle-limit', 'vehicle-limit-close', 'vehicle-route-check', 'tripno-overflow', 'tripno-parity', 'tripno-duplicate',
   'network-authority-mismatch', 'network-code-duplicate', 'network-copies-differ', 'set-submode', 'set-operator', 'mode-refused', 'submode-refused', 'set-submode-refused', 'route-never-runs', 'duplicate-trip-ids',
   'fares-unreadable', 'fare-price-missing', 'fare-not-accepted', 'fare-product-missing', 'fare-zones-empty', 'fare-no-base-price', 'fare-calendar-missing', 'ix-wait-long',
@@ -453,7 +453,13 @@ function checkDestinations(grid, col, add) {
   const word = (/** @type {string} */ s) => firstWord(s).toLowerCase();
   for (const seg of destSegments(grid, col)) {
     if (hasViaWord(seg.dest.text)) once('error', 'dest-via-text', { detail: seg.dest.text });
-    if (seg.state === 'unserved') { once('warning', 'dest-unserved', { detail: grid.stops[seg.row]?.name ?? '' }); continue; }
+    if (seg.state === 'unserved') {
+      // On another row of a stop the trip does call at (the same stop twice in a row, point 8): that row's own destination counts, this one is not used
+      const id = grid.stops[seg.row]?.stopId;
+      const sameStop = id != null && id !== '' && calls.some((c) => c.stopId === String(id));
+      once('warning', sameStop ? 'dest-unserved-same-stop' : 'dest-unserved', { detail: grid.stops[seg.row]?.name ?? '' });
+      continue;
+    }
     if (seg.state === 'last') { once('warning', 'dest-last-dropped', { detail: grid.stops[seg.row]?.name ?? '' }); continue; }
     // 'dest-not-on-route' (a destination or via the trip does not go on to) is off for now: too repetitive (user
     // 2026-10-20). Its code and texts are kept; set DEST_NOT_ON_ROUTE to bring it back.

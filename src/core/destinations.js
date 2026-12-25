@@ -40,11 +40,10 @@ export function destLabel(d) {
  * Every column gets a start (null = none yet) and a change list exactly as long as the stops; a change follows its stop when the stop's call
  * changes rows (waiting stop, the same stop twice in a row: moveDestsToCalls).
  * @param {{ stops: any[], cols: any[] }} grid
- * @param {any[]} [cols] only these columns (after an edit); all by default
  */
-export function normalizeDests(grid, cols = grid.cols) {
+export function normalizeDests(grid) {
   const n = grid.stops.length;
-  for (const col of cols) {
+  for (const col of grid.cols) {
     if (col.dest === undefined) col.dest = null;
     const old = Array.isArray(col.dests) ? col.dests : [];
     col.dests = Array.from({ length: n }, (_, i) => old[i] ?? null);
@@ -100,9 +99,10 @@ export function destRowMap(grid, col) {
  * @param {{ stops: any[] }} grid @param {{ cells: any[], dests: any[] }} col
  */
 export function moveDestsToCalls(grid, col) {
+  if (!col.dests?.some(Boolean)) return; // no change in this column: nothing can move (this runs on every redraw)
   const calls = journeyStops(grid, col);
   const middle = new Set(calls.slice(1, -1).map((c) => c.ri));
-  for (const [row, to] of [...destRowMap(grid, col)].sort((a, b) => b[0] - a[0])) {
+  for (const [row, to] of [...destRowMap(grid, col)].sort((a, b) => Math.abs(a[0] - a[1]) - Math.abs(b[0] - b[1]))) { // the nearest row first: it is the one that moves
     if (!col.dests[row] || col.dests[to] || !middle.has(to)) continue;
     col.dests[to] = col.dests[row];
     col.dests[row] = null;

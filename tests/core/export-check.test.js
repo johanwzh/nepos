@@ -329,12 +329,21 @@ describe('destinations', () => {
 
   it('warns about a change on a row the trip does not serve', () => {
     const rs = three();
-    // the third row is another stop than the first (it was the same stop ID: with the middle time gone that is one stop, point 8, 2026-12-25)
-    grid0(rs).stops[2].stopId = 'NSR:Quay:11972';
+    // the third row is a stop of its own (it was the same stop ID as the second row: with the middle time gone that is one stop, and the text is the other one below; points 8, 2026-12-25)
+    grid0(rs).stops[2].stopId = 'NSR:Quay:7299';
     grid0(rs).cols[0].cells[1] = null;
     grid0(rs).cols[0].dests[1] = { text: 'Jernbanetorget', vias: [] };
     grid0(rs).cols[0].dest = { text: 'Jernbanetorget', vias: [] };
     expect(destCodes(rs)).toEqual(['warning:dest-unserved']);
+  });
+
+  it('says it differently when the row the change sits on is another row of a stop the trip calls at (the same stop twice in a row, point 8)', () => {
+    const rs = three();
+    grid0(rs).stops[2].stopId = 'NSR:Quay:11972'; // the second and third row are one stop; the trip calls at it on the third row (the last call: it takes no destination, so the change stays on the second)
+    grid0(rs).cols[0].cells[1] = null;
+    grid0(rs).cols[0].dests[1] = { text: 'Jernbanetorget', vias: [] };
+    grid0(rs).cols[0].dest = { text: 'Jernbanetorget', vias: [] };
+    expect(destCodes(rs)).toEqual(['warning:dest-unserved-same-stop']);
   });
 
   it('does not warn about a destination or a via the trip does not go to (too repetitive, off for now: user 2026-10-20)', () => {

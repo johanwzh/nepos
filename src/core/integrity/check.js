@@ -189,6 +189,7 @@ export function checkRouteFile(text) {
     const { lost, destMoves } = analyzeRouteText(text);
     for (const { line, record } of lost) {
       if (!flagged.has(line)) damaged('lost-on-save', line, record);
+      flagged.add(line);
     }
     // The first of two times at the same stop is one call with the second (point 8): its destination goes to the stop's row, or stays where it is
     for (const { line, kept } of destMoves) {

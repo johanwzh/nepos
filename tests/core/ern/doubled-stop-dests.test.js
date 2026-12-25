@@ -9,7 +9,7 @@ import { findLostRecords } from '../../../src/core/integrity/roundtrip.js';
 import { checkRouteFile } from '../../../src/core/integrity/check.js';
 import { normalizeDests, destRowMap } from '../../../src/core/destinations.js';
 import { journeyStops } from '../../../src/core/netex/journeys.js';
-import { ern } from '../netex/review-c-helpers.js';
+import { ern, run } from '../netex/review-c-helpers.js';
 
 const DST = ['#DST;2;Bergen;', '#DST;3;Stavanger;'];
 /** Stops: S3 (row 0), A (row 1), X (row 2, passed), A (row 3), C (row 4). A trip that calls at rows 0, 1, 3, 4 calls twice in a row at A. */
@@ -100,6 +100,19 @@ describe('a doubled stop at the end of the trip', () => {
   });
 });
 
+describe('the Validation says it right when a destination stays on an unused row of a stop the trip calls at', () => {
+  it('a different change on both rows: a text about the stop\'s other row, not "where this trip does not stop"', () => {
+    const x = run(file(MID, ['#DSK;0;1;;2', '#DSK;0;3;;3']));
+    const codes = x.issues.map((i) => i.code);
+    expect(codes).toContain('dest-unserved-same-stop');
+    expect(codes).not.toContain('dest-unserved');
+  });
+  it('a change on a stop the trip does not call at keeps the old text', () => {
+    const x = run(file(MID, ['#DSK;0;2;;2']));
+    expect(x.issues.map((i) => i.code)).toContain('dest-unserved');
+  });
+});
+
 describe('what would really be lost still makes the line read-only', () => {
   it('a destination on the trip\'s last stop (nothing follows it)', () => {
     const text = file(MID, ['#DSK;0;4;;2']);
@@ -159,6 +172,17 @@ describe('normalizeDests: a change follows the stop when its row stops being the
     normalizeDests(grid);
     expect(texts(grid.cols[0].dests)).toEqual([null, null, null, 'Bergen', null]);
     expect([...destRowMap(grid, grid.cols[0])]).toEqual([]);
+  });
+  it('of several rows of the call, the nearest one moves (above and below the call alike)', () => {
+    const g = gridOf(ern({ rows: [3, 0, 1, 0, 2, 0, 1], cols: [{ t: ['0650', '0700', '', '0713', '', '0720', '0730'] }], extra: DST }));
+    g.grid.cols[0].dests[1] = d('Bergen'); g.grid.cols[0].dests[3] = d('Stavanger');
+    normalizeDests(g.grid); // three times in a row at A, the call is on row 5
+    expect(texts(g.grid.cols[0].dests)).toEqual([null, 'Bergen', null, null, null, 'Stavanger', null]);
+    const h = gridOf(ern({ rows: [3, 0, 1, 0, 0, 2], cols: [{ t: ['0650', '0700', '', '', '', '0730'] }], extra: DST }));
+    h.grid.stops[3].stopId = h.grid.stops[1].stopId; h.grid.stops[4].stopId = h.grid.stops[1].stopId; // rows 3 and 4 are untimed rows of the stop the trip calls at on row 1
+    h.grid.cols[0].dests[3] = d('Stavanger'); h.grid.cols[0].dests[4] = d('Bergen');
+    normalizeDests(h.grid);
+    expect(texts(h.grid.cols[0].dests)).toEqual([null, 'Stavanger', null, null, 'Bergen', null]); // the nearer row (3) moved, the farther stays
   });
   it('destRowMap: the earlier row of a doubled stop and a cleared sibling row both point to the call', () => {
     const { grid } = noDests();
