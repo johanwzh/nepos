@@ -80,12 +80,13 @@ export function journeyStops(grid, col) {
  * The same stop twice in a row is one call (user 2026-12-25): two calls at one stop with no route between them make no sense, so they are the arrival
  * (the first time) and the departure (the second) of one stop, as on a waiting stop with two rows. The call sits on the second row (as a waiting
  * stop sits on its departure row) and says where its arrival is (`arrRi`: interchanges and destinations on that row belong to it). `parts` are the
- * calls it was made of: a date switched off on one of the times takes only that time away (tripVariants). The one exception (open, the user has
- * not answered): a trip with no other stop than this one stays as it is, two calls.
+ * calls it was made of: a date switched off on one of the times takes only that time away (tripVariants). No exception (user
+ * 2026-12-25: Entur does not use round tours without intermediate stops): a trip with no other stop than this one is one stop, so no trip
+ * (the one-stop error of the export check).
  * @param {Call[]} calls @returns {Call[]}
  */
 function mergeSameStop(calls) {
-  if (calls.length < 2 || calls.every((c) => c.stopId === calls[0].stopId)) return calls;
+  if (calls.length < 2) return calls;
   /** @type {Call[][]} */
   const runs = [];
   for (const c of calls) {

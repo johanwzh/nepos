@@ -1,7 +1,7 @@
 // Point 8 of the user's 15 (backlog 153, 2026-12-25): a trip that calls at the same stop twice in a row (with other rows between that it leaves empty
 // or passes) is ONE call at that stop: arrival = the first time, departure = the second, as on a waiting stop with two rows. It was two calls with no
-// route between them, and a warning ("same-stop-twice"). The one exception (OPEN, the user has not answered): a trip with no other stop than this
-// one stays two calls.
+// route between them, and a warning ("same-stop-twice"). No exception (user, 2026-12-25: Entur does not use round tours without intermediate stops, so
+// two stops in a row are treated as always): a trip with no other stop than this one is ONE stop, and gets the one-stop error.
 import { describe, it, expect } from 'vitest';
 import { parseERN } from '../../../src/core/ern/parse.js';
 import { journeyStops, tripVariants, callAt, isExportedTrip } from '../../../src/core/netex/journeys.js';
@@ -45,10 +45,10 @@ describe('journeyStops: the same stop twice in a row is one call', () => {
     const calls = journeyStops(grid, grid.cols[0]);
     expect(calls.map((c) => [c.arrCell?.time ?? null, c.depCell.time])).toEqual([['0700', '0710'], [null, '0720']]);
   });
-  it('EXCEPTION (open): a trip with no other stop than this one stays two calls', () => {
+  it('no exception: a trip with no other stop than this one is one call, so not a trip', () => {
     const { grid } = gridOf(ern({ rows: [0, 1, 0], cols: [{ t: ['0700', '', '0713'] }] }));
-    expect(journeyStops(grid, grid.cols[0])).toHaveLength(2);
-    expect(isExportedTrip(grid, grid.cols[0])).toBe(true);
+    expect(journeyStops(grid, grid.cols[0])).toHaveLength(1);
+    expect(isExportedTrip(grid, grid.cols[0])).toBe(false);
   });
   it('callAt finds the merged call from either row, and a waiting stop from its arrival row as before', () => {
     const { grid } = gridOf(ern({ rows: ROWS, cols: [{ t: TWICE }] }));
@@ -106,10 +106,11 @@ describe('the export of such a trip', () => {
     const x = run(ern({ rows: [3, 0, 1, 0, 2], cols: [{ t: ['0650', '0713', '', '0700', '0720'] }] }));
     expect(x.issues.some((i) => i.level === 'error' && i.code === 'col-decreasing')).toBe(true);
   });
-  it('the exception: a trip that only has this stop is two calls and exports (no warning)', () => {
+  it('a trip that only has this stop gets the error a trip with one stop has always had, in plain words', () => {
     const x = run(ern({ rows: [0, 1, 0], cols: [{ t: ['0700', '', '0713'] }] }));
-    expect(passing(x.line)).toEqual([[null, '07:00:00'], ['07:13:00', null]]);
-    expect(x.issues.map((i) => i.code)).not.toContain('same-stop-twice');
+    expect(x.issues.filter((i) => i.code === 'col-one-stop').map((i) => i.level)).toEqual(['error']);
+    expect(STRINGS.en['chk:col-one-stop']).toBe('This trip has only one stop; a trip needs at least two.');
+    expect(STRINGS.no['chk:col-one-stop']).toBe('Denne turen har bare ett stopp; en tur trenger minst to.');
   });
   it('a/p/x on either time count as on a waiting stop: an a on the first time keeps boarding off at the stop', () => {
     const x = run(ern({ rows: [3, 0, 1, 0, 2], cols: [{ t: ['0650', '0700', '', '0713', '0720'], m: [0, 4, 0, 0, 0] }] }));

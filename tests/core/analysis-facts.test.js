@@ -35,12 +35,10 @@ describe('the same stop twice in a row (review 57, F-13; point 8, 2026-12-25: on
     expect(f.legs.map((l) => l.km)).toEqual([1, 2.5]);
     expect(f.km).toBe(3.5);
   });
-  it('the exception (open): a trip with no other stop than this one keeps its two calls and a 0 km leg', () => {
+  it('no exception (user 2026-12-25): a trip with no other stop than this one is one stop, so it is no trip and has no fact', () => {
     const same = [stop('A', Q(1)), stop('X', Q(2)), stop('A', Q(1))];
     const rs = line([], { grids: { '0:0': { stops: same, cols: [{ dayCode: 'D', uid: '5f0c2e1a-1111-4aaa-8bbb-00000000000b', cells: ['0700', '|', '0710'].map((x) => cell(x)) }] } } });
-    const [f] = facts(rs);
-    expect(f.calls.map((c) => c.stopId)).toEqual([Q(1), Q(1)]);
-    expect(f.legs.map((l) => l.km)).toEqual([0]);
+    expect(facts(rs)).toEqual([]);
   });
 });
 
