@@ -234,7 +234,7 @@ export function expectedTrips({ codespace: cs, routes, calendars, orgs, orgMode 
         /** @param {any} col @param {number} ci */
         const baseId = (col, ci) => (col?.uid && UUID_PATTERN.test(col.uid) ? `${cs}:ServiceJourney:${col.uid}` : `${cs}:ServiceJourney:${code}-${di}-${per.id}-${ci}`);
         /** @param {string} base @param {any} v */
-        const variantId = (base, v) => (v.main ? base : `${cs}:ServiceJourney:${uuid5(`${base}|calls:${v.calls.map((/** @type {any} */ c) => c.ri).join(',')}`)}`);
+        const variantId = (base, v) => (v.main ? base : `${cs}:ServiceJourney:${uuid5(`${base}|calls:${v.calls.map((/** @type {any} */ c) => (c.parts ? `${c.ri}m${c.arrRi}` : c.ri)).join(',')}`)}`);
         const daysOfCol = (/** @type {any} */ col) => tripDays(periodDays, col);
         grid.cols.forEach((/** @type {any} */ col, /** @type {number} */ ci) => {
           for (const v of tripVariants(grid, col, daysOfCol(col))) {
@@ -247,7 +247,8 @@ export function expectedTrips({ codespace: cs, routes, calendars, orgs, orgMode 
               const last = i === v.calls.length - 1;
               const both = [c.arrCell, c.depCell];
               // a destination (even the same text again) that starts between the call before and this one
-              const dest = i === 0 ? destAt(c.ri) : !last && segs.some((g) => g.row > v.calls[i - 1].ri && g.row <= c.ri) ? destAt(c.ri) : null;
+              const dr = (/** @type {any} */ x) => x.destRi ?? x.ri; // a call that keeps one of two merged times stands on the row its destination was moved to
+              const dest = i === 0 ? destAt(dr(c)) : !last && segs.some((g) => g.row > dr(v.calls[i - 1]) && g.row <= dr(c)) ? destAt(dr(c)) : null;
               return { stopId: c.stopId, arr: cellMins(last ? (c.arrCell ?? c.depCell) : i === 0 ? null : c.arrCell), dep: last ? null : cellMins(c.depCell),
                 notes: [...new Set(both.map((x) => x?.note?.trim().replace(NOT_XML, '')).filter(Boolean))],
                 // Nobody gets off at the first stop nor on at the last; an "a" (alighting only) or "p" (boarding only) on either time of the stop counts
@@ -261,7 +262,7 @@ export function expectedTrips({ codespace: cs, routes, calendars, orgs, orgMode 
             // Interchanges, on the same conditions as the export (line.js)
             for (let ri = 0; ri < grid.stops.length; ri++) {
               const cell = col.cells[ri];
-              const here = (/** @type {any[]} */ calls, /** @type {number} */ row) => calls.findIndex((c) => c.ri === row || c.arrRi === row);
+              const here = (/** @type {any[]} */ calls, /** @type {number} */ row) => calls.findIndex((c) => c.ri === row || c.arrRi === row || c.parts?.some((/** @type {any} */ p) => p.ri === row || p.arrRi === row));
               const k = cell?.interchange ? here(v.calls, ri) : -1;
               if (!cell?.interchange || k < 0) continue;
               const { targetC, targetR } = cell.interchange;

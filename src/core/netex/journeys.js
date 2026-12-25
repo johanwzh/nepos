@@ -13,14 +13,17 @@ import { UUID_PATTERN } from '../ern/serialize.js';
 export const sjIdFor = (cs, routeCode, col, di, per, ci) => (col?.uid && UUID_PATTERN.test(col.uid) ? `${cs}:ServiceJourney:${col.uid}` : `${cs}:ServiceJourney:${routeCode}-${di}-${per.id}-${ci}`);
 
 /** A variant's ServiceJourney ID: the usual one keeps the column's, the others are derived from it. @param {string} cs @param {string} base @param {{ calls: any[], main: boolean }} v */
-export const variantSjIdOf = (cs, base, v) => (v.main ? base : `${cs}:ServiceJourney:${uuid5(`${base}|calls:${v.calls.map((c) => c.ri).join(',')}`)}`);
+export const variantSjIdOf = (cs, base, v) => (v.main ? base : `${cs}:ServiceJourney:${uuid5(`${base}|calls:${v.calls.map(callKey).join(',')}`)}`);
+
+/** A call in a variant ID: its row, and for a call made of the same stop twice or more in a row also where its arrival is (the second time alone has the row too). @param {{ ri: number, arrRi?: number, parts?: any[] }} c */
+export const callKey = (c) => (c.parts ? `${c.ri}m${c.arrRi}` : String(c.ri));
 
 /**
  * The call of a variant at a grid row: the call on that row, or the one whose arrival time is on it (a waiting stop, or the same stop twice in a row:
  * `arrRi` is the row of the arrival, next to the departure row or not).
- * @param {{ ri: number, arrRi?: number }[]} calls @param {number} ri
+ * @param {{ ri: number, arrRi?: number, parts?: { ri: number, arrRi?: number }[] }[]} calls @param {number} ri
  */
-export const callAt = (calls, ri) => calls.findIndex((c) => c.ri === ri || c.arrRi === ri);
+export const callAt = (calls, ri) => calls.findIndex((c) => c.ri === ri || c.arrRi === ri || !!c.parts?.some((p) => p.ri === ri || p.arrRi === ri));
 
 /**
  * The journeys an interchange joins on the target side (review 28, B-5): each variant of the target trip that calls at the target row and
@@ -45,7 +48,7 @@ export function interchangeTargets(from, k, tgtVariants, targetR) {
 /** @param {any} cell */
 const timed = (cell) => !!cell?.time && cell.time !== '|';
 
-/** @typedef {{ ri: number, arrRi?: number, stopId: string, name: string, arrCell: any, depCell: any, parts?: Call[] }} Call */
+/** @typedef {{ ri: number, arrRi?: number, destRi?: number, stopId: string, name: string, arrCell: any, depCell: any, parts?: Call[] }} Call */
 
 /**
  * The calls of one trip. A dwell arrival row (same stop as the row below) is folded into the
@@ -101,7 +104,7 @@ function mergeCalls(list) {
   if (list.length === 1) return list[0];
   const first = list[0], last = list[list.length - 1];
   return { ri: last.ri, arrRi: first.arrCell ? first.arrRi : first.ri, stopId: first.stopId, name: last.name, arrCell: first.arrCell ?? first.depCell, depCell: last.depCell,
-    parts: list.flatMap((c) => c.parts ?? [c]) };
+    parts: list.flatMap((c) => c.parts ?? [c]), ...(last.destRi != null ? { destRi: last.destRi } : {}) };
 }
 
 /** A trip is exported when it calls at two or more stops. @param {{ stops: any[] }} grid @param {{ cells: any[] }} col */
@@ -160,7 +163,9 @@ export function tripVariants(grid, col, days) {
     /** @type {any} */ (groups.get(key)).days.push(d);
   }
   const full = calls.map((_, i) => i).join(',');
-  const list = [...groups].map(([key, g]) => ({ key, calls: g.picks.map((p) => (p.js ? mergeCalls(p.js.map((j) => /** @type {Call[]} */ (calls[p.i].parts)[j])) : calls[p.i])), days: g.days }));
+  // A call that keeps only some of its times keeps the row its destination was moved to (destRi); calls that become the same stop in a row
+  // because a stop between them is off that day are one call (as in the main trip)
+  const list = [...groups].map(([key, g]) => ({ key, days: g.days, calls: mergeSameStop(g.picks.map((p) => (p.js ? { ...mergeCalls(p.js.map((j) => /** @type {Call[]} */ (calls[p.i].parts)[j])), destRi: calls[p.i].ri } : calls[p.i]))) }));
   const mainKey = groups.has(full) ? full : list.reduce((a, b) => (b.days.length > a.days.length ? b : a)).key;
   list.sort((a, b) => (a.key === mainKey ? -1 : b.key === mainKey ? 1 : 0));
   return list.map((v) => ({ calls: v.calls, days: v.days, main: v.key === mainKey }));

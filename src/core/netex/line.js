@@ -123,7 +123,9 @@ export function genLineXml(routeCode, rs, data, { timestamp } = {}) {
                     // The destination starting at each call: the trip's start on the first, a change further on
                     const segs = destSegments(grid, col).filter((s) => s.state === 'ok');
                     const inEffect = (/** @type {number} */ row) => segs.filter((s) => s.row <= row).pop()?.dest ?? null;
-                    const callDests = calls.map((c, i) => (i === 0 ? inEffect(c.ri) : i < calls.length - 1 && inEffect(c.ri) !== inEffect(calls[i - 1].ri) ? inEffect(c.ri) : null));
+                    // (a call that keeps one of two merged times stands on the row its destination was moved to: destRi)
+                    const dr = (/** @type {any} */ c) => c.destRi ?? c.ri;
+                    const callDests = calls.map((c, i) => (i === 0 ? inEffect(dr(c)) : i < calls.length - 1 && inEffect(dr(c)) !== inEffect(dr(calls[i - 1])) ? inEffect(dr(c)) : null));
                     jpStopList.forEach((st, i) => { /** @type {any} */ (st).dd = callDests[i]; });
 
                     // JP key = the stop sequence and the boarding rules at each stop (a/p/x): trips that differ
