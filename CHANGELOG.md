@@ -2,6 +2,12 @@
 
 Newest first. Version rule: fixes and tweaks x.x.+1, new features x.+1.0, major or breaking changes +1.0.0.
 
+## 2.8.4 — 2026-12-25
+
+**Bug fixes**
+
+A multitude of bugs were fixed in this version: saving, opening, importing, exporting and typing in the timetable are all a bit more robust.
+
 ## 2.8.3 — 2026-12-22
 
 **New features**
