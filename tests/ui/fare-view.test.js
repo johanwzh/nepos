@@ -191,16 +191,16 @@ describe('prices typed here and not applied yet count as unsaved (review 14)', (
 describe('Discard stays on between the tables (point 5, user 24 December 2026)', () => {
   const discard = () => /** @type {HTMLButtonElement} */ (qa('.fv-discard')[0]);
   /** The product on table A (q1 q2 q3) and a second table B with stops of its own (q7 q8 q9), A shown. */
-  const twoTables = () => {
+  const twoTables = (/** @type {string[]} */ bIds = ['q7', 'q8', 'q9']) => {
     app.dirty = false;
     const p = newProduct('Enkel', cats); give(p); toggleFareView();
     const rs = app.routeState, first = rs.tableSets.find((/** @type {any} */ s) => s.id === rs.activeSet), per = rs.periods.find((/** @type {any} */ x) => x.setId === first.id);
     rs.tableSets.push({ id: 99, name: 'Tilbake', uid: 'u2', fareIds: [p.id] });
     rs.periods.push({ ...per, id: 'p99', setId: 99 });
-    rs.grids['p99:99'] = { ...structuredClone(rs.grids[`${per.id}:${first.id}`] ?? {}), stops: ['q7', 'q8', 'q9'].map((id, i) => stop('XYZ'[i], id)), cols: [col(['0700', '0710', '0720'])] };
+    rs.grids['p99:99'] = { ...structuredClone(rs.grids[`${per.id}:${first.id}`] ?? {}), stops: bIds.map((id, i) => stop(['q1', 'q2', 'q3'].includes(id) ? names[Number(id[1]) - 1] : 'XYZW'[i], id)), cols: [col(bIds.map((_, i) => '0' + (7 + i) + '00'))] };
     // switching the table loads that table's grid, as the editor does
     const showA = () => { rs.activeSet = first.id; rs.activePer = per.id; load(['q1', 'q2', 'q3']); };
-    const showB = () => { rs.activeSet = 99; rs.activePer = 'p99'; load(['q7', 'q8', 'q9']); };
+    const showB = () => { rs.activeSet = 99; rs.activePer = 'p99'; load(bIds); };
     return { p, showA, showB };
   };
   it('after a flip to the other table and back, Discard is on for the table with unapplied prices, and takes back that table\'s prices only', () => {
@@ -221,6 +221,43 @@ describe('Discard stays on between the tables (point 5, user 24 December 2026)',
     discard().click();
     expect(Object.values(currentProduct(p.id)?.prices ?? {})).toEqual([]);
     expect(unsavedTotal()).toBe(0); // nothing is left of the edit
+  });
+  it('a table over the same stops the other way, with one more stop (no square mate), does not claim the first table\'s prices (review of 5, D1)', () => {
+    // A: q1 q2 q3. B: q3 q2 q1 q7 has no mate, so it does not show the way back of A's pairs: they are not its to discard
+    const { p, showA, showB } = twoTables(['q3', 'q2', 'q1', 'q7']);
+    typeIn(/** @type {HTMLInputElement} */ (qa('.fm-in')[0]), '15');
+    typeIn(/** @type {HTMLInputElement} */ (qa('.fm-in')[1]), '20');
+    showB();
+    expect(discard().disabled).toBe(true); // B has nothing unapplied
+    discard().click();
+    expect(Object.values(currentProduct(p.id)?.prices ?? {}).sort()).toEqual([15, 20]); // A's prices are still there
+    showA();
+    expect(discard().disabled).toBe(false);
+  });
+  it('with a square mate (the same stops the other way) the mirrored price goes back with the typed one', () => {
+    const { p, showA, showB } = twoTables(['q3', 'q2', 'q1']);
+    app.routeState.tableSets[0].direction = 'outbound'; app.routeState.tableSets.find((/** @type {any} */ x) => x.id === 99).direction = 'inbound';
+    showA();
+    typeIn(/** @type {HTMLInputElement} */ (qa('.fm-in:not([readonly])')[0]), '15'); // the upper cells are the mate's: shown, not typed
+    showB();
+    const typed = Object.keys(currentProduct(p.id)?.prices ?? {}).length; // the typed price and its way back (the mirror)
+    expect(typed).toBe(2);
+    expect(discard().disabled).toBe(false);
+    showA();
+    discard().click();
+    expect(Object.keys(currentProduct(p.id)?.prices ?? {})).toHaveLength(0);
+    expect(unsavedTotal()).toBe(0);
+  });
+  it('after an Apply that could not be written (a product with no name stays a draft), Discard takes back the accepted mark too: nothing is left (review of 5)', async () => {
+    app.dirty = false;
+    const p = newProduct('', cats); give(p); toggleFareView();
+    typeIn(/** @type {HTMLInputElement} */ (qa('.fm-in')[0]), '15');
+    qa('.fv-apply')[0].click(); await flush(); await flush();
+    expect(app.fareDrafts.size).toBe(1); // kept: it has no name
+    expect(discard().disabled).toBe(false);
+    discard().click();
+    expect(Object.values(currentProduct(p.id)?.prices ?? {})).toEqual([]);
+    expect(app.fareDrafts.size).toBe(0);
   });
   it('after Apply the table has nothing unapplied: Discard is off, and a flip does not turn it on', async () => {
     const { showA, showB } = twoTables();

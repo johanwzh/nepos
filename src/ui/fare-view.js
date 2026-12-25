@@ -55,8 +55,12 @@ export function discardFareViewEdits() {
   if (state.on) draw();
 }
 
-/** The price pairs of a table's matrix, both ways (typing a price may set the way back too). @param {NonNullable<ReturnType<typeof matrixFor>>} m */
-const cellKeys = (m) => requiredCells(m.stops, m.mateStops).flatMap((c) => [pairKey(c.from, c.to), pairKey(c.to, c.from)]);
+/**
+ * The price pairs this table shows. Not the way back of each: with a square mate the mirrored pair is one of the required cells already, and without
+ * one the way back is not shown, so it is another table's (review of point 5: it let Discard on one table delete the prices of a table over the same stops the other way).
+ * @param {NonNullable<ReturnType<typeof matrixFor>>} m
+ */
+const cellKeys = (m) => requiredCells(m.stops, m.mateStops).map((c) => pairKey(c.from, c.to));
 
 /** The product as last saved (without the drafts), or null for one that was never saved. @param {string} id */
 const savedProduct = (id) => app.fares.products.find((p) => p.id === id) ?? null;
@@ -85,7 +89,10 @@ function discardHere(productId, m) {
     for (const k of cellKeys(m)) { if (saved && saved.prices[k] != null) prices[k] = saved.prices[k]; else delete prices[k]; }
     const mirror = { ...now.mirror };
     if (saved && m.code in saved.mirror) mirror[m.code] = saved.mirror[m.code]; else delete mirror[m.code];
-    const next = { ...now, prices, mirror };
+    // the matrix's accepted mark goes back too (an Apply that was not written kept it in the draft)
+    const confirmed = { ...now.confirmed };
+    if (saved && m.key in saved.confirmed) confirmed[m.key] = saved.confirmed[m.key]; else delete confirmed[m.key];
+    const next = { ...now, prices, mirror, confirmed };
     if (saved && canon(next) === canon(saved)) app.fareDrafts.delete(`p:${productId}`); // nothing left to apply
     else setProductDraft(next); // another table's prices, or an edit made on the Fares page, stay
   }
