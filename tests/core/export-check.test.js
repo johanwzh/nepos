@@ -218,10 +218,19 @@ describe('checkForExport', () => {
 
     it('exports a trip\'s own dates and a time switched off on some days without a warning', () => {
       const rs = three();
+      // three different stops (the third row was the first row's stop: with the middle time off that is one stop on that day, see below)
+      grid0(rs).stops[2].stopId = 'NSR:Quay:7299';
+      const quayInfo = new Map([...NSR, ['NSR:Quay:7299', bus('NSR:Quay:7299', 'Tredje')]]);
       grid0(rs).cols[0].dates = [{ from: '20260301', to: '20260301', on: false }];
-      expect(codes(check(rs))).toEqual([]);
+      expect(codes(check(rs, { quayInfo }))).toEqual([]);
       grid0(rs).cols[0].cells[1].dates = [{ from: '20260302', to: '20260302', on: false }];
-      expect(codes(check(rs))).toEqual([]);
+      expect(codes(check(rs, { quayInfo }))).toEqual([]);
+    });
+
+    it('a round trip A, B, A with B switched off on a day is one stop that day (the same stop twice in a row, point 8): the warning says so', () => {
+      const rs = three();
+      grid0(rs).cols[0].cells[1].dates = [{ from: '20260302', to: '20260302', on: false }];
+      expect(codes(check(rs))).toEqual(['warning:cell-dates-short']);
     });
 
     it('warns that "runs also" on a single time does nothing', () => {
