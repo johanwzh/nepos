@@ -25,14 +25,22 @@ describe('the table sets own operator (review 57, G-4)', () => {
   });
 });
 
-describe('the same stop twice in a row (review 57, F-13)', () => {
-  it('the leg from a stop to itself is 0 km, so the trip still has its km (it was unknown)', () => {
+describe('the same stop twice in a row (review 57, F-13; point 8, 2026-12-25: one call)', () => {
+  it('is one call, so there is no leg from the stop to itself and the trip has its km', () => {
     const rs = line([{ dayCode: 'D', uid: '5f0c2e1a-1111-4aaa-8bbb-00000000000b', cells: ['0700', '0710', '|', '0715', '0725'].map((x) => cell(x)) }],
       { grids: { '0:0': { stops: [stop('A', Q(1)), stop('B', Q(2)), stop('X', Q(3)), stop('B', Q(2)), stop('C', Q(3))], cols: [{ dayCode: 'D', uid: '5f0c2e1a-1111-4aaa-8bbb-00000000000b', cells: ['0700', '0710', '|', '0715', '0725'].map((x) => cell(x)) }] } } });
     const [f] = facts(rs, { links: Object.fromEntries([link(1, 2, 1000), link(2, 3, 2500)]) });
-    expect(f.calls.map((c) => c.stopId)).toEqual([Q(1), Q(2), Q(2), Q(3)]);
-    expect(f.legs.map((l) => l.km)).toEqual([1, 0, 2.5]);
+    expect(f.calls.map((c) => c.stopId)).toEqual([Q(1), Q(2), Q(3)]);
+    expect(f.calls[1]).toMatchObject({ arr: 430, dep: 435 }); // 0710 in, 0715 out: the wait is in the call
+    expect(f.legs.map((l) => l.km)).toEqual([1, 2.5]);
     expect(f.km).toBe(3.5);
+  });
+  it('the exception (open): a trip with no other stop than this one keeps its two calls and a 0 km leg', () => {
+    const same = [stop('A', Q(1)), stop('X', Q(2)), stop('A', Q(1))];
+    const rs = line([], { grids: { '0:0': { stops: same, cols: [{ dayCode: 'D', uid: '5f0c2e1a-1111-4aaa-8bbb-00000000000b', cells: ['0700', '|', '0710'].map((x) => cell(x)) }] } } });
+    const [f] = facts(rs);
+    expect(f.calls.map((c) => c.stopId)).toEqual([Q(1), Q(1)]);
+    expect(f.legs.map((l) => l.km)).toEqual([0]);
   });
 });
 

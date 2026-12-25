@@ -16,6 +16,7 @@ import { periodsOf } from './route-state.js';
 import { newHub, hubRows, hubState } from '../core/interchanges/hub.js';
 import { effectiveTripNo } from '../core/trip-numbers.js';
 import { lineTrips } from '../core/interchanges/trips.js';
+import { callAt } from '../core/netex/journeys.js';
 import { candidates } from '../core/interchanges/match.js';
 import { proposals, approve } from '../core/interchanges/proposals.js';
 import { cellToMins } from '../core/interpolate.js';
@@ -167,7 +168,7 @@ function drawTimeline(el, ri) {
   const feeders = new Map();
   for (const o of ours) {
     if (o.block) continue;
-    const trip = trips.find((x) => x.uid === o.trip && x.calls.some((k) => k.ri === ri));
+    const trip = trips.find((x) => x.uid === o.trip && callAt(x.calls, ri) >= 0);
     if (!trip) continue;
     for (const cand of candidates(wide, ri, trip, all, { ...c, memo })) {
       const r = lineState(cand.line);

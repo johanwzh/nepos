@@ -15,8 +15,12 @@ export const sjIdFor = (cs, routeCode, col, di, per, ci) => (col?.uid && UUID_PA
 /** A variant's ServiceJourney ID: the usual one keeps the column's, the others are derived from it. @param {string} cs @param {string} base @param {{ calls: any[], main: boolean }} v */
 export const variantSjIdOf = (cs, base, v) => (v.main ? base : `${cs}:ServiceJourney:${uuid5(`${base}|calls:${v.calls.map((c) => c.ri).join(',')}`)}`);
 
-/** The call of a variant at a grid row: the call on that row, or the one whose arrival time is on it (a waiting stop). @param {{ ri: number, arrCell?: any }[]} calls @param {number} ri */
-export const callAt = (calls, ri) => calls.findIndex((c) => c.ri === ri || (c.arrCell && c.ri - 1 === ri));
+/**
+ * The call of a variant at a grid row: the call on that row, or the one whose arrival time is on it (a waiting stop, or the same stop twice in a row:
+ * `arrRi` is the row of the arrival, next to the departure row or not).
+ * @param {{ ri: number, arrRi?: number }[]} calls @param {number} ri
+ */
+export const callAt = (calls, ri) => calls.findIndex((c) => c.ri === ri || c.arrRi === ri);
 
 /**
  * The journeys an interchange joins on the target side (review 28, B-5): each variant of the target trip that calls at the target row and
@@ -41,31 +45,62 @@ export function interchangeTargets(from, k, tgtVariants, targetR) {
 /** @param {any} cell */
 const timed = (cell) => !!cell?.time && cell.time !== '|';
 
+/** @typedef {{ ri: number, arrRi?: number, stopId: string, name: string, arrCell: any, depCell: any, parts?: Call[] }} Call */
+
 /**
  * The calls of one trip. A dwell arrival row (same stop as the row below) is folded into the
  * departure row's call where the departure row has a time in this column; otherwise it is an
- * ordinary call. Rows without a time or without a stop ID are not calls.
+ * ordinary call. Rows without a time or without a stop ID are not calls. The same stop twice in a row (rows between them
+ * passed or empty) is one call, see mergeSameStop.
  * @param {{ stops: any[] }} grid
  * @param {{ cells: any[] }} col
- * @returns {{ ri: number, stopId: string, name: string, arrCell: any, depCell: any }[]}
+ * @returns {Call[]}
  */
 export function journeyStops(grid, col) {
+  /** @type {Call[]} */
   const calls = [];
-  let pendingArrival = null;
+  let pendingArrival = null, pendingRi = -1;
   for (let ri = 0; ri < grid.stops.length; ri++) {
     const stop = grid.stops[ri];
     const cell = col.cells[ri];
     if (stop.isDwellArr && timed(col.cells[ri + 1])) {
-      if (timed(cell)) pendingArrival = cell;
+      if (timed(cell)) { pendingArrival = cell; pendingRi = ri; }
       continue;
     }
     if (!timed(cell)) { pendingArrival = null; continue; }
-    const arrCell = pendingArrival;
+    const arrCell = pendingArrival, arrRi = pendingRi;
     pendingArrival = null;
     if (stop.stopId == null || stop.stopId === '') continue;
-    calls.push({ ri, stopId: String(stop.stopId), name: stop.name, arrCell, depCell: cell });
+    calls.push({ ri, stopId: String(stop.stopId), name: stop.name, arrCell, depCell: cell, ...(arrCell ? { arrRi } : {}) });
   }
-  return calls;
+  return mergeSameStop(calls);
+}
+
+/**
+ * The same stop twice in a row is one call (user 2026-12-25): two calls at one stop with no route between them make no sense, so they are the arrival
+ * (the first time) and the departure (the second) of one stop, as on a waiting stop with two rows. The call sits on the second row (as a waiting
+ * stop sits on its departure row) and says where its arrival is (`arrRi`: interchanges and destinations on that row belong to it). `parts` are the
+ * calls it was made of: a date switched off on one of the times takes only that time away (tripVariants). The one exception (open, the user has
+ * not answered): a trip with no other stop than this one stays as it is, two calls.
+ * @param {Call[]} calls @returns {Call[]}
+ */
+function mergeSameStop(calls) {
+  if (calls.length < 2 || calls.every((c) => c.stopId === calls[0].stopId)) return calls;
+  /** @type {Call[][]} */
+  const runs = [];
+  for (const c of calls) {
+    const run = runs[runs.length - 1];
+    if (run && run[0].stopId === c.stopId) run.push(c); else runs.push([c]);
+  }
+  return runs.map(mergeCalls);
+}
+
+/** One call from calls at the same stop in a row: the first time is its arrival, the last its departure. @param {Call[]} list @returns {Call} */
+function mergeCalls(list) {
+  if (list.length === 1) return list[0];
+  const first = list[0], last = list[list.length - 1];
+  return { ri: last.ri, arrRi: first.arrCell ? first.arrRi : first.ri, stopId: first.stopId, name: last.name, arrCell: first.arrCell ?? first.depCell, depCell: last.depCell,
+    parts: list.flatMap((c) => c.parts ?? [c]) };
 }
 
 /** A trip is exported when it calls at two or more stops. @param {{ stops: any[] }} grid @param {{ cells: any[] }} col */
@@ -99,23 +134,32 @@ export function routeHasTrips(rs, calendars) {
  */
 export function tripVariants(grid, col, days) {
   const calls = journeyStops(grid, col);
-  const offOf = calls.map((c) => {
+  /** The days a call's own times are switched off. @param {Call} c */
+  const offOfCall = (c) => {
     /** @type {Set<string>} */
     const off = new Set();
     for (const cell of [c.arrCell, c.depCell]) for (const r of cell?.dates ?? []) if (!r.on) for (const d of rangeDays(r)) off.add(d);
     return off;
-  });
-  if (!days.length || offOf.every((s) => !s.size)) return [{ calls, days, main: true }];
-  /** @type {Map<string, { idx: number[], days: string[] }>} */
+  };
+  // a call made of the same stop twice in a row (mergeSameStop) loses only the time that is off on a day, not the whole stop
+  const offOf = calls.map((c) => (c.parts ? c.parts.map(offOfCall) : [offOfCall(c)]));
+  if (!days.length || offOf.every((parts) => parts.every((s) => !s.size))) return [{ calls, days, main: true }];
+  /** @type {Map<string, { picks: { i: number, js: number[] | null }[], days: string[] }>} */
   const groups = new Map();
   for (const d of days) {
-    const idx = calls.map((_, i) => i).filter((i) => !offOf[i].has(d));
-    const key = idx.join(',');
-    if (!groups.has(key)) groups.set(key, { idx, days: [] });
+    /** @type {{ i: number, js: number[] | null }[]} */
+    const picks = [];
+    calls.forEach((c, i) => {
+      const parts = offOf[i];
+      const js = parts.map((s, j) => (s.has(d) ? -1 : j)).filter((j) => j >= 0);
+      if (js.length === parts.length) picks.push({ i, js: null }); else if (js.length) picks.push({ i, js });
+    });
+    const key = picks.map((p) => (p.js ? `${p.i}.${p.js.join('.')}` : String(p.i))).join(',');
+    if (!groups.has(key)) groups.set(key, { picks, days: [] });
     /** @type {any} */ (groups.get(key)).days.push(d);
   }
   const full = calls.map((_, i) => i).join(',');
-  const list = [...groups].map(([key, g]) => ({ key, calls: g.idx.map((i) => calls[i]), days: g.days }));
+  const list = [...groups].map(([key, g]) => ({ key, calls: g.picks.map((p) => (p.js ? mergeCalls(p.js.map((j) => /** @type {Call[]} */ (calls[p.i].parts)[j])) : calls[p.i])), days: g.days }));
   const mainKey = groups.has(full) ? full : list.reduce((a, b) => (b.days.length > a.days.length ? b : a)).key;
   list.sort((a, b) => (a.key === mainKey ? -1 : b.key === mainKey ? 1 : 0));
   return list.map((v) => ({ calls: v.calls, days: v.days, main: v.key === mainKey }));

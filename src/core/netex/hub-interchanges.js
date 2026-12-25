@@ -4,7 +4,7 @@
 // journey the delivery writes; a link whose journeys are not both there is left out. The feeder's journey is in another
 // line's file, so its reference has no version: the XSD's Journey_KeyRef (ref + version) only holds within one file
 // (Antu's schema check, user 2026-11-01).
-import { tripVariants, sjIdFor, variantSjIdOf } from './journeys.js';
+import { tripVariants, sjIdFor, variantSjIdOf, callAt } from './journeys.js';
 import { stopLocalId } from '../quays.js';
 import { uuid5 } from '../uuid5.js';
 import { hubState } from '../interchanges/hub.js';
@@ -32,7 +32,7 @@ export function journeyIndex(cs, routes, colDays) {
             // As genLineXml: a variant with no days is not written, so it must not be referred to (final review I1)
             if (v.calls.length < 2 || !v.days.length || !col.uid) continue;
             const list = byTrip.get(col.uid) ?? [];
-            list.push({ sjId: variantSjIdOf(cs, sjIdFor(cs, code, col, di, per, ci), v), calls: v.calls.map((c) => ({ ri: c.ri, stopId: c.stopId, arr: cellToMins(c.arrCell) ?? cellToMins(c.depCell) })), days: new Set(v.days) });
+            list.push({ sjId: variantSjIdOf(cs, sjIdFor(cs, code, col, di, per, ci), v), calls: v.calls.map((c) => ({ ri: c.ri, arrRi: c.arrRi, stopId: c.stopId, arr: cellToMins(c.arrCell) ?? cellToMins(c.depCell) })), days: new Set(v.days) });
             byTrip.set(col.uid, list);
           }
         });
@@ -85,13 +85,13 @@ export function hubInterchangesXml(cs, code, rs, journeys) {
         if (!link?.line || !col.uid) continue;
         // Every variant of ours that leaves the hub, with every variant of the feeder that arrives there on one of its
         // days: a time switched off on some dates splits a trip, and the promise holds on those days too (final review I2)
-        const tos = journeys.get(code)?.get(col.uid)?.filter((v) => v.calls.some((c) => c.ri === ri)) ?? [];
+        const tos = journeys.get(code)?.get(col.uid)?.filter((v) => callAt(v.calls, ri) >= 0) ?? [];
         const froms = journeys.get(link.line)?.get(link.trip ?? '')?.filter((v) => arrivingCall(v.calls, link) >= 0) ?? [];
         const walk = hub.walk > 0 ? `\n        <MinimumTransferTime>PT${hub.walk}M</MinimumTransferTime>` : '';
         for (const to of tos) for (const from of froms) {
           if (!shareDay(to.days, from.days)) continue;
           const fromVisit = visitOf(from.calls, arrivingCall(from.calls, link));
-          const toVisit = visitOf(to.calls, to.calls.findIndex((c) => c.ri === ri));
+          const toVisit = visitOf(to.calls, callAt(to.calls, ri));
           const fromNo = fromVisit > 1 ? `\n        <FromVisitNumber>${fromVisit}</FromVisitNumber>` : '';
           const toNo = toVisit > 1 ? `\n        <ToVisitNumber>${toVisit}</ToVisitNumber>` : '';
           out.push(`      <!-- knutepunkt: waits for line ${link.line} at ${stopLocalId(String(stop.stopId))} -->

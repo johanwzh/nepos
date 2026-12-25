@@ -3,6 +3,7 @@
 // reaches the export without the user's approval.
 import { lineTrips } from './trips.js';
 import { candidates } from './match.js';
+import { callAt } from '../netex/journeys.js';
 import { hubState } from './hub.js';
 
 /** @typedef {import('./match.js').Candidate} Candidate */
@@ -35,8 +36,8 @@ export function proposals(grid, ri, lines, ctx) {
   grid.cols.forEach((col, ci) => {
     const link = col.cells[ri]?.hubLink;
     if (!link) return;
-    const trip = trips.find((t) => t.uid === col.uid && t.calls.some((c) => c.ri === ri));
-    const dep = trip?.calls.find((c) => c.ri === ri)?.dep ?? null;
+    const trip = trips.find((t) => t.uid === col.uid && callAt(t.calls, ri) >= 0);
+    const dep = trip?.calls[callAt(trip.calls, ri)]?.dep ?? null;
     if (lost) { out.push({ trip: col.uid, ci, dep, state: 'lost', pick: null, candidates: [], link }); return; }
     const cands = trip ? candidates(hub, ri, trip, lines, { ...ctx, memo }) : [];
     out.push({ trip: col.uid, ci, dep, link, candidates: cands, ...stateOf(link, cands) });

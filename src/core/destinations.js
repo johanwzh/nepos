@@ -54,6 +54,14 @@ export function normalizeDests(grid) {
       if (!col.dests[r + 1]) col.dests[r + 1] = col.dests[r];
       col.dests[r] = null;
     }
+    // The same stop twice in a row is one call too (journeys.js): a change on the row of its earlier time moves to the call's row. The nearest wins
+    for (const call of journeyStops(grid, col)) {
+      for (const part of [...(call.parts ?? [])].reverse()) {
+        if (part.ri === call.ri || !col.dests[part.ri]) continue;
+        if (!col.dests[call.ri]) col.dests[call.ri] = col.dests[part.ri];
+        col.dests[part.ri] = null;
+      }
+    }
   }
 }
 

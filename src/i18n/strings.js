@@ -386,7 +386,6 @@ export const STRINGS = {
       const text = n ? `${legs(n)} not routed${o ? `, ${o} out of date` : ''}` : `${legs(o)} out of date`;
       return `${text} — open Routing on the line.`;
     },
-    'chk:same-stop-twice': (d) => `A trip calls twice in a row at the same stop (${d}): there is no route between the two calls. Put the two rows next to each other as arrival and departure, or leave one of the calls out.`,
     'chk:link-imported': (d) => `${d} ${d === '1' ? 'leg imported and exported as it is' : 'legs imported and exported as they are'} — open Routing on the line to keep or route ${d === '1' ? 'it' : 'them'} again.`,
     settingsSpeed: 'Speed limits (km/h, straight line)', settingsSpeedNote: 'A leg faster than this is red in the speed strip and stops the export. Empty: the default. Far above the default (more than 1.5 ×), Entur may not accept the speeds.',
     showPrivateCodes: 'Show stops\' private codes', privateCodeTitle: (c) => `Private code ${c} (NSR)`, 'chk:no-submode': 'The line has a mode but no submode: choose one with the mode button.',
@@ -1108,7 +1107,6 @@ export const STRINGS = {
       const text = n ? `${legs(n)} ikke rutet${o ? `, ${o} er utdatert` : ''}` : `${legs(o)} utdatert`;
       return `${text} — åpne Ruting på linjen.`;
     },
-    'chk:same-stop-twice': (d) => `En tur stopper to ganger på rad ved samme stopp (${d}): det finnes ingen rute mellom de to stoppene. Sett de to radene ved siden av hverandre som ankomst og avgang, eller fjern det ene stoppet.`,
     'chk:link-imported': (d) => `${d} ${d === '1' ? 'strekning er importert og eksporteres som den er' : 'strekninger er importert og eksporteres som de er'} — åpne Ruting på linjen for å beholde eller rute ${d === '1' ? 'den' : 'dem'} på nytt.`,
     settingsSpeed: 'Fartsgrenser (km/t, luftlinje)', settingsSpeedNote: 'En strekning raskere enn dette blir rød i fartsstripen og stopper eksporten. Tom: standard. Langt over standard (mer enn 1,5 ×) godtar Entur kanskje ikke farten.',
     showPrivateCodes: 'Vis stoppenes privatkode', privateCodeTitle: (c) => `Privatkode ${c} (NSR)`, 'chk:no-submode': 'Linjen har transportmiddel, men ingen undertype: velg en med transportmiddel-knappen.',

@@ -261,7 +261,7 @@ export function expectedTrips({ codespace: cs, routes, calendars, orgs, orgMode 
             // Interchanges, on the same conditions as the export (line.js)
             for (let ri = 0; ri < grid.stops.length; ri++) {
               const cell = col.cells[ri];
-              const here = (/** @type {any[]} */ calls, /** @type {number} */ row) => calls.findIndex((c) => c.ri === row || (c.arrCell && c.ri - 1 === row));
+              const here = (/** @type {any[]} */ calls, /** @type {number} */ row) => calls.findIndex((c) => c.ri === row || c.arrRi === row);
               const k = cell?.interchange ? here(v.calls, ri) : -1;
               if (!cell?.interchange || k < 0) continue;
               const { targetC, targetR } = cell.interchange;

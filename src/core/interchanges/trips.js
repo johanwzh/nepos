@@ -50,7 +50,7 @@ export function lineTrips(rs, { calendars, memo }) {
           calls: v.calls.map((c, i) => {
             const dep = cellToMins(c.depCell);
             // an a on a trip's first stop and a p on its last are ignored, as the export ignores them (review 39)
-            return { ri: c.ri, stopId: c.stopId, arr: cellToMins(c.arrCell) ?? dep, dep, board: i === 0 || ![c.arrCell, c.depCell].some((/** @type {any} */ x) => x?.suffix === 'a'), alight: i === v.calls.length - 1 || ![c.arrCell, c.depCell].some((/** @type {any} */ x) => x?.suffix === 'p') };
+            return { ri: c.ri, arrRi: c.arrRi, stopId: c.stopId, arr: cellToMins(c.arrCell) ?? dep, dep, board: i === 0 || ![c.arrCell, c.depCell].some((/** @type {any} */ x) => x?.suffix === 'a'), alight: i === v.calls.length - 1 || ![c.arrCell, c.depCell].some((/** @type {any} */ x) => x?.suffix === 'p') };
           }) });
       }
     }

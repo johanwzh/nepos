@@ -38,16 +38,14 @@ describe('speedProfile', () => {
     expect(speedProfile(near, near.cols[0], info, 'bus').legs[0].kind).toBe('warn');
   });
 
-  it('treats the same stop twice in a row as a layover: no speed, never negative', () => {
+  it('the same stop twice in a row is one stop with a wait (point 8, 2026-12-25), no leg of its own: nothing negative either way round', () => {
     const grid = { stops: [stop('A', 'A'), stop('B', 'B'), stop('B', 'B'), stop('C', 'C')], cols: [{ cells: [cell('1000'), cell('1005'), cell('1015'), cell('1020')] }] };
     const p = speedProfile(grid, grid.cols[0], info, 'bus');
-    expect(p.legs.map((l) => l.kind)).toEqual(['ok', 'layover', 'ok']);
-    expect(p.legs[1].kmh).toBe(null);
-    expect(p.legs[1].minutes).toBe(10);
-    // a layover whose times are typed the wrong way round is still a layover, kept in order on the line
+    expect(p.legs.map((l) => l.kind)).toEqual(['ok', 'ok']);
+    // the wrong way round (the second time earlier than the first): the stop is reached at the first time, nothing is negative
     const back = { stops: [stop('A', 'A'), stop('B', 'B'), stop('B', 'B')], cols: [{ cells: [cell('1000'), cell('1010'), cell('1005')] }] };
     const q = speedProfile(back, back.cols[0], info, 'bus');
-    expect(q.legs.map((l) => l.kind)).toEqual(['ok', 'layover']);
+    expect(q.legs.map((l) => l.kind)).toEqual(['ok']);
     expect(q.points.map((x) => x.x)).toEqual([...q.points.map((x) => x.x)].sort((a, b) => a - b));
   });
 
@@ -104,7 +102,7 @@ describe("the trip's average and each leg's possible speed (2.5)", () => {
     expect(p.avg).toBeCloseTo(total / (26 / 60), 6);
     const lay = { stops: [stop('A', 'A'), stop('B', 'B'), stop('B', 'B'), stop('C', 'C')], cols: [{ cells: [cell('0700'), cell('0706'), cell('0716'), cell('0722')] }] };
     const q = speedProfile(lay, lay.cols[0], six, 'bus');
-    expect(q.avg).toBeCloseTo((q.legs[0].km + q.legs[2].km) / (12 / 60), 6);
+    expect(q.avg).toBeCloseTo((q.legs[0].km + q.legs[1].km) / (12 / 60), 6); // the wait at B (two rows) is one stop: two legs
   });
 
   it('a speed range from the minute windows: the first departure is pinned at :00', () => {
@@ -121,11 +119,11 @@ describe("the trip's average and each leg's possible speed (2.5)", () => {
     expect(p.legs[2].kmhMin).toBeCloseTo(p.legs[2].km / (539 / 3600), 6);
   });
 
-  it('a departure after a layover leg is pinned; layovers have no range', () => {
+  it('a departure after the wait at a stop called twice in a row is pinned (point 8: one call, so no layover leg)', () => {
     const lay = { stops: [stop('A', 'A'), stop('B', 'B'), stop('B', 'B'), stop('C', 'C')], cols: [{ cells: [cell('0700'), cell('0706'), cell('0716'), cell('0722')] }] };
     const q = speedProfile(lay, lay.cols[0], six, 'bus');
-    expect(q.legs[1]).toMatchObject({ kind: 'layover', kmhMin: null, kmhMax: null });
-    expect(q.legs[2].kmhMax).toBeCloseTo(q.legs[2].km / (360 / 3600), 6);
+    expect(q.legs.map((l) => l.kind)).toEqual(['ok', 'ok']);
+    expect(q.legs[1].kmhMax).toBeCloseTo(q.legs[1].km / (360 / 3600), 6);
   });
 
   it('a 0-minute leg has a range but no exact speed; no average when there is no running time', () => {

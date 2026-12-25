@@ -39,28 +39,6 @@ const three = () => {
 const check = (rs, extra = {}) => checkForExport({ routes: [{ code: '50', rs, status: 'ok' }], orgs: ORGS, register: registerCompanies(), orgMode: 'codespace', codespace: 'TST', brandings: [], calendars: CALENDARS, orgsProblem: '', quayInfo: NSR, ...extra });
 const codes = (/** @type {any[]} */ issues) => issues.map((i) => `${i.level}:${i.code}`);
 
-describe('the same stop twice in a row (review 57, F-13)', () => {
-  it('a trip that calls twice in a row at one stop, with another row between, gets one warning that says so', () => {
-    const rs = three();
-    const g = grid0(rs);
-    // rows: Jernbanetorget 0700, Oslo bussterminal 0710, (passed row), Oslo bussterminal 0715, Jernbanetorget 0720
-    g.stops.splice(2, 0, { name: 'Passed', stopId: 'NSR:Quay:7203', bold: false, sep: false, isDwellArr: false, price: null });
-    g.cols[0].cells.splice(2, 0, { time: '|', dayOffset: 0, suffix: '', interchange: null });
-    g.cols[0].dests.splice(2, 0, null);
-    g.stops.splice(3, 0, { name: 'Oslo bussterminal', stopId: 'NSR:Quay:11972', bold: false, sep: false, isDwellArr: false, price: null });
-    g.cols[0].cells.splice(3, 0, { time: '0715', dayOffset: 0, suffix: '', interchange: null });
-    g.cols[0].dests.splice(3, 0, null);
-    const issues = check(rs);
-    expect(issues.filter((i) => i.code === 'same-stop-twice')).toEqual([{ level: 'warning', code: 'same-stop-twice', route: '50', detail: 'Oslo bussterminal' }]);
-    expect(CHECK_CODES).toContain('same-stop-twice');
-    expect(STRINGS.en['chk:same-stop-twice']('Oslo bussterminal')).toContain('twice in a row');
-    expect(STRINGS.no['chk:same-stop-twice']('Oslo bussterminal')).toContain('to ganger på rad');
-  });
-  it('a stop called at, then another, then the first again is no such case', () => {
-    expect(check(three()).some((i) => i.code === 'same-stop-twice')).toBe(false);
-  });
-});
-
 describe('checkForExport', () => {
   it('finds nothing in a clean route', () => {
     expect(check(route())).toEqual([]);

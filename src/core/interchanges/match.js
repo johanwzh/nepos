@@ -2,6 +2,7 @@
 // other lines in the project that may set down passengers at the hub's stops (or within its radius), arrive in the
 // window before our departure (and not before the walk), meet the criteria, and run on at least one of our days.
 import { lineTrips } from './trips.js';
+import { callAt } from '../netex/journeys.js';
 import { lineModeOf } from '../quays.js';
 import { addDays } from '../calendars.js';
 
@@ -36,7 +37,7 @@ function lineMatches(rs, c) {
  * @returns {Candidate[]} by transfer, then line code
  */
 export function candidates(hub, row, ourTrip, lines, { calendars, quayInfo, ownCode, memo }) {
-  const ours = ourTrip?.calls.find((c) => c.ri === row);
+  const ours = ourTrip?.calls[callAt(ourTrip.calls, row)];
   // A trip that ends here waits for nobody: its last call is no departure (final review I7)
   if (!ours || !ours.board || ours.dep == null || ours === ourTrip.calls[ourTrip.calls.length - 1]) return [];
   const ourDays = new Set(ourTrip.days);
