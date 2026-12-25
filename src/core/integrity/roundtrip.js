@@ -6,6 +6,7 @@
 import { parseERN } from '../ern/parse.js';
 import { serializeERN } from '../ern/serialize.js';
 import { orgRole } from '../orgs.js';
+import { destRowMap } from '../destinations.js';
 
 /**
  * Apply the deliberate Nepos 2 changes to one record, so they do not count as losses.
@@ -124,13 +125,39 @@ export function dwellArrivalRows(text) {
 }
 
 /**
+ * Where a destination (#DSK) stands for in a table: a destination on another row of a call (the first of two times at the same stop, a cleared time of
+ * the stop) is the destination of the call, on the call's row (destRowMap). Both the file and what a save writes are keyed by it, so a destination that
+ * goes to the stop's row is not a loss, and one that stays where it is does not count twice. Tables are counted in the file's order, as parse makes the grids;
+ * when they do not add up (a damaged file) nothing is moved.
+ * @param {any} rs the parsed file @param {string} text
+ * @returns {(tabSeq: number, ci: number, row: number) => { to: number, kept: boolean } | null}
+ */
+function destCanon(rs, text) {
+  const grids = Object.values(rs?.grids ?? {});
+  const tabs = text.split(/\r?\n/).filter((l) => l.trim().startsWith('#TAB')).length;
+  if (grids.length !== tabs) return () => null;
+  /** @type {Map<string, Map<number, number>>} */ const maps = new Map();
+  return (tabSeq, ci, row) => {
+    const grid = /** @type {any} */ (grids[tabSeq]), col = grid?.cols?.[ci];
+    if (!col) return null;
+    const key = `${tabSeq}:${ci}`;
+    let map = maps.get(key);
+    if (!map) { map = destRowMap(grid, col); maps.set(key, map); }
+    const to = map.get(row);
+    return to == null ? null : { to, kept: !!col.dests?.[row] };
+  };
+}
+
+/**
  * Key each record by where it sits in the file. Route-level records have no position.
  * @param {string} text
- * @returns {{ line: number, key: string, record: string }[]}
+ * @returns {{ line: number, key: string, record: string, dsk?: { from: number, to: number, kept: boolean } }[]}
  */
-function keyRecords(text) {
-  let per = -1, tab = -1, row = -1;
-  /** @type {{ line: number, key: string, record: string }[]} */
+function keyRecords(text, canon = /** @type {ReturnType<typeof destCanon> | null} */ (null)) {
+  let per = -1, tab = -1, row = -1, tabSeq = -1;
+  /** @type {string[]} the column numbers of the table, in order (a destination names its column by the number) */
+  let turs = [];
+  /** @type {{ line: number, key: string, record: string, dsk?: { from: number, to: number, kept: boolean } }[]} */
   const out = [];
   // Bokmål destinations by ID, as text and via texts: their IDs change on save
   /** @type {Map<string, { text: string, vias: string[] }>} */ const recs = new Map();
@@ -151,17 +178,26 @@ function keyRecords(text) {
     let norm = normalize(line, dst);
     // A destination on a waiting stop's arrival row is saved on its departure row (ERN 2.0 rule)
     if (norm && record === '#DSK') { const g = norm.split(';'); if (dwellRows.has(`P${per}T${tab}R${g[2]}C${g[1]}`)) { g[2] = String(Number(g[2]) + 1); norm = g.join(';'); } }
+    /** @type {{ from: number, to: number, kept: boolean } | undefined} */
+    let moved;
+    if (norm && record === '#DSK' && canon) { // another row of the same call: the call's row
+      const g = norm.split(';');
+      const x = turs.indexOf((g[1] ?? '').trim());
+      const c = canon(tabSeq, x >= 0 ? x : Number(g[1]), Number(g[2]));
+      if (c) { moved = { from: Number(g[2]), to: c.to, kept: c.kept }; g[2] = String(c.to); norm = g.join(';'); }
+    }
     if (norm === null) return; // left out on purpose
     let where = '';
     if (['#KOM', '#KON', '#KOE', '#KOT'].includes(record)) where = 'P0T0'; // the line note goes into the first table
     else if (record === '#PER') { per++; tab = -1; row = -1; where = `P${per}`; }
     else if (record === '#KAL') where = `P${per}`;
-    else if (record === '#TAB') { tab++; row = -1; where = `P${per}T${tab}`; }
+    else if (record === '#TAB') { tab++; tabSeq++; turs = []; row = -1; where = `P${per}T${tab}`; }
     else if ((record === '#BOD' || record === '#BOF') && norm.split(';')[1] === '-1') where = 'P0T0'; // the line's booking goes into the first table
     else if (record === '#TUR' || record === '#FOT' || record === '#UNT' || record === '#INS' || record === '#DSK' || record === '#BOD' || record === '#BOF' || record === '#INT' || record === '#MVT' || record === '#KNP' || record === '#KNL') where = `P${per}T${tab}`;
     else if (record === '#TRL') { row++; where = `P${per}T${tab}R${row}`; }
     else if (record === '#TRC') where = `P${per}T${tab}R${row}`;
-    out.push({ line: i + 1, key: `${where}|${norm}`, record });
+    if (record === '#TUR') turs.push((line.split(';')[1] ?? '').trim());
+    out.push({ line: i + 1, key: `${where}|${norm}`, record, ...(moved ? { dsk: moved } : {}) });
   });
   return out;
 }
@@ -172,13 +208,24 @@ function keyRecords(text) {
  * @returns {{ line: number, record: string }[]}
  */
 export function findLostRecords(text) {
+  return analyzeRouteText(text).lost;
+}
+
+/**
+ * What a save would lose, and where a destination is not on the row of its call (first time of the same stop twice in a row, and so on).
+ * @param {string} text decoded route file
+ * @returns {{ lost: { line: number, record: string }[], destMoves: { line: number, kept: boolean }[] }}
+ */
+export function analyzeRouteText(text) {
   const lev = text.split(/\r?\n/).map((l) => l.trim().split(';')).find((f) => f[0] === '#LEV') ?? [];
   const rut = text.split(/\r?\n/).map((l) => l.trim().split(';')).find((f) => f[0] === '#RUT') ?? [];
-  const saved = serializeERN(parseERN(text), rut[2] ?? '', { delivery: { name: lev[1] ?? '', codespace: lev[2] ?? '' } });
+  const rs = parseERN(text);
+  const saved = serializeERN(rs, rut[2] ?? '', { delivery: { name: lev[1] ?? '', codespace: lev[2] ?? '' } });
+  const canonFile = destCanon(rs, text), canonSaved = destCanon(rs, saved);
 
   /** @type {Map<string, number>} */
   const available = new Map();
-  for (const { key } of keyRecords(saved)) available.set(key, (available.get(key) ?? 0) + 1);
+  for (const { key } of keyRecords(saved, canonSaved)) available.set(key, (available.get(key) ?? 0) + 1);
   // A file with a mode name (#TRM) but no mode number in #RUT is not damaged by that: a save writes the number from the mode (review 64).
   // A number that is there and differs from the mode's still counts.
   const savedRut = saved.split(/\r?\n/).map((l) => l.trim().split(';')).find((f) => f[0] === '#RUT') ?? [];
@@ -187,10 +234,13 @@ export function findLostRecords(text) {
 
   /** @type {{ line: number, record: string }[]} */
   const lost = [];
-  for (const { line, key, record } of keyRecords(text)) {
+  /** @type {{ line: number, kept: boolean }[]} */
+  const destMoves = [];
+  for (const { line, key, record, dsk } of keyRecords(text, canonFile)) {
     const left = available.get(key) ?? 0;
     if (left > 0) available.set(key, left - 1);
     else lost.push({ line, record });
+    if (dsk && dsk.to !== dsk.from) destMoves.push({ line, kept: dsk.kept });
   }
-  return lost;
+  return { lost, destMoves };
 }

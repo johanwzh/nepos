@@ -3,7 +3,7 @@
 // opens it read-only. "outdated" = valid, but written with an older Nepos convention; saving
 // (or "update") rewrites it. Issues carry codes; the UI translates them.
 import { isValidDayCode, isValidCellTime, isValidDate } from '../ern/validate.js';
-import { findLostRecords, dwellArrivalRows } from './roundtrip.js';
+import { analyzeRouteText, dwellArrivalRows } from './roundtrip.js';
 import { isValidMode } from '../modes.js';
 
 /**
@@ -186,8 +186,14 @@ export function checkRouteFile(text) {
   // damaged above are not reported twice.
   const flagged = new Set(issues.filter((x) => x.severity === 'damaged').map((x) => x.line));
   try {
-    for (const { line, record } of findLostRecords(text)) {
+    const { lost, destMoves } = analyzeRouteText(text);
+    for (const { line, record } of lost) {
       if (!flagged.has(line)) damaged('lost-on-save', line, record);
+    }
+    // The first of two times at the same stop is one call with the second (point 8): its destination goes to the stop's row, or stays where it is
+    for (const { line, kept } of destMoves) {
+      if (flagged.has(line)) continue;
+      if (kept) noteOnce('dest-on-first-time-kept', line); else outdatedOnce('dest-on-first-time', line);
     }
   } catch {
     damaged('unreadable-file');

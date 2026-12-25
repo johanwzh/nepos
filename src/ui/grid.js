@@ -35,7 +35,7 @@ import { placeMenu } from './place-menu.js';
 import { unionDays, tripDays } from '../core/calendars.js';
 import { app } from './state.js';
 import { itemChip } from './components.js';
-import { normalizeDests, servedRows, setDestAt, moveChange, viaDrag, applySuggestion, copyDests, pasteDests, snapshotDests, restoreDests, destLabel } from '../core/destinations.js';
+import { normalizeDests, moveDestsToCalls, servedRows, setDestAt, moveChange, viaDrag, applySuggestion, copyDests, pasteDests, snapshotDests, restoreDests, destLabel } from '../core/destinations.js';
 import { destColumnsOpen, onDestToggle, destCellInfo, renderDestCell, openDestEditor, toggleDestColumns } from './dest-columns.js';
 import { vehicleShown, vehicleFitsLine } from '../core/vehicles.js';
 import { openXWindow } from './x-window.js';
@@ -174,11 +174,23 @@ export function commitPending() {
   if (inStopEdit) commitStopEdit();
 }
 
+/**
+ * A change follows its stop when two calls turn into one or one into two (point 8): after an edit it is on the row of the stop's call (the later of
+ * two times at the same stop, the time that is left when one is cleared). Virtual block columns are copies and follow the real column (syncBlocks).
+ * @param {any[]} [cols]
+ */
+function healDests(cols = grid.cols) {
+  if (grid.readOnly) return;
+  for (const col of cols) if (col && !col.of && Array.isArray(col.dests)) moveDestsToCalls(grid, col);
+}
+
 /** A copy of the grid's data, for storing in the route state. */
 export function gridData() {
   const cols = withoutBlocks(JSON.parse(JSON.stringify(grid.cols)));
   stripEndMarks(cols); // what is saved is finished: no a or p on a trip's first or last time
-  return { stops: JSON.parse(JSON.stringify(grid.stops)), cols, tripRow: grid.tripRow, labelRow: grid.labelRow, vehicleRow: grid.vehicleRow };
+  const stops = JSON.parse(JSON.stringify(grid.stops));
+  for (const col of cols) if (Array.isArray(col.dests)) moveDestsToCalls({ stops }, col); // whatever the screen shows, the file gets it on the stop's row
+  return { stops, cols, tripRow: grid.tripRow, labelRow: grid.labelRow, vehicleRow: grid.vehicleRow };
 }
 
 /** The grid now matches what is saved: so the screen shows what was written, without the a or p on a trip's ends (point 4). */
@@ -923,6 +935,7 @@ export function render() {
   const shape = shapeKey();
   if (renderedShape !== null && shape !== renderedShape && document.querySelector('.float-box:not(.iv-box)')) closeFloatBox();
   renderedShape = shape;
+  healDests();
   clearEndMarks();
   syncBlocks();
   notifySelection(`${inDC}|${ancR},${ancC}|${endR},${endC}`);
@@ -1020,6 +1033,7 @@ function update() {
   const changed = pendingCols.size > 0;
   let marks;
   if (changed) {
+    healDests([...pendingCols].map((ci) => grid.cols[ci]));
     clearEndMarks();
     syncBlocks();
     marks = noteMarks(grid);

@@ -37,12 +37,14 @@ export function destLabel(d) {
 }
 
 /**
- * Every column gets a start (null = none yet) and a change list exactly as long as the stops.
+ * Every column gets a start (null = none yet) and a change list exactly as long as the stops; a change follows its stop when the stop's call
+ * changes rows (waiting stop, the same stop twice in a row: moveDestsToCalls).
  * @param {{ stops: any[], cols: any[] }} grid
+ * @param {any[]} [cols] only these columns (after an edit); all by default
  */
-export function normalizeDests(grid) {
+export function normalizeDests(grid, cols = grid.cols) {
   const n = grid.stops.length;
-  for (const col of grid.cols) {
+  for (const col of cols) {
     if (col.dest === undefined) col.dest = null;
     const old = Array.isArray(col.dests) ? col.dests : [];
     col.dests = Array.from({ length: n }, (_, i) => old[i] ?? null);
@@ -54,14 +56,56 @@ export function normalizeDests(grid) {
       if (!col.dests[r + 1]) col.dests[r + 1] = col.dests[r];
       col.dests[r] = null;
     }
-    // The same stop twice in a row is one call too (journeys.js): a change on the row of its earlier time moves to the call's row. The nearest wins
-    for (const call of journeyStops(grid, col)) {
-      for (const part of [...(call.parts ?? [])].reverse()) {
-        if (part.ri === call.ri || !col.dests[part.ri]) continue;
-        if (!col.dests[call.ri]) col.dests[call.ri] = col.dests[part.ri];
-        col.dests[part.ri] = null;
-      }
+    moveDestsToCalls(grid, col);
+  }
+}
+
+/**
+ * The rows that belong to the call on another row, as {row → the call's row}: the earlier times of the same stop twice in a row (journeys.js), a
+ * waiting stop's arrival row, and a row of the same stop that this trip does not serve next to its call (a time that was cleared). A destination on
+ * such a row is the destination of the call.
+ * @param {{ stops: any[] }} grid @param {{ cells: any[] }} col
+ * @returns {Map<number, number>}
+ */
+export function destRowMap(grid, col) {
+  const calls = journeyStops(grid, col);
+  /** @type {Map<number, number>} */
+  const map = new Map();
+  /** @type {Set<number>} */
+  const own = new Set();
+  for (const c of calls) {
+    own.add(c.ri);
+    for (const r of [c.arrRi, ...(c.parts ?? []).flatMap((p) => [p.ri, p.arrRi])]) {
+      if (r == null) continue;
+      own.add(r);
+      if (r !== c.ri) map.set(r, c.ri);
     }
+  }
+  // (only next to a call in the middle of the trip: the first call's row is the start and the last call takes none, so there is nothing to follow)
+  const middle = new Set(calls.slice(1, -1).map((c) => c.ri));
+  for (let r = 0; r < grid.stops.length; r++) {
+    const id = grid.stops[r]?.stopId;
+    if (own.has(r) || id == null || id === '') continue;
+    const prev = calls.filter((c) => c.ri < r).pop(), next = calls.find((c) => c.ri > r);
+    const near = [prev, next].find((c) => c && c.stopId === String(id) && middle.has(c.ri));
+    if (near) map.set(r, near.ri);
+  }
+  return map;
+}
+
+/**
+ * A change follows its stop (user 2026-12-25: the same stop twice in a row is one stop): a destination on another row of the call moves to the call's
+ * row. It only moves when the call is a stop in the middle of the trip (the first call's row is the start, the last takes none) and has no change of
+ * its own; otherwise it stays where it is, as a change on a row the trip does not serve, which the export check warns about. Nothing is dropped.
+ * @param {{ stops: any[] }} grid @param {{ cells: any[], dests: any[] }} col
+ */
+export function moveDestsToCalls(grid, col) {
+  const calls = journeyStops(grid, col);
+  const middle = new Set(calls.slice(1, -1).map((c) => c.ri));
+  for (const [row, to] of [...destRowMap(grid, col)].sort((a, b) => b[0] - a[0])) {
+    if (!col.dests[row] || col.dests[to] || !middle.has(to)) continue;
+    col.dests[to] = col.dests[row];
+    col.dests[row] = null;
   }
 }
 
