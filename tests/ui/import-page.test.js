@@ -630,7 +630,7 @@ describe('review D: the import page and closing the project', () => {
   }
 
   it('18: the first page says that interchanges, booking rules and vehicles are not imported', () => {
-    expect(text('.imp-pick')).toContain('Korrespondanser, bestillingsregler og kjøretøy importeres ikke. Legg dem til i Redigering etterpå.');
+    expect(text('.imp-pick')).toContain('Korrespondanser, bestillingsregler og kjøretøy importeres ikke. Legg dem til i Editor etterpå.');
   });
 
   it('19: the calendar hints say that dates are not kept and that a day code can be worked out from them', async () => {
