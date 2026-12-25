@@ -320,6 +320,8 @@ describe('destinations', () => {
 
   it('warns about a change on a row the trip does not serve', () => {
     const rs = three();
+    // the third row is another stop than the first (it was the same stop ID: with the middle time gone that is one stop, point 8, 2026-12-25)
+    grid0(rs).stops[2].stopId = 'NSR:Quay:11972';
     grid0(rs).cols[0].cells[1] = null;
     grid0(rs).cols[0].dests[1] = { text: 'Jernbanetorget', vias: [] };
     grid0(rs).cols[0].dest = { text: 'Jernbanetorget', vias: [] };
